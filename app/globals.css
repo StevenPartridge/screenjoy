@@ -1339,3 +1339,40 @@ button {
 }
 @media (max-width: 380px) { .scene-grid { grid-template-columns: 1fr; } .scene-card { min-height: 190px; } }
 @media (prefers-reduced-motion: reduce) { .scene-card { transition: none; } }
+
+/* A shared configuration card for hosted OBS/browser sources. */
+.source-config { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); padding: clamp(36px, 6vw, 72px) clamp(18px, 4vw, 64px); border-bottom: 2px solid var(--ink); background: #d6dfeb; }
+.source-config h2 { max-width: 520px; margin: 12px 0 24px; font-size: clamp(32px, 4vw, 54px); line-height: 1.05; letter-spacing: -.04em; font-weight: 800; }
+.source-config-intro > p:not(.eyebrow) { max-width: 500px; line-height: 1.65; }
+.source-config form { min-width: 0; border: 2px solid var(--ink); padding: clamp(18px, 3vw, 28px); background: var(--paper); box-shadow: 6px 6px 0 var(--ink); }
+.source-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.source-field { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.source-field input, .source-field select, .source-url-label textarea { width: 100%; min-width: 0; min-height: 44px; padding: 10px; border: 1px solid var(--ink); border-radius: 0; background: #fffdf6; color: var(--ink); font: 14px var(--mono); }
+.source-field small, .source-toggle small { font-size: 12px; line-height: 1.5; }
+.source-toggle { grid-column: 1 / -1; display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: center; font-size: 14px; }
+.source-toggle input { width: 18px; height: 18px; accent-color: var(--ink); }
+.source-toggle small { grid-column: 2; }
+.source-advanced { margin: 22px 0; border-block: 1px solid var(--ink); padding: 14px 0; }
+.source-advanced summary { cursor: pointer; font-weight: 700; }
+.source-advanced[open] .source-fields { padding-top: 20px; }
+.source-note { margin: 14px 0 0; font-size: 12px; line-height: 1.6; }
+.source-note a { color: inherit; text-underline-offset: 3px; }
+.source-url-label { display: block; font-size: 14px; margin-top: 24px; }
+.source-url-label textarea { display: block; margin-top: 8px; resize: vertical; overflow-wrap: anywhere; }
+.source-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.source-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.source-errors { color: #9c2418; font-size: 14px; line-height: 1.5; }
+.scene-source { background: #050505; color: white; }
+.scene-source-fullscreen { position: fixed; inset: 0; overflow: hidden; }
+.scene-source-mount { width: 100%; height: 100%; }
+.scene-source-mount > * { display: block; width: 100%; height: 100%; }
+.scene-source-window { position: relative; width: min(1200px, 94vw); height: 85dvh; margin: 5dvh auto; display: flex; flex-direction: column; }
+.scene-source-window header { display: flex; justify-content: space-between; flex-shrink: 0; gap: 16px; padding: 14px 20px; background: var(--ink); font: 14px var(--mono); }
+.scene-source-window header a { color: inherit; }
+.scene-source-window .scene-source-mount { flex: 1; min-height: 0; }
+.scene-loading { position: absolute; inset: 40% 20px auto; text-align: center; }
+.source-error-page { max-width: 720px; margin: 12vh auto; padding: 24px; overflow-wrap: anywhere; }
+.source-error-page h1 { font-size: 32px; font-weight: 800; }
+.source-error-page p { margin: 24px 0; }
+@media (max-width: 760px) { .source-config { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .source-fields { grid-template-columns: 1fr; } .source-actions > * { width: 100%; text-align: center; } }

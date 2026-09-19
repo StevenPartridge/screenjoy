@@ -100,7 +100,7 @@ test('properties normalize framework values and identical frame steps reproduce 
   for (let i = 0; i < 1000; i++) { a.updateFrame(1 / 30); b.updateFrame(1 / 30); }
   assert.equal(a.distance, b.distance);
   assert.equal(a.speed, 1.5);
-  a.speed = 99; assert.equal(a.speed, 2.5);
+  a.speed = 99; assert.equal(a.speed, 8);
   a.speed = null; assert.equal(a.speed, 1);
   a.mode = 'invalid'; assert.equal(a.mode, 'ftl');
   a.mode = 'cruise'; assert.equal(a.mode, 'cruise');

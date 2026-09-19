@@ -17,7 +17,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test:built": "node --test tests/*.test.mjs",
-    "test:packages": "npm run build:packages && node --test tests/custom-element-api.test.mjs tests/downhill-ski-rendering.test.mjs tests/fishtank.test.mjs tests/game-of-life.test.mjs tests/pocket-golf-generation.test.mjs tests/pocket-golf-package.test.mjs tests/pocket-golf-play.test.mjs tests/pocket-golf.test.mjs tests/starliner.test.mjs tests/window-position.test.mjs",
+    "test:packages": "npm run build:packages && node --test tests/custom-element-api.test.mjs tests/scene-playback.test.mjs tests/downhill-ski-rendering.test.mjs tests/fishtank.test.mjs tests/game-of-life.test.mjs tests/pocket-golf-generation.test.mjs tests/pocket-golf-package.test.mjs tests/pocket-golf-play.test.mjs tests/pocket-golf.test.mjs tests/starliner.test.mjs tests/window-position.test.mjs",
     "test:consumer": "node scripts/release/consumer.mjs",
     "release:check": "node scripts/release/publish-check.mjs",
     "release:export": "node scripts/release/export.mjs",

@@ -122,3 +122,9 @@ Visit [screenjoy.didish.art](https://screenjoy.didish.art).
 The marketing site reuses the live gallery and builds to static HTML and browser assets. Run `npm run cloudflare:check` to build and verify a deployment without publishing, then `npm run cloudflare:dev` to preview it locally. `npm run site:dev` provides the faster Vite development server.
 
 See [Cloudflare deployment](docs/cloudflare-deployment.md) for account setup, the custom domain, deployment commands, and owner deliverables. The npm release and original Vinext preview remain independent.
+
+## Browser sources
+
+Use any scene in OBS without installing a package. The website includes a shared
+URL builder below the npm instructions. See the [browser-source guide](docs/browser-source.md)
+for parameters, reverse Maze travel, and OBS setup.

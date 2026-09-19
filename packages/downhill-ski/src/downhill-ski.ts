@@ -1,4 +1,5 @@
 import {
+  normalizeSpeed,
   CanvasSaverElement,
   clamp,
   createRandom,
@@ -35,8 +36,6 @@ type Obstacle = {
 };
 
 const TAG_NAME = "downhill-ski";
-const MIN_PACE = 0.8;
-const MAX_PACE = 2.2;
 const BASE_DOWNHILL_SPEED = 23;
 const THROTTLE_SPEED_RANGE = 7;
 const JUMP_GRAVITY = 18;
@@ -130,24 +129,12 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.context.imageSmoothingEnabled = false;
   }
 
-  get speed(): number {
-    return clamp(
-      Number(this.getAttribute("speed") ?? 1) || 1,
-      MIN_PACE,
-      MAX_PACE,
-    );
-  }
-
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
   set speed(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") {
-      this.removeAttribute("speed");
-      return;
-    }
-    this.setAttribute(
-      "speed",
-      String(clamp(Number(value) || 1, MIN_PACE, MAX_PACE)),
-    );
+    if (value == null || value === "") this.removeAttribute("speed");
+    else this.setAttribute("speed", String(normalizeSpeed(value, 1)));
   }
+  protected get animationStopped() { return this.speed === 0; }
 
   get mode(): SkiMode {
     const value = this.getAttribute("mode") as SkiMode | null;
@@ -706,7 +693,7 @@ export class DownhillSkiElement extends CanvasSaverElement {
       const baseSpeed =
         (BASE_DOWNHILL_SPEED + this.throttle * THROTTLE_SPEED_RANGE) *
         this.speed;
-      const downhillSpeed = Math.max(2.2, Math.cos(this.heading) * baseSpeed);
+      const downhillSpeed = Math.max(2.2 * Math.min(1, this.speed), Math.cos(this.heading) * baseSpeed);
       this.distance += downhillSpeed * deltaSeconds;
       this.playerX += Math.sin(this.heading) * baseSpeed * 1.25 * deltaSeconds;
       this.score += downhillSpeed * deltaSeconds * 0.7;

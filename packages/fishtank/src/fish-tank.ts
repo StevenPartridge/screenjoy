@@ -1,4 +1,5 @@
 import {
+  normalizeSpeed,
   SaverElement,
   clamp,
   createRandom,
@@ -139,17 +140,12 @@ export class FishTankElement extends SaverElement {
   private elapsed = 0;
   private sceneGeneration = 0;
 
-  get speed(): number {
-    return clamp(Number(this.getAttribute("speed") ?? 0.8) || 0.8, 0.2, 3);
-  }
-
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 0.8); }
   set speed(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") {
-      this.removeAttribute("speed");
-      return;
-    }
-    this.setAttribute("speed", String(clamp(Number(value) || 0.8, 0.2, 3)));
+    if (value == null || value === "") this.removeAttribute("speed");
+    else this.setAttribute("speed", String(normalizeSpeed(value, 0.8)));
   }
+  protected get animationStopped() { return this.speed === 0; }
 
   get population(): number {
     return Math.round(

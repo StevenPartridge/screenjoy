@@ -118,7 +118,7 @@ test("Starliner rejects malformed shared settings and clamps speed", async () =>
   const html = await (await render('/?saver=starliner&seed=oops&mode=warp&speed=Infinity')).text();
   assert.match(html, /<star-liner[^>]*seed="2026"[^>]*speed="1.00"[^>]*mode="ftl"/);
   const fast = await (await render('/?saver=starliner&seed=0&speed=99')).text();
-  assert.match(fast, /<star-liner[^>]*seed="0"[^>]*speed="1.80"/);
+  assert.match(fast, /<star-liner[^>]*seed="0"[^>]*speed="8.00"/);
 });
 
 

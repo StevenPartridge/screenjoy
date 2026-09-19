@@ -1,6 +1,6 @@
 import {
+  normalizeSpeed,
   SaverElement,
-  clamp,
   createRandom,
   seedFrom,
 } from "@screenjoy/runtime";
@@ -185,17 +185,12 @@ export class FractalGeneratorElement extends SaverElement {
     );
   }
 
-  get speed(): number {
-    return clamp(Number(this.getAttribute("speed") ?? 0.65) || 0.65, 0.1, 2.5);
-  }
-
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 0.65); }
   set speed(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") {
-      this.removeAttribute("speed");
-      return;
-    }
-    this.setAttribute("speed", String(clamp(Number(value) || 0.65, 0.1, 2.5)));
+    if (value == null || value === "") this.removeAttribute("speed");
+    else this.setAttribute("speed", String(normalizeSpeed(value, 0.65)));
   }
+  protected get animationStopped() { return this.speed === 0; }
 
   get mode(): FractalMode {
     const value = this.getAttribute("mode");

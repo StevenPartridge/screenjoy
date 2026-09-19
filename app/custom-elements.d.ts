@@ -11,14 +11,18 @@ declare module "react" {
         mode?: "cruise" | "ftl";
         fps?: string | number;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "pocket-golf": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
         seed?: string | number;
         "hole-index"?: number | string;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
         review?: boolean | string;
         "show-route"?: boolean | string;
       };
@@ -34,7 +38,9 @@ declare module "react" {
         ) => void;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "code-rain": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -45,7 +51,9 @@ declare module "react" {
         density?: number | string;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "brick-maze": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -55,7 +63,9 @@ declare module "react" {
         speed?: number | string;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "pipes-saver": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -70,7 +80,9 @@ declare module "react" {
         ) => void;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "fish-tank": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -81,7 +93,9 @@ declare module "react" {
         population?: number | string;
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "downhill-ski": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -92,7 +106,9 @@ declare module "react" {
         mode?: "free-ride" | "slalom" | "freestyle" | "tree-slalom";
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
       "fractal-generator": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
@@ -103,7 +119,9 @@ declare module "react" {
         mode?: "mandelbrot" | "julia" | "burning-ship";
         fps?: number | string;
         paused?: boolean | string;
-        motion?: "allow";
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
       };
     }
   }

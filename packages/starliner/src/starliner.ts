@@ -1,4 +1,4 @@
-import { CanvasSaverElement, clamp } from "@screenjoy/runtime";
+import { normalizeSpeed, CanvasSaverElement } from "@screenjoy/runtime";
 import { createScene, projectStar, type FlightMode, type Scene } from "./scene.js";
 import { buildExterior, drawExterior, type ExteriorModel } from "./exterior.js";
 export type { FlightMode } from "./scene.js";
@@ -13,11 +13,12 @@ export class StarlinerElement extends CanvasSaverElement {
   private sky?: HTMLCanvasElement;
   private exteriorModel: ExteriorModel = [];
 
-  get speed(): number { return clamp(Number(this.getAttribute("speed") ?? 1) || 1, 0.2, 2.5); }
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
   set speed(value: number | string | null | undefined) {
     if (value == null || value === "") this.removeAttribute("speed");
-    else this.setAttribute("speed", String(clamp(Number(value) || 1, 0.2, 2.5)));
+    else this.setAttribute("speed", String(normalizeSpeed(value, 1)));
   }
+  protected get animationStopped() { return this.speed === 0; }
   get mode(): FlightMode { return this.getAttribute("mode") === "cruise" ? "cruise" : "ftl"; }
   set mode(value: FlightMode | string | null | undefined) {
     if (value == null || value === "") this.removeAttribute("mode");

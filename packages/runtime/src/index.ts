@@ -6,6 +6,13 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** A finite playback rate; zero stops motion. Reverse is opt-in per scene. */
+export function normalizeSpeed(value: unknown, fallback: number, reverse = false) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? clamp(numeric, reverse ? -8 : 0, 8) : fallback;
+}
+
 export function seedFrom(value: string) {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -84,7 +91,7 @@ export function resolveCanvasSize({
 }
 
 export abstract class SaverElement extends HTMLElementBase {
-  static observedAttributes = ["fps", "paused", "motion"];
+  static observedAttributes = ["fps", "paused", "motion", "keepalive", "fullscreen"];
 
   protected readonly canvas: HTMLCanvasElement;
 
@@ -181,6 +188,7 @@ export abstract class SaverElement extends HTMLElementBase {
     nextValue: string | null,
   ) {
     if (!this.active || previousValue === nextValue) return;
+    if (name === "fullscreen") this.resizeCanvas();
     this.attributeDidChange(name, previousValue, nextValue);
     this.drawNow();
     this.syncAnimation();
@@ -210,6 +218,18 @@ export abstract class SaverElement extends HTMLElementBase {
       value !== "false";
     this.toggleAttribute("paused", shouldPause);
   }
+
+  get keepalive(): boolean { return this.hasAttribute("keepalive"); }
+  set keepalive(value: boolean | string | null | undefined) {
+    this.toggleAttribute("keepalive", value !== false && value != null && value !== "false");
+  }
+
+  get fullscreen(): boolean { return this.hasAttribute("fullscreen"); }
+  set fullscreen(value: boolean | string | null | undefined) {
+    this.toggleAttribute("fullscreen", value !== false && value != null && value !== "false");
+  }
+
+  protected get animationStopped(): boolean { return false; }
 
   play() {
     this.paused = false;
@@ -290,9 +310,10 @@ export abstract class SaverElement extends HTMLElementBase {
       this.motionQuery?.matches && this.getAttribute("motion") !== "allow";
     return (
       this.active &&
-      this.visible &&
+      (this.keepalive || this.visible) &&
       !this.animationSettled &&
-      document.visibilityState !== "hidden" &&
+      (this.keepalive || document.visibilityState !== "hidden") &&
+      !this.animationStopped &&
       !this.paused &&
       !reduceMotion
     );
@@ -314,7 +335,7 @@ export abstract class SaverElement extends HTMLElementBase {
 
   private get isInFullscreen() {
     const fullscreenElement = document.fullscreenElement;
-    return Boolean(fullscreenElement?.contains(this));
+    return this.fullscreen || Boolean(fullscreenElement?.contains(this));
   }
 
   private get effectiveFps() {

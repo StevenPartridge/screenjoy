@@ -1,4 +1,5 @@
 import {
+  normalizeSpeed,
   CanvasSaverElement,
   clamp,
   createRandom,
@@ -114,17 +115,12 @@ export class BrickMazeElement extends CanvasSaverElement {
     }
   }
 
-  get speed(): number {
-    return clamp(Number(this.getAttribute("speed") ?? 0.9) || 0.9, 0.15, 2.5);
-  }
-
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 0.9, true); }
   set speed(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") {
-      this.removeAttribute("speed");
-      return;
-    }
-    this.setAttribute("speed", String(clamp(Number(value) || 0.9, 0.15, 2.5)));
+    if (value == null || value === "") this.removeAttribute("speed");
+    else this.setAttribute("speed", String(normalizeSpeed(value, 0.9, true)));
   }
+  protected get animationStopped() { return this.speed === 0; }
 
   protected get fullscreenPixelBudget() {
     return null;
@@ -192,7 +188,7 @@ export class BrickMazeElement extends CanvasSaverElement {
 
     if (camera.phase === "turn") {
       const difference = angleDelta(camera.angle, camera.targetAngle);
-      const step = deltaSeconds * (2.4 + this.speed * 0.7);
+      const step = deltaSeconds * (3.03 * Math.abs(this.speed) / 0.9);
       if (Math.abs(difference) <= step) {
         camera.angle = camera.targetAngle;
         camera.phase = "move";
@@ -203,7 +199,7 @@ export class BrickMazeElement extends CanvasSaverElement {
       return;
     }
 
-    camera.progress += deltaSeconds * this.speed;
+    camera.progress += deltaSeconds * Math.abs(this.speed);
     while (camera.progress >= 1) {
       const direction = DIRECTIONS[camera.heading];
       camera.cellX += direction.x;
@@ -227,12 +223,15 @@ export class BrickMazeElement extends CanvasSaverElement {
     camera.y = camera.cellY + 0.5 + direction.y * camera.progress;
   }
 
+  // Follow the same valid route while looking back for negative playback.
+  private get viewAngle() { return this.camera.angle + (this.speed < 0 ? Math.PI : 0); }
+
   private paintFloorAndCeiling() {
       const width = this.canvas.width;
       const height = this.canvas.height;
       const half = Math.floor(height / 2);
-      const directionX = Math.cos(this.camera.angle);
-      const directionY = Math.sin(this.camera.angle);
+      const directionX = Math.cos(this.viewAngle);
+      const directionY = Math.sin(this.viewAngle);
       const planeX = -directionY * 0.66;
       const planeY = directionX * 0.66;
       const leftX = directionX - planeX;
@@ -298,8 +297,8 @@ export class BrickMazeElement extends CanvasSaverElement {
     private paintWalls() {
       const width = this.canvas.width;
       const height = this.canvas.height;
-      const directionX = Math.cos(this.camera.angle);
-      const directionY = Math.sin(this.camera.angle);
+      const directionX = Math.cos(this.viewAngle);
+      const directionY = Math.sin(this.viewAngle);
       const planeX = -directionY * 0.66;
       const planeY = directionX * 0.66;
 

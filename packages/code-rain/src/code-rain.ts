@@ -1,4 +1,5 @@
 import {
+  normalizeSpeed,
   CanvasSaverElement,
   clamp,
   createRandom,
@@ -65,17 +66,12 @@ export class CodeRainElement extends CanvasSaverElement {
     );
   }
 
-  get speed(): number {
-    return clamp(Number(this.getAttribute("speed") ?? 1) || 1, 0.2, 2.5);
-  }
-
+  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
   set speed(value: number | string | null | undefined) {
-    if (value === null || value === undefined || value === "") {
-      this.removeAttribute("speed");
-      return;
-    }
-    this.setAttribute("speed", String(clamp(Number(value) || 1, 0.2, 2.5)));
+    if (value == null || value === "") this.removeAttribute("speed");
+    else this.setAttribute("speed", String(normalizeSpeed(value, 1)));
   }
+  protected get animationStopped() { return this.speed === 0; }
 
   get density(): number {
     return clamp(Number(this.getAttribute("density") ?? 1) || 1, 0.45, 1.6);

@@ -606,7 +606,7 @@ test("maze floor seams stay close to the surrounding tile brightness", async () 
   const { BrickMazeElement } = await import(
     "../packages/brick-maze/dist/brick-maze.js"
   );
-  const maze = Object.create(BrickMazeElement.prototype);
+  const maze = createInspectableElement(BrickMazeElement);
   maze.canvas = { width: 64, height: 64 };
   maze.camera = { x: 1.5, y: 1.5, angle: 0 };
   maze.pixels = new Uint8ClampedArray(64 * 64 * 4);

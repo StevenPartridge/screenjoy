@@ -12,7 +12,7 @@ await build({ configFile, publicDir: false, build: {
   outDir: resolve(root, 'outputs/site-renderer'),
   emptyOutDir: true,
 } });
-const { render } = await import(pathToFileURL(resolve(root, 'outputs/site-renderer/prerender.js')).href);
+const { render, SCENES } = await import(pathToFileURL(resolve(root, 'outputs/site-renderer/prerender.js')).href);
 const output = resolve(root, 'dist/site');
 const template = await readFile(resolve(output, 'index.html'), 'utf8');
 for (const [path, file, title] of [
@@ -20,6 +20,7 @@ for (const [path, file, title] of [
   ['/golf', 'golf/index.html', 'Pocket Golf · Screenjoy'],
   ['/golf/lab', 'golf/lab/index.html', 'Hole lab · Pocket Golf · Screenjoy'],
   ['/404', '404.html', 'Window not found · Screenjoy'],
+  ...SCENES.map(scene => [`/scene/${scene.slug}`, `scene/${scene.slug}/index.html`, `${scene.title} · Screenjoy Browser Source`]),
 ]) {
   const target = resolve(output, file);
   await mkdir(resolve(target, '..'), { recursive: true });
@@ -41,4 +42,4 @@ await writeFile(resolve(output, '_headers'), `/*
   Cache-Control: public, max-age=31536000, immutable
 `);
 await writeFile(resolve(output, 'robots.txt'), 'User-agent: *\nAllow: /\n');
-console.log('Static Screenjoy site ready in dist/site (home, Golf, hole lab, and 404).');
+console.log('Static Screenjoy site ready in dist/site (collection, nine browser sources, Golf, hole lab, and 404).');

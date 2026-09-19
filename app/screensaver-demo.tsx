@@ -10,6 +10,7 @@ import type { FractalMode } from "@screenjoy/fractal-generator/element";
 import type { PipesSeedChangeDetail } from "@screenjoy/pipes/element";
 import type { HoleSettings } from "@screenjoy/pocket-golf/element";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SceneUrlBuilder } from "./scene-url-builder";
 import { DemoWindow } from "./demo-window";
 import { GolfDemoElement } from "./golf/demo-element";
 
@@ -345,7 +346,7 @@ export function ScreensaverDemo({ initialSaver = "life", initialFlight = { seed:
           : selected === "life"
             ? `\n  density="${lifeDensity.toFixed(2)}"`
             : "";
-      return `npm install ${saver.packageName}\n\nimport "${saver.packageName}";\n\n<${saver.tagName}\n  seed="${seed}"\n  speed="${speed.toFixed(1)}"${populationAttribute}${densityAttribute}${modeAttribute}\n  style="width: 100%; height: 360px;"\n></${saver.tagName}>`;
+      return `npm install ${saver.packageName}\n\nimport "${saver.packageName}";\n\n<${saver.tagName}\n  seed="${seed}"\n  speed="${String(speed)}"${populationAttribute}${densityAttribute}${modeAttribute}\n  style="width: 100%; height: 360px;"\n></${saver.tagName}>`;
     },
     [
       fishCount,
@@ -583,9 +584,9 @@ export function ScreensaverDemo({ initialSaver = "life", initialFlight = { seed:
                   <span>{saver.control}</span>
                   <input
                     type="range"
-                    min={selected === "ski" ? "0.8" : "0.3"}
-                    max={selected === "ski" ? "2.2" : "1.8"}
-                    step="0.05"
+                    min={selected === "maze" ? "-8" : "0"}
+                    max="8"
+                    step="0.01"
                     value={speed}
                     onChange={(event) => setSpeed(Number(event.target.value))}
                   />
@@ -858,6 +859,7 @@ export function ScreensaverDemo({ initialSaver = "life", initialFlight = { seed:
               Import one package, then give its custom element a rectangle.
               Use a bundler such as Vite to resolve the package import.
             </p>
+            <p className="package-version-note">Hosted scenes include newer playback controls. npm 0.1.0 retains its original speed limits.</p>
             <p className="package-links"><a href={`https://www.npmjs.com/package/${saver.packageName}`}>Get it on npm ↗</a><a href="https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md">Integration guide ↗</a></p>
             <div className="spec-list">
               <div>Independent npm package</div>
@@ -903,6 +905,8 @@ export function ScreensaverDemo({ initialSaver = "life", initialFlight = { seed:
           </div>
         </div>
       </section>
+
+      <SceneUrlBuilder key={selected} gallery={selected} />
 
       <section className="about-section" aria-labelledby="about-title">
         <div><p className="eyebrow">Made to belong on your website</p><h2 id="about-title">A banner. A quiet corner.<br />A very short break.</h2><p>Give an article a window onto the stars, tuck an aquarium into a card, or let visitors play a hole of golf. You choose the rectangle; Screenjoy brings it to life.</p></div>
