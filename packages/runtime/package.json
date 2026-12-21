@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/runtime",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tiny canvas lifecycle runtime shared by Screenjoy web components.",
   "type": "module",
   "files": [

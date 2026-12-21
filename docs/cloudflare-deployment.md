@@ -2,7 +2,7 @@
 
 Production hostname: **[screenjoy.didish.art](https://screenjoy.didish.art)**. The custom domain is managed in `wrangler.jsonc`.
 
-The public marketing site uses **Workers Static Assets**, like Rehearsal Viewer. It is public: it does not need that project's Cloudflare Access gate. No custom Worker, server rendering at request time, database, bucket, API token, or npm credential is delivered to browsers.
+The gallery uses **Workers Static Assets**. Cloudflare serves static HTML, JavaScript and local assets. The deployment has no server-side rendering, database bindings or client-side credentials.
 
 The build reuses the gallery, movable/fullscreen demo windows, and Golf pages. It renders readable HTML at build time, then adds React and the scene components in the browser. The original Vinext preview remains available independently.
 
@@ -12,6 +12,7 @@ Use the public Screenjoy checkout (or a fresh clone of `StevenPartridge/screenjo
 
 ```sh
 npm ci
+npm run build:packages
 npm run lint
 npm run typecheck
 npm run cloudflare:check
@@ -22,9 +23,9 @@ npm run cloudflare:dev
 
 The upload directory is **`dist/site`**. Do not upload `dist`, the workspace, or the existing Vinext server output. `npm run site:build` also writes a temporary build-time renderer under ignored `outputs/`; that renderer is not deployed.
 
-Verify the home page, every scene via `/?saver=…`, Starliner seed/mode/speed links, `/golf?hole=…`, and `/golf/lab?hole=…`. Verify `/scene/<scene>` for all nine scenes, including URL settings, full-viewport rendering, and the OBS URL builder. Real HTML exists for every browser-source route and both Golf routes, and unknown paths return a real 404 page. The static host does not use an SPA fallback. Query settings are restored in the browser; crawlers and browsers without JavaScript see the default collection content. Scenes need JavaScript to animate.
+Verify the home page, every scene via `/?saver=…`, Starliner seed/mode/speed links, `/golf?hole=…`, and `/golf/lab?hole=…`. Verify `/scene/<scene>` for all ten scenes, including URL settings, full-viewport rendering, and the OBS URL builder. Real HTML exists for every browser-source route and both Golf routes, and unknown paths return a real 404 page. The static host does not use an SPA fallback. Query settings are restored in the browser; crawlers and browsers without JavaScript see the default collection content. Scenes need JavaScript to animate.
 
-## First deployment
+## Initial provisioning and manual recovery
 
 1. Sign in to your own account with `npx wrangler login`. If using a scoped Cloudflare API token instead, supply it through your environment or the hosting provider's secret settings, never this repository. `NPM_TOKEN` is not used for site deployments; all packages are public or built from the workspace.
 2. Run `npx wrangler whoami` and confirm the intended account. If you belong to multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` locally to choose the right one.
@@ -36,9 +37,11 @@ The config declares the single `screenjoy.didish.art` Custom Domain so future de
 
 ## Later deployments and CI
 
-GitHub CI checks the static build and Wrangler dry run without Cloudflare credentials. Deployment remains manual. For Cloudflare Workers Builds connected to this repository, use Node 24, `npm ci` for installation, no separate build command, and `npm run cloudflare:deploy` for deployment; Wrangler already runs the build. Do not provide `NPM_TOKEN` to this pipeline.
+GitHub CI checks the static build and Wrangler dry run without Cloudflare credentials. For a release use the [protected GitHub Actions workflow](releasing.md#github-actions-owner-setup). Disable other production triggers to avoid bypassing approval.
 
-HTML is revalidated on each request. Hashed JavaScript, CSS, and models may be cached for a year. There is no service worker to pin users to an old release, no analytics integration, and no third-party font or image service. Golf and Ski may store scores locally.
+The release job uses [the upload configuration](../scripts/release/wrangler.jsonc) with the same Worker, domain and routing as the local config. Its only input is the verified candidate site. It has no build command. The job records the previous version IDs before uploading. A separate job checks every served file against the release manifest, including the version and commit in `/release.txt`. Disable HTML rewriting and script injection for this site so that those hashes remain meaningful.
+
+The release verifier checks that each response has a single cache lifetime. Hashed JavaScript, CSS, and models under `/assets/` may be cached for a year. All other files, including HTML and `/release.txt`, require revalidation on every request. There is no service worker to pin users to an old release, no analytics integration, and no third-party font or image service. Verify `/licenses.txt` and **About → Clear saved data** in a temporary browser profile.
 
 ## Owner deliverables
 

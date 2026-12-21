@@ -1,0 +1,641 @@
+# Atlas Quest editorial references
+
+The archive uses original questions, choices, clues and explanations. The links
+below are background reading for checking facts. No third-party question sets,
+recordings or article text are bundled. Word games and reasoning problems can
+be checked from the clues and solution included with each card.
+
+Match the ID after `card:` in a ratings export to the ID below or in
+[src/trivia.ts](src/trivia.ts). Keep the ID when clarifying the same question.
+Assign a new one when replacing a question. Difficulty uses 1 for easy, 2 for
+medium and 3 for hard. These are editorial estimates awaiting playtesting.
+
+## Music
+
+- `archive-005` [Dynamics (music)](https://en.wikipedia.org/wiki/Dynamics_%28music%29)
+- `archive-021` [Oboe](https://en.wikipedia.org/wiki/Oboe)
+- `archive-038` [String vibration](https://en.wikipedia.org/wiki/String_vibration)
+- `archive-054` [Dynamics (music)](https://en.wikipedia.org/wiki/Dynamics_%28music%29)
+- `archive-070` [Trombone](https://en.wikipedia.org/wiki/Trombone)
+- `archive-103` [Octave](https://en.wikipedia.org/wiki/Octave)
+- `archive-119` [Trio (music)](https://en.wikipedia.org/wiki/Trio_%28music%29)
+- `archive-135` [Rest (music)](https://en.wikipedia.org/wiki/Rest_%28music%29)
+- `archive-146` [Metronome](https://en.wikipedia.org/wiki/Metronome)
+- `music-001` [Speakerboxxx/The Love Below](https://en.wikipedia.org/wiki/Speakerboxxx%2FThe_Love_Below)
+- `music-002` [The College Dropout](https://en.wikipedia.org/wiki/The_College_Dropout)
+- `music-003` [8 Mile (film)](https://en.wikipedia.org/wiki/8_Mile_%28film%29)
+- `music-004` [The Blueprint](https://en.wikipedia.org/wiki/The_Blueprint)
+- `music-005` [The Miseducation of Lauryn Hill](https://en.wikipedia.org/wiki/The_Miseducation_of_Lauryn_Hill)
+- `music-006` [Get Rich or Die Tryin'](https://en.wikipedia.org/wiki/Get_Rich_or_Die_Tryin')
+- `music-007` [The Low End Theory](https://en.wikipedia.org/wiki/The_Low_End_Theory)
+- `music-008` [Stankonia](https://en.wikipedia.org/wiki/Stankonia)
+- `music-009` [Missy Elliott](https://en.wikipedia.org/wiki/Missy_Elliott)
+- `music-010` [Crazy in Love](https://en.wikipedia.org/wiki/Crazy_in_Love)
+- `music-011` [Enter the Wu-Tang (36 Chambers)](https://en.wikipedia.org/wiki/Enter_the_Wu-Tang_%2836_Chambers%29)
+- `music-012` [The Roots](https://en.wikipedia.org/wiki/The_Roots)
+- `music-013` [Hot in Herre](https://en.wikipedia.org/wiki/Hot_in_Herre)
+- `music-014` [good kid, m.A.A.d city](https://en.wikipedia.org/wiki/good_kid,_m.A.A.d_city)
+- `music-015` [The Chronic](https://en.wikipedia.org/wiki/The_Chronic)
+- `music-016` [Confessions (Usher album)](https://en.wikipedia.org/wiki/Confessions_%28Usher_album%29)
+- `music-017` [No Scrubs](https://en.wikipedia.org/wiki/No_Scrubs)
+- `music-018` [Alicia Keys](https://en.wikipedia.org/wiki/Alicia_Keys)
+- `music-019` [The Marshall Mathers LP](https://en.wikipedia.org/wiki/The_Marshall_Mathers_LP)
+- `music-020` [The Notorious B.I.G.](https://en.wikipedia.org/wiki/The_Notorious_B.I.G.)
+- `music-021` [Hybrid Theory](https://en.wikipedia.org/wiki/Hybrid_Theory)
+- `music-022` [American Idiot](https://en.wikipedia.org/wiki/American_Idiot)
+- `music-023` [Enema of the State](https://en.wikipedia.org/wiki/Enema_of_the_State)
+- `music-024` [The Black Parade](https://en.wikipedia.org/wiki/The_Black_Parade)
+- `music-025` [Seven Nation Army](https://en.wikipedia.org/wiki/Seven_Nation_Army)
+- `music-026` [Hot Fuss](https://en.wikipedia.org/wiki/Hot_Fuss)
+- `music-027` [Is This It](https://en.wikipedia.org/wiki/Is_This_It)
+- `music-028` [In Rainbows](https://en.wikipedia.org/wiki/In_Rainbows)
+- `music-029` [Toxicity (album)](https://en.wikipedia.org/wiki/Toxicity_%28album%29)
+- `music-030` [Dave Grohl](https://en.wikipedia.org/wiki/Dave_Grohl)
+- `music-031` [Rage Against the Machine](https://en.wikipedia.org/wiki/Rage_Against_the_Machine)
+- `music-032` [The Postal Service](https://en.wikipedia.org/wiki/The_Postal_Service)
+- `music-033` [Californication (album)](https://en.wikipedia.org/wiki/Californication_%28album%29)
+- `music-034` [Evanescence](https://en.wikipedia.org/wiki/Evanescence)
+- `music-035` [Riot!](https://en.wikipedia.org/wiki/Riot!)
+- `music-036` [Songs for the Deaf](https://en.wikipedia.org/wiki/Songs_for_the_Deaf)
+- `music-037` [Weezer (Blue Album)](https://en.wikipedia.org/wiki/Weezer_%28Blue_Album%29)
+- `music-038` [Metallica (album)](https://en.wikipedia.org/wiki/Metallica_%28album%29)
+- `music-039` [Gorillaz](https://en.wikipedia.org/wiki/Gorillaz)
+- `music-040` [Make Yourself](https://en.wikipedia.org/wiki/Make_Yourself)
+- `music-041` [1989 (album)](https://en.wikipedia.org/wiki/1989_%28album%29)
+- `music-042` [FutureSex/LoveSounds](https://en.wikipedia.org/wiki/FutureSex%2FLoveSounds)
+- `music-043` [21 (Adele album)](https://en.wikipedia.org/wiki/21_%28Adele_album%29)
+- `music-044` [Teenage Dream (Katy Perry album)](https://en.wikipedia.org/wiki/Teenage_Dream_%28Katy_Perry_album%29)
+- `music-045` [The Fame](https://en.wikipedia.org/wiki/The_Fame)
+- `music-046` [Good Girl Gone Bad](https://en.wikipedia.org/wiki/Good_Girl_Gone_Bad)
+- `music-047` [Back to Black](https://en.wikipedia.org/wiki/Back_to_Black)
+- `music-048` [No Strings Attached (NSYNC album)](https://en.wikipedia.org/wiki/No_Strings_Attached_%28NSYNC_album%29)
+- `music-049` [...Baby One More Time (song)](https://en.wikipedia.org/wiki/...Baby_One_More_Time_%28song%29)
+- `music-050` [Beautiful (Christina Aguilera song)](https://en.wikipedia.org/wiki/Beautiful_%28Christina_Aguilera_song%29)
+- `music-051` [Uptown Funk](https://en.wikipedia.org/wiki/Uptown_Funk)
+- `music-052` [Thriller (music video)](https://en.wikipedia.org/wiki/Thriller_%28music_video%29)
+- `music-053` [The E.N.D.](https://en.wikipedia.org/wiki/The_E.N.D.)
+- `music-054` [Call Me Maybe](https://en.wikipedia.org/wiki/Call_Me_Maybe)
+- `music-055` [Since U Been Gone](https://en.wikipedia.org/wiki/Since_U_Been_Gone)
+- `music-056` [Bohemian Rhapsody](https://en.wikipedia.org/wiki/Bohemian_Rhapsody)
+- `music-057` [Rumours (album)](https://en.wikipedia.org/wiki/Rumours_%28album%29)
+- `music-058` [The Dark Side of the Moon](https://en.wikipedia.org/wiki/The_Dark_Side_of_the_Moon)
+- `music-059` [Abbey Road](https://en.wikipedia.org/wiki/Abbey_Road)
+- `music-060` [Sweet Child o' Mine](https://en.wikipedia.org/wiki/Sweet_Child_o'_Mine)
+- `music-061` [The Who](https://en.wikipedia.org/wiki/The_Who)
+- `music-062` [Hotel California](https://en.wikipedia.org/wiki/Hotel_California)
+- `music-063` [Back in Black](https://en.wikipedia.org/wiki/Back_in_Black)
+- `music-064` [The Jimi Hendrix Experience](https://en.wikipedia.org/wiki/The_Jimi_Hendrix_Experience)
+- `music-065` [Daft Punk](https://en.wikipedia.org/wiki/Daft_Punk)
+- `music-066` [Levels (Avicii song)](https://en.wikipedia.org/wiki/Levels_%28Avicii_song%29)
+- `music-067` [Scary Monsters and Nice Sprites](https://en.wikipedia.org/wiki/Scary_Monsters_and_Nice_Sprites)
+- `music-068` [Deadmau5](https://en.wikipedia.org/wiki/Deadmau5)
+- `music-069` [The Chemical Brothers](https://en.wikipedia.org/wiki/The_Chemical_Brothers)
+- `music-070` [Fatboy Slim](https://en.wikipedia.org/wiki/Fatboy_Slim)
+- `music-071` [Sandstorm (instrumental)](https://en.wikipedia.org/wiki/Sandstorm_%28instrumental%29)
+- `music-072` [Everytime We Touch (Cascada song)](https://en.wikipedia.org/wiki/Everytime_We_Touch_%28Cascada_song%29)
+- `music-073` [Play (Moby album)](https://en.wikipedia.org/wiki/Play_%28Moby_album%29)
+- `music-074` [Walk This Way](https://en.wikipedia.org/wiki/Walk_This_Way)
+- `music-075` [Hurt (Nine Inch Nails song)](https://en.wikipedia.org/wiki/Hurt_%28Nine_Inch_Nails_song%29)
+- `music-076` [Stronger (Kanye West song)](https://en.wikipedia.org/wiki/Stronger_%28Kanye_West_song%29)
+- `music-077` [I Will Always Love You](https://en.wikipedia.org/wiki/I_Will_Always_Love_You)
+- `music-078` [Under Pressure](https://en.wikipedia.org/wiki/Under_Pressure)
+- `music-079` [All Along the Watchtower](https://en.wikipedia.org/wiki/All_Along_the_Watchtower)
+- `music-080` [Numb/Encore](https://en.wikipedia.org/wiki/Numb%2FEncore)
+- `music-081` [The Man Who Sold the World (song)](https://en.wikipedia.org/wiki/The_Man_Who_Sold_the_World_%28song%29)
+
+## Film & TV
+
+- `film-001` [The Matrix](https://en.wikipedia.org/wiki/The_Matrix)
+- `film-002` [Inception](https://en.wikipedia.org/wiki/Inception)
+- `film-003` [Jurassic Park (film)](https://en.wikipedia.org/wiki/Jurassic_Park_%28film%29)
+- `film-004` [Back to the Future](https://en.wikipedia.org/wiki/Back_to_the_Future)
+- `film-005` [The Dark Knight](https://en.wikipedia.org/wiki/The_Dark_Knight)
+- `film-006` [Memento (film)](https://en.wikipedia.org/wiki/Memento_%28film%29)
+- `film-007` [Toy Story](https://en.wikipedia.org/wiki/Toy_Story)
+- `film-008` [WALL-E](https://en.wikipedia.org/wiki/WALL-E)
+- `film-009` [Finding Nemo](https://en.wikipedia.org/wiki/Finding_Nemo)
+- `film-010` [Shrek](https://en.wikipedia.org/wiki/Shrek)
+- `film-011` [The Incredibles](https://en.wikipedia.org/wiki/The_Incredibles)
+- `film-012` [The Lord of the Rings: The Fellowship of the Ring](https://en.wikipedia.org/wiki/The_Lord_of_the_Rings:_The_Fellowship_of_the_Ring)
+- `film-013` [The Lord of the Rings: The Two Towers](https://en.wikipedia.org/wiki/The_Lord_of_the_Rings:_The_Two_Towers)
+- `film-014` [Harry Potter and the Prisoner of Azkaban (film)](https://en.wikipedia.org/wiki/Harry_Potter_and_the_Prisoner_of_Azkaban_%28film%29)
+- `film-015` [Pirates of the Caribbean: The Curse of the Black Pearl](https://en.wikipedia.org/wiki/Pirates_of_the_Caribbean:_The_Curse_of_the_Black_Pearl)
+- `film-016` [The Empire Strikes Back](https://en.wikipedia.org/wiki/The_Empire_Strikes_Back)
+- `film-017` [Rogue One](https://en.wikipedia.org/wiki/Rogue_One)
+- `film-018` [Iron Man (2008 film)](https://en.wikipedia.org/wiki/Iron_Man_%282008_film%29)
+- `film-019` [Guardians of the Galaxy (film)](https://en.wikipedia.org/wiki/Guardians_of_the_Galaxy_%28film%29)
+- `film-020` [Spider-Man: Into the Spider-Verse](https://en.wikipedia.org/wiki/Spider-Man:_Into_the_Spider-Verse)
+- `film-021` [The Fast and the Furious (2001 film)](https://en.wikipedia.org/wiki/The_Fast_and_the_Furious_%282001_film%29)
+- `film-022` [Mad Max: Fury Road](https://en.wikipedia.org/wiki/Mad_Max:_Fury_Road)
+- `film-023` [The Prestige (film)](https://en.wikipedia.org/wiki/The_Prestige_%28film%29)
+- `film-024` [Interstellar (film)](https://en.wikipedia.org/wiki/Interstellar_%28film%29)
+- `film-025` [The Martian (film)](https://en.wikipedia.org/wiki/The_Martian_%28film%29)
+- `film-026` [Arrival (film)](https://en.wikipedia.org/wiki/Arrival_%28film%29)
+- `film-027` [District 9](https://en.wikipedia.org/wiki/District_9)
+- `film-028` [Children of Men](https://en.wikipedia.org/wiki/Children_of_Men)
+- `film-029` [Cast Away](https://en.wikipedia.org/wiki/Cast_Away)
+- `film-030` [The Truman Show](https://en.wikipedia.org/wiki/The_Truman_Show)
+- `film-031` [Groundhog Day (film)](https://en.wikipedia.org/wiki/Groundhog_Day_%28film%29)
+- `film-032` [Office Space](https://en.wikipedia.org/wiki/Office_Space)
+- `film-033` [The Big Lebowski](https://en.wikipedia.org/wiki/The_Big_Lebowski)
+- `film-034` [Dodgeball: A True Underdog Story](https://en.wikipedia.org/wiki/Dodgeball:_A_True_Underdog_Story)
+- `film-035` [Anchorman: The Legend of Ron Burgundy](https://en.wikipedia.org/wiki/Anchorman:_The_Legend_of_Ron_Burgundy)
+- `film-036` [Superbad](https://en.wikipedia.org/wiki/Superbad)
+- `film-037` [Shaun of the Dead](https://en.wikipedia.org/wiki/Shaun_of_the_Dead)
+- `film-038` [Mean Girls](https://en.wikipedia.org/wiki/Mean_Girls)
+- `film-039` [School of Rock](https://en.wikipedia.org/wiki/School_of_Rock)
+- `film-040` [Whiplash (2014 film)](https://en.wikipedia.org/wiki/Whiplash_%282014_film%29)
+- `film-041` [Rocky](https://en.wikipedia.org/wiki/Rocky)
+- `film-042` [Moneyball (film)](https://en.wikipedia.org/wiki/Moneyball_%28film%29)
+- `film-043` [The Social Network](https://en.wikipedia.org/wiki/The_Social_Network)
+- `film-044` [No Country for Old Men (film)](https://en.wikipedia.org/wiki/No_Country_for_Old_Men_%28film%29)
+- `film-045` [Pulp Fiction](https://en.wikipedia.org/wiki/Pulp_Fiction)
+- `film-046` [Forrest Gump](https://en.wikipedia.org/wiki/Forrest_Gump)
+- `film-047` [The Departed](https://en.wikipedia.org/wiki/The_Departed)
+- `film-048` [The Grand Budapest Hotel](https://en.wikipedia.org/wiki/The_Grand_Budapest_Hotel)
+- `film-049` [Get Out](https://en.wikipedia.org/wiki/Get_Out)
+- `film-050` [Parasite (2019 film)](https://en.wikipedia.org/wiki/Parasite_%282019_film%29)
+- `film-051` [The Office (American TV series)](https://en.wikipedia.org/wiki/The_Office_%28American_TV_series%29)
+- `film-052` [Parks and Recreation](https://en.wikipedia.org/wiki/Parks_and_Recreation)
+- `film-053` [Breaking Bad](https://en.wikipedia.org/wiki/Breaking_Bad)
+- `film-054` [Better Call Saul](https://en.wikipedia.org/wiki/Better_Call_Saul)
+- `film-055` [Lost (TV series)](https://en.wikipedia.org/wiki/Lost_%28TV_series%29)
+- `film-056` [Friends](https://en.wikipedia.org/wiki/Friends)
+- `film-057` [Seinfeld](https://en.wikipedia.org/wiki/Seinfeld)
+- `film-058` [Arrested Development](https://en.wikipedia.org/wiki/Arrested_Development)
+- `film-059` [The Simpsons](https://en.wikipedia.org/wiki/The_Simpsons)
+- `film-060` [Futurama](https://en.wikipedia.org/wiki/Futurama)
+- `film-061` [King of the Hill](https://en.wikipedia.org/wiki/King_of_the_Hill)
+- `film-062` [Avatar: The Last Airbender](https://en.wikipedia.org/wiki/Avatar:_The_Last_Airbender)
+- `film-063` [Stranger Things](https://en.wikipedia.org/wiki/Stranger_Things)
+- `film-064` [Game of Thrones](https://en.wikipedia.org/wiki/Game_of_Thrones)
+- `film-065` [The Wire](https://en.wikipedia.org/wiki/The_Wire)
+- `film-066` [The Sopranos](https://en.wikipedia.org/wiki/The_Sopranos)
+- `film-067` [Mad Men](https://en.wikipedia.org/wiki/Mad_Men)
+- `film-068` [Community (TV series)](https://en.wikipedia.org/wiki/Community_%28TV_series%29)
+- `film-069` [The Fresh Prince of Bel-Air](https://en.wikipedia.org/wiki/The_Fresh_Prince_of_Bel-Air)
+- `film-070` [How I Met Your Mother](https://en.wikipedia.org/wiki/How_I_Met_Your_Mother)
+- `film-071` [ABC on Scrubs](https://abc.com/show/b775fccd-63aa-4968-b23b-aec5de29d9e0/about-the-show)
+- `film-072` [SpongeBob SquarePants](https://en.wikipedia.org/wiki/SpongeBob_SquarePants)
+- `film-073` [MythBusters](https://en.wikipedia.org/wiki/MythBusters)
+- `film-074` [Top Gear (2002 TV series)](https://en.wikipedia.org/wiki/Top_Gear_%282002_TV_series%29)
+- `film-075` [Band of Brothers (miniseries)](https://en.wikipedia.org/wiki/Band_of_Brothers_%28miniseries%29)
+
+## Games & internet
+
+- `games-001` [Nintendo 64 hardware history](https://www.nintendo.com/en-za/Hardware/Nintendo-History/Nintendo-64/Nintendo-64-625959.html) · [Nintendo 64](https://en.wikipedia.org/wiki/Nintendo_64)
+- `games-002` [Xbox 360](https://en.wikipedia.org/wiki/Xbox_360)
+- `games-003` [Nintendo DS](https://en.wikipedia.org/wiki/Nintendo_DS)
+- `games-004` [Wii Sports](https://en.wikipedia.org/wiki/Wii_Sports)
+- `games-005` [Pokémon Red, Blue, and Yellow](https://en.wikipedia.org/wiki/Pok%C3%A9mon_Red,_Blue,_and_Yellow)
+- `games-006` [Halo: Combat Evolved](https://en.wikipedia.org/wiki/Halo:_Combat_Evolved)
+- `games-007` [Minecraft](https://en.wikipedia.org/wiki/Minecraft)
+- `games-008` [Grand Theft Auto: San Andreas](https://en.wikipedia.org/wiki/Grand_Theft_Auto:_San_Andreas)
+- `games-009` [Guitar Hero (video game)](https://en.wikipedia.org/wiki/Guitar_Hero_%28video_game%29)
+- `games-010` [The Sims (video game)](https://en.wikipedia.org/wiki/The_Sims_%28video_game%29)
+- `games-011` [Angry Birds (video game)](https://en.wikipedia.org/wiki/Angry_Birds_%28video_game%29)
+- `games-012` [Mario Kart 64](https://en.wikipedia.org/wiki/Mario_Kart_64)
+- `games-013` [Myspace](https://en.wikipedia.org/wiki/Myspace)
+- `games-014` [AIM (software)](https://en.wikipedia.org/wiki/AIM_%28software%29)
+- `games-015` [Rickrolling](https://en.wikipedia.org/wiki/Rickrolling)
+- `games-016` [Napster](https://en.wikipedia.org/wiki/Napster)
+- `games-017` [Vine (service)](https://en.wikipedia.org/wiki/Vine_%28service%29)
+- `games-018` [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia)
+- `games-019` [Twitch (service)](https://en.wikipedia.org/wiki/Twitch_%28service%29)
+- `games-020` [Facebook](https://en.wikipedia.org/wiki/Facebook)
+- `games-021` [PlayStation 2](https://en.wikipedia.org/wiki/PlayStation_2)
+- `games-022` [Dreamcast](https://en.wikipedia.org/wiki/Dreamcast)
+- `games-023` [GameCube](https://en.wikipedia.org/wiki/GameCube)
+- `games-024` [PlayStation Portable](https://en.wikipedia.org/wiki/PlayStation_Portable)
+- `games-025` [Kinect](https://en.wikipedia.org/wiki/Kinect)
+- `games-026` [Game Boy Advance SP](https://en.wikipedia.org/wiki/Game_Boy_Advance_SP)
+- `games-027` [Xbox 360 technical problems](https://en.wikipedia.org/wiki/Xbox_360_technical_problems)
+- `games-028` [GoldenEye 007 (1997 video game)](https://en.wikipedia.org/wiki/GoldenEye_007_%281997_video_game%29)
+- `games-029` [Super Smash Bros. Melee](https://en.wikipedia.org/wiki/Super_Smash_Bros._Melee)
+- `games-030` [The Legend of Zelda: Ocarina of Time](https://en.wikipedia.org/wiki/The_Legend_of_Zelda:_Ocarina_of_Time)
+- `games-031` [Superman (Goldfinger song)](https://en.wikipedia.org/wiki/Superman_%28Goldfinger_song%29)
+- `games-032` [Pokémon Snap](https://en.wikipedia.org/wiki/Pok%C3%A9mon_Snap)
+- `games-033` [Half-Life 2](https://en.wikipedia.org/wiki/Half-Life_2)
+- `games-034` [Portal (video game)](https://en.wikipedia.org/wiki/Portal_%28video_game%29)
+- `games-035` [BioShock](https://en.wikipedia.org/wiki/BioShock)
+- `games-036` [Counter-Strike (video game)](https://en.wikipedia.org/wiki/Counter-Strike_%28video_game%29)
+- `games-037` [Madden NFL 2004](https://en.wikipedia.org/wiki/Madden_NFL_2004)
+- `games-038` [Call of Duty 4: Modern Warfare](https://en.wikipedia.org/wiki/Call_of_Duty_4:_Modern_Warfare)
+- `games-039` [World of Warcraft](https://en.wikipedia.org/wiki/World_of_Warcraft)
+- `games-040` [Guitar Hero III: Legends of Rock](https://en.wikipedia.org/wiki/Guitar_Hero_III:_Legends_of_Rock)
+- `games-041` [Pokémon Go](https://en.wikipedia.org/wiki/Pok%C3%A9mon_Go)
+- `games-042` [Me at the zoo](https://en.wikipedia.org/wiki/Me_at_the_zoo)
+- `games-043` [Nyan Cat](https://en.wikipedia.org/wiki/Nyan_Cat)
+- `games-044` [GeoCities](https://en.wikipedia.org/wiki/GeoCities)
+- `games-045` [Leeroy Jenkins](https://en.wikipedia.org/wiki/Leeroy_Jenkins)
+- `games-046` [Homestar Runner](https://en.wikipedia.org/wiki/Homestar_Runner)
+- `games-047` [Reddit](https://en.wikipedia.org/wiki/Reddit)
+- `games-048` [Badgers (animation)](https://en.wikipedia.org/wiki/Badgers_%28animation%29)
+- `games-049` [FarmVille](https://en.wikipedia.org/wiki/FarmVille)
+- `games-050` [The Million Dollar Homepage](https://en.wikipedia.org/wiki/The_Million_Dollar_Homepage)
+- `games-051` [Internet Archive](https://en.wikipedia.org/wiki/Internet_Archive)
+- `games-052` [ICQ](https://en.wikipedia.org/wiki/ICQ)
+- `games-053` [Xbox controller](https://en.wikipedia.org/wiki/Xbox_controller)
+- `games-054` [Visual Memory Unit](https://en.wikipedia.org/wiki/Visual_Memory_Unit)
+- `games-055` [Nintendo 64 accessories](https://en.wikipedia.org/wiki/Nintendo_64_accessories)
+- `games-056` [PlayStation 2 accessories](https://en.wikipedia.org/wiki/PlayStation_2_accessories)
+- `games-057` [Sega Saturn](https://en.wikipedia.org/wiki/Sega_Saturn)
+- `games-058` [Halo 2](https://en.wikipedia.org/wiki/Halo_2)
+- `games-059` [Diablo II](https://en.wikipedia.org/wiki/Diablo_II)
+- `games-060` [Game Developer on the controller sequence](https://www.gamedeveloper.com/design/extended-fiction-in-game-design-metal-gear-solid-and-emily-is-away)
+- `games-061` [The Elder Scrolls V: Skyrim](https://en.wikipedia.org/wiki/The_Elder_Scrolls_V:_Skyrim)
+- `games-062` [All your base are belong to us](https://en.wikipedia.org/wiki/All_your_base_are_belong_to_us)
+- `games-063` [Dancing baby](https://en.wikipedia.org/wiki/Dancing_baby)
+- `games-064` [The Hampster Dance](https://en.wikipedia.org/wiki/The_Hampster_Dance)
+- `games-065` [Google Doodle](https://en.wikipedia.org/wiki/Google_Doodle)
+
+## Sports
+
+- `sports-001` [Super Bowl XLII](https://en.wikipedia.org/wiki/Super_Bowl_XLII)
+- `sports-002` [Helmet Catch](https://en.wikipedia.org/wiki/Helmet_Catch)
+- `sports-003` [Tom Brady](https://en.wikipedia.org/wiki/Tom_Brady)
+- `sports-004` [Super Bowl XXXVI](https://en.wikipedia.org/wiki/Super_Bowl_XXXVI)
+- `sports-005` [Peyton Manning](https://en.wikipedia.org/wiki/Peyton_Manning)
+- `sports-006` [Super Bowl XLI](https://en.wikipedia.org/wiki/Super_Bowl_XLI)
+- `sports-007` [Super Bowl XLIX](https://en.wikipedia.org/wiki/Super_Bowl_XLIX)
+- `sports-008` [Super Bowl XXXIV](https://en.wikipedia.org/wiki/Super_Bowl_XXXIV)
+- `sports-009` [Super Bowl XLIII](https://en.wikipedia.org/wiki/Super_Bowl_XLIII)
+- `sports-010` [Lambeau Field](https://en.wikipedia.org/wiki/Lambeau_Field)
+- `sports-011` [Super Bowl XLIV](https://en.wikipedia.org/wiki/Super_Bowl_XLIV)
+- `sports-012` [Super Bowl XLVII](https://en.wikipedia.org/wiki/Super_Bowl_XLVII)
+- `sports-013` [Super Bowl XXXI](https://en.wikipedia.org/wiki/Super_Bowl_XXXI)
+- `sports-014` [1998 NBA Finals](https://en.wikipedia.org/wiki/1998_NBA_Finals)
+- `sports-015` [Kobe Bryant's 81-point game](https://en.wikipedia.org/wiki/Kobe_Bryant's_81-point_game)
+- `sports-016` [The Decision (TV program)](https://en.wikipedia.org/wiki/The_Decision_%28TV_program%29)
+- `sports-017` [Shaquille O'Neal](https://en.wikipedia.org/wiki/Shaquille_O'Neal)
+- `sports-018` [2011 NBA Finals](https://en.wikipedia.org/wiki/2011_NBA_Finals)
+- `sports-019` [2013 NBA Finals](https://en.wikipedia.org/wiki/2013_NBA_Finals)
+- `sports-020` [2001 NBA Finals](https://en.wikipedia.org/wiki/2001_NBA_Finals)
+- `sports-021` [Stephen Curry](https://en.wikipedia.org/wiki/Stephen_Curry)
+- `sports-022` [Tim Duncan](https://en.wikipedia.org/wiki/Tim_Duncan)
+- `sports-023` [2004 NBA Finals](https://en.wikipedia.org/wiki/2004_NBA_Finals)
+- `sports-024` [Derek Fisher](https://en.wikipedia.org/wiki/Derek_Fisher)
+- `sports-025` [2015 NBA Finals](https://en.wikipedia.org/wiki/2015_NBA_Finals)
+- `sports-026` [2004 World Series](https://en.wikipedia.org/wiki/2004_World_Series)
+- `sports-027` [MLB interview with Dave Roberts](https://www.mlb.com/news/dave-roberts-2004-alcs-steal-baserunning) · [2004 American League Championship Series](https://en.wikipedia.org/wiki/2004_American_League_Championship_Series)
+- `sports-028` [Derek Jeter](https://en.wikipedia.org/wiki/Derek_Jeter)
+- `sports-029` [1998 Major League Baseball home run record chase](https://en.wikipedia.org/wiki/1998_Major_League_Baseball_home_run_record_chase)
+- `sports-030` [Ichiro Suzuki](https://en.wikipedia.org/wiki/Ichiro_Suzuki)
+- `sports-031` [Barry Bonds](https://en.wikipedia.org/wiki/Barry_Bonds)
+- `sports-032` [Jackie Robinson Day](https://en.wikipedia.org/wiki/Jackie_Robinson_Day)
+- `sports-033` [2011 World Series](https://en.wikipedia.org/wiki/2011_World_Series)
+- `sports-034` [Cal Ripken Jr.](https://en.wikipedia.org/wiki/Cal_Ripken_Jr.)
+- `sports-035` [2009 World Series](https://en.wikipedia.org/wiki/2009_World_Series)
+- `sports-036` [2001 World Series](https://en.wikipedia.org/wiki/2001_World_Series)
+- `sports-037` [2005 World Series](https://en.wikipedia.org/wiki/2005_World_Series)
+- `sports-038` [Stanley Cup](https://en.wikipedia.org/wiki/Stanley_Cup)
+- `sports-039` [Wayne Gretzky](https://en.wikipedia.org/wiki/Wayne_Gretzky)
+- `sports-040` [2009 Stanley Cup Final](https://en.wikipedia.org/wiki/2009_Stanley_Cup_Final)
+- `sports-041` [Alexander Ovechkin](https://en.wikipedia.org/wiki/Alexander_Ovechkin)
+- `sports-042` [Power play (sport)](https://en.wikipedia.org/wiki/Power_play_%28sport%29)
+- `sports-043` [2010 Stanley Cup Final](https://en.wikipedia.org/wiki/2010_Stanley_Cup_Final)
+- `sports-044` [2014 Stanley Cup Final](https://en.wikipedia.org/wiki/2014_Stanley_Cup_Final)
+- `sports-045` [2001 Stanley Cup Final](https://en.wikipedia.org/wiki/2001_Stanley_Cup_Final)
+- `sports-046` [Usain Bolt](https://en.wikipedia.org/wiki/Usain_Bolt)
+- `sports-047` [Michael Phelps](https://en.wikipedia.org/wiki/Michael_Phelps)
+- `sports-048` [1992 United States men's Olympic basketball team](https://en.wikipedia.org/wiki/1992_United_States_men's_Olympic_basketball_team)
+- `sports-049` [Michael Johnson (sprinter)](https://en.wikipedia.org/wiki/Michael_Johnson_%28sprinter%29)
+- `sports-050` [Miracle on Ice](https://en.wikipedia.org/wiki/Miracle_on_Ice)
+- `sports-051` [Shaun White](https://en.wikipedia.org/wiki/Shaun_White)
+- `sports-052` [Sidney Crosby](https://en.wikipedia.org/wiki/Sidney_Crosby)
+- `sports-053` [Swimming at the 2008 Summer Olympics – Men's 4 × 100 metre freestyle relay](https://en.wikipedia.org/wiki/Swimming_at_the_2008_Summer_Olympics_%E2%80%93_Men's_4_%C3%97_100_metre_freestyle_relay)
+- `sports-054` [Lionel Messi](https://en.wikipedia.org/wiki/Lionel_Messi)
+- `sports-055` [David Beckham](https://en.wikipedia.org/wiki/David_Beckham)
+- `sports-056` [2010 FIFA World Cup final](https://en.wikipedia.org/wiki/2010_FIFA_World_Cup_final)
+- `sports-057` [2006 FIFA World Cup final](https://en.wikipedia.org/wiki/2006_FIFA_World_Cup_final)
+- `sports-058` [2005 UEFA Champions League final](https://en.wikipedia.org/wiki/2005_UEFA_Champions_League_final)
+- `sports-059` [2010 FIFA World Cup Group C](https://en.wikipedia.org/wiki/2010_FIFA_World_Cup_Group_C)
+- `sports-060` [1999 FIFA Women's World Cup final](https://en.wikipedia.org/wiki/1999_FIFA_Women's_World_Cup_final)
+- `sports-061` [Masters Tournament](https://en.wikipedia.org/wiki/Masters_Tournament)
+- `sports-062` [Williams sisters](https://en.wikipedia.org/wiki/Williams_sisters)
+- `sports-063` [Par (score)](https://en.wikipedia.org/wiki/Par_%28score%29)
+- `sports-064` [Tennis scoring system](https://en.wikipedia.org/wiki/Tennis_scoring_system)
+- `sports-065` [2008 U.S. Open (golf)](https://en.wikipedia.org/wiki/2008_U.S._Open_%28golf%29)
+
+## Science & space
+
+- `archive-001` [Saturn](https://en.wikipedia.org/wiki/Saturn)
+- `archive-002` [Saffron](https://en.wikipedia.org/wiki/Saffron)
+- `archive-008` [Lava](https://en.wikipedia.org/wiki/Lava)
+- `archive-011` [Platypus](https://en.wikipedia.org/wiki/Platypus)
+- `archive-017` [Lunar eclipse](https://en.wikipedia.org/wiki/Lunar_eclipse)
+- `archive-018` [Potato](https://en.wikipedia.org/wiki/Potato)
+- `archive-024` [Refraction](https://en.wikipedia.org/wiki/Refraction)
+- `archive-027` [Chrysalis](https://en.wikipedia.org/wiki/Chrysalis)
+- `archive-033` [Io (moon)](https://en.wikipedia.org/wiki/Io_%28moon%29)
+- `archive-035` [Photosynthesis](https://en.wikipedia.org/wiki/Photosynthesis)
+- `archive-040` [Barometer](https://en.wikipedia.org/wiki/Barometer)
+- `archive-043` [Hummingbird](https://en.wikipedia.org/wiki/Hummingbird)
+- `archive-049` [Mercury (planet)](https://en.wikipedia.org/wiki/Mercury_%28planet%29)
+- `archive-051` [Fern](https://en.wikipedia.org/wiki/Fern)
+- `archive-057` [Prism (optics)](https://en.wikipedia.org/wiki/Prism_%28optics%29)
+- `archive-060` [Chondrichthyes](https://en.wikipedia.org/wiki/Chondrichthyes)
+- `archive-066` [Asteroid belt](https://en.wikipedia.org/wiki/Asteroid_belt)
+- `archive-067` [Ovary (botany)](https://en.wikipedia.org/wiki/Ovary_%28botany%29)
+- `archive-073` [Marble](https://en.wikipedia.org/wiki/Marble)
+- `archive-076` [Waggle dance](https://en.wikipedia.org/wiki/Waggle_dance)
+- `archive-082` [Comet tail](https://en.wikipedia.org/wiki/Comet_tail)
+- `archive-083` [Cinnamon](https://en.wikipedia.org/wiki/Cinnamon)
+- `archive-089` [Thunder](https://en.wikipedia.org/wiki/Thunder)
+- `archive-092` [Cephalopod](https://en.wikipedia.org/wiki/Cephalopod)
+- `archive-098` [Sun](https://en.wikipedia.org/wiki/Sun)
+- `archive-100` [Chlorophyll](https://en.wikipedia.org/wiki/Chlorophyll)
+- `archive-106` [Mohs scale](https://en.wikipedia.org/wiki/Mohs_scale)
+- `archive-109` [Scorpion](https://en.wikipedia.org/wiki/Scorpion)
+- `archive-114` [Season](https://en.wikipedia.org/wiki/Season)
+- `archive-116` [Peanut](https://en.wikipedia.org/wiki/Peanut)
+- `archive-122` [Sound](https://en.wikipedia.org/wiki/Sound)
+- `archive-125` [Humpback whale](https://en.wikipedia.org/wiki/Humpback_whale)
+- `archive-131` [Solar eclipse](https://en.wikipedia.org/wiki/Solar_eclipse)
+- `archive-132` [Stoma](https://en.wikipedia.org/wiki/Stoma)
+- `archive-138` [Igneous rock](https://en.wikipedia.org/wiki/Igneous_rock)
+- `archive-141` [Penguin](https://en.wikipedia.org/wiki/Penguin)
+- `archive-147` [Uranus](https://en.wikipedia.org/wiki/Uranus)
+- `science-001` [Mars](https://en.wikipedia.org/wiki/Mars)
+- `science-002` [Titan (moon)](https://en.wikipedia.org/wiki/Titan_%28moon%29)
+- `science-003` [Neptune](https://en.wikipedia.org/wiki/Neptune)
+- `science-004` [International Space Station](https://en.wikipedia.org/wiki/International_Space_Station)
+- `science-005` [Light-year](https://en.wikipedia.org/wiki/Light-year)
+- `science-006` [Venus](https://en.wikipedia.org/wiki/Venus)
+- `science-007` [Pulsar](https://en.wikipedia.org/wiki/Pulsar)
+- `science-008` [James Webb Space Telescope](https://en.wikipedia.org/wiki/James_Webb_Space_Telescope)
+- `science-009` [Apollo 11](https://en.wikipedia.org/wiki/Apollo_11)
+- `science-010` [Tardigrade](https://en.wikipedia.org/wiki/Tardigrade)
+- `science-011` [Octopus](https://en.wikipedia.org/wiki/Octopus)
+- `science-012` [Wombat](https://en.wikipedia.org/wiki/Wombat)
+- `science-013` [USGS on the axolotl](https://nas.er.usgs.gov/queries/FactSheet.aspx?speciesID=3973) · [Axolotl](https://en.wikipedia.org/wiki/Axolotl)
+- `science-014` [Pistol shrimp](https://en.wikipedia.org/wiki/Pistol_shrimp)
+- `science-015` [Orca](https://en.wikipedia.org/wiki/Orca)
+- `science-016` [Bat](https://en.wikipedia.org/wiki/Bat)
+- `science-017` [Bioluminescence](https://en.wikipedia.org/wiki/Bioluminescence)
+- `science-018` [Diamond](https://en.wikipedia.org/wiki/Diamond)
+- `science-019` [Density of water](https://en.wikipedia.org/wiki/Density_of_water)
+- `science-020` [Gallium](https://en.wikipedia.org/wiki/Gallium)
+- `science-021` [Doppler effect](https://en.wikipedia.org/wiki/Doppler_effect)
+- `science-022` [Sound](https://en.wikipedia.org/wiki/Sound)
+- `science-023` [Moon illusion](https://en.wikipedia.org/wiki/Moon_illusion)
+- `science-024` [Triple point](https://en.wikipedia.org/wiki/Triple_point)
+- `science-025` [Petrichor](https://en.wikipedia.org/wiki/Petrichor)
+- `science-026` [Plate tectonics](https://en.wikipedia.org/wiki/Plate_tectonics)
+- `science-027` [Tide](https://en.wikipedia.org/wiki/Tide)
+- `science-028` [Great Red Spot](https://en.wikipedia.org/wiki/Great_Red_Spot)
+
+## History & geography
+
+- `archive-003` [Danube](https://en.wikipedia.org/wiki/Danube)
+- `archive-006` [Cuneiform](https://en.wikipedia.org/wiki/Cuneiform)
+- `archive-020` [Pacific Ocean](https://en.wikipedia.org/wiki/Pacific_Ocean)
+- `archive-023` [Rosetta Stone](https://en.wikipedia.org/wiki/Rosetta_Stone)
+- `archive-036` [Andes](https://en.wikipedia.org/wiki/Andes)
+- `archive-039` [Petra](https://en.wikipedia.org/wiki/Petra)
+- `archive-048` [Prime meridian](https://en.wikipedia.org/wiki/Prime_meridian)
+- `archive-052` [Strait of Gibraltar](https://en.wikipedia.org/wiki/Strait_of_Gibraltar)
+- `archive-055` [Machu Picchu](https://en.wikipedia.org/wiki/Machu_Picchu)
+- `archive-069` [Antarctica](https://en.wikipedia.org/wiki/Antarctica)
+- `archive-072` [Parchment](https://en.wikipedia.org/wiki/Parchment)
+- `archive-080` [Polaris](https://en.wikipedia.org/wiki/Polaris)
+- `archive-085` [Giza pyramid complex](https://en.wikipedia.org/wiki/Giza_pyramid_complex)
+- `archive-088` [Ancient Olympic Games](https://en.wikipedia.org/wiki/Ancient_Olympic_Games)
+- `archive-101` [Reykjavík](https://en.wikipedia.org/wiki/Reykjav%C3%ADk)
+- `archive-104` [Constantinople](https://en.wikipedia.org/wiki/Constantinople)
+- `archive-113` [Compass](https://en.wikipedia.org/wiki/Compass)
+- `archive-117` [Red Sea](https://en.wikipedia.org/wiki/Red_Sea)
+- `archive-120` [Silk Road](https://en.wikipedia.org/wiki/Silk_Road)
+- `archive-134` [Cape Horn](https://en.wikipedia.org/wiki/Cape_Horn)
+- `archive-137` [Bronze Age](https://en.wikipedia.org/wiki/Bronze_Age)
+- `history-001` [Reno, Nevada](https://en.wikipedia.org/wiki/Reno,_Nevada)
+- `history-002` [National Park Service on the Bering Strait](https://www.nps.gov/anch/learn/historyculture/how-close-is-alaska-to-russia.htm) · [Alaska](https://en.wikipedia.org/wiki/Alaska)
+- `history-003` [Detroit](https://en.wikipedia.org/wiki/Detroit)
+- `history-004` [Point Roberts, Washington](https://en.wikipedia.org/wiki/Point_Roberts,_Washington)
+- `history-005` [Four Corners Monument](https://en.wikipedia.org/wiki/Four_Corners_Monument)
+- `history-006` [Lake Michigan](https://en.wikipedia.org/wiki/Lake_Michigan)
+- `history-007` [Mississippi River](https://en.wikipedia.org/wiki/Mississippi_River)
+- `history-008` [Panama Canal](https://en.wikipedia.org/wiki/Panama_Canal)
+- `history-009` [Istanbul](https://en.wikipedia.org/wiki/Istanbul)
+- `history-010` [New Zealand](https://en.wikipedia.org/wiki/New_Zealand)
+- `history-011` [Lesotho](https://en.wikipedia.org/wiki/Lesotho)
+- `history-012` [Quito](https://en.wikipedia.org/wiki/Quito)
+- `history-013` [Lake Baikal](https://en.wikipedia.org/wiki/Lake_Baikal)
+- `history-014` [Suez Canal](https://en.wikipedia.org/wiki/Suez_Canal)
+- `history-015` [Atacama Desert](https://en.wikipedia.org/wiki/Atacama_Desert)
+- `history-016` [Madagascar](https://en.wikipedia.org/wiki/Madagascar)
+- `history-017` [Mount Fuji](https://en.wikipedia.org/wiki/Mount_Fuji)
+- `history-018` [Dead Sea](https://en.wikipedia.org/wiki/Dead_Sea)
+- `history-019` [Lisbon](https://en.wikipedia.org/wiki/Lisbon)
+- `history-020` [Louisiana Purchase](https://en.wikipedia.org/wiki/Louisiana_Purchase)
+- `history-021` [Transcontinental railroad](https://en.wikipedia.org/wiki/Transcontinental_railroad)
+- `history-022` [Erie Canal](https://en.wikipedia.org/wiki/Erie_Canal)
+- `history-023` [Boston Tea Party](https://en.wikipedia.org/wiki/Boston_Tea_Party)
+- `history-024` [Gettysburg Address](https://en.wikipedia.org/wiki/Gettysburg_Address)
+- `history-025` [Harriet Tubman](https://en.wikipedia.org/wiki/Harriet_Tubman)
+- `history-026` [Nineteenth Amendment to the United States Constitution](https://en.wikipedia.org/wiki/Nineteenth_Amendment_to_the_United_States_Constitution)
+- `history-027` [New Deal](https://en.wikipedia.org/wiki/New_Deal)
+- `history-028` [Berlin Wall](https://en.wikipedia.org/wiki/Berlin_Wall)
+- `history-029` [Sputnik 1](https://en.wikipedia.org/wiki/Sputnik_1)
+- `history-030` [Cuban Missile Crisis](https://en.wikipedia.org/wiki/Cuban_Missile_Crisis)
+- `history-031` [Marshall Plan](https://en.wikipedia.org/wiki/Marshall_Plan)
+- `history-032` [Magna Carta](https://en.wikipedia.org/wiki/Magna_Carta)
+- `history-033` [Hannibal](https://en.wikipedia.org/wiki/Hannibal)
+- `history-034` [Pompeii](https://en.wikipedia.org/wiki/Pompeii)
+- `history-035` [Terracotta Army](https://en.wikipedia.org/wiki/Terracotta_Army)
+- `history-036` [Mansa Musa](https://en.wikipedia.org/wiki/Mansa_Musa)
+- `history-037` [Gutenberg Bible](https://en.wikipedia.org/wiki/Gutenberg_Bible)
+- `history-038` [Haitian Revolution](https://en.wikipedia.org/wiki/Haitian_Revolution)
+- `history-039` [Trans-Siberian Railway](https://en.wikipedia.org/wiki/Trans-Siberian_Railway)
+
+## Technology
+
+- `archive-015` [Sextant](https://en.wikipedia.org/wiki/Sextant)
+- `archive-032` [Water clock](https://en.wikipedia.org/wiki/Water_clock)
+- `archive-064` [Microphone](https://en.wikipedia.org/wiki/Microphone)
+- `archive-097` [Diaphragm (optics)](https://en.wikipedia.org/wiki/Diaphragm_%28optics%29)
+- `archive-129` [Inclined plane](https://en.wikipedia.org/wiki/Inclined_plane)
+- `tech-001` [Apple’s original iPod announcement](https://www.apple.com/newsroom/2001/10/23Apple-Presents-iPod/) · [IPod Classic](https://en.wikipedia.org/wiki/IPod_Classic)
+- `tech-002` [Floppy disk](https://en.wikipedia.org/wiki/Floppy_disk)
+- `tech-003` [Compact disc](https://en.wikipedia.org/wiki/Compact_disc)
+- `tech-004` [DVD](https://en.wikipedia.org/wiki/DVD)
+- `tech-005` [Solid-state drive](https://en.wikipedia.org/wiki/Solid-state_drive)
+- `tech-006` [Random-access memory](https://en.wikipedia.org/wiki/Random-access_memory)
+- `tech-007` [Cache (computing)](https://en.wikipedia.org/wiki/Cache_%28computing%29)
+- `tech-008` [Universal Serial Bus](https://en.wikipedia.org/wiki/Universal_Serial_Bus)
+- `tech-009` [HDMI](https://en.wikipedia.org/wiki/HDMI)
+- `tech-010` [Bluetooth](https://en.wikipedia.org/wiki/Bluetooth)
+- `tech-011` [Global Positioning System](https://en.wikipedia.org/wiki/Global_Positioning_System)
+- `tech-012` [QR code](https://en.wikipedia.org/wiki/QR_code)
+- `tech-013` [Inkjet printing](https://en.wikipedia.org/wiki/Inkjet_printing)
+- `tech-014` [Laser printing](https://en.wikipedia.org/wiki/Laser_printing)
+- `tech-015` [Noise control](https://en.wikipedia.org/wiki/Noise_control)
+- `tech-016` [OLED](https://en.wikipedia.org/wiki/OLED)
+- `tech-017` [Charge-coupled device](https://en.wikipedia.org/wiki/Charge-coupled_device)
+- `tech-018` [Shutter speed](https://en.wikipedia.org/wiki/Shutter_speed)
+- `tech-019` [Turbocharger](https://en.wikipedia.org/wiki/Turbocharger)
+- `tech-020` [Differential (mechanical device)](https://en.wikipedia.org/wiki/Differential_%28mechanical_device%29)
+- `tech-021` [Anti-lock braking system](https://en.wikipedia.org/wiki/Anti-lock_braking_system)
+- `tech-022` [Alternator (automotive)](https://en.wikipedia.org/wiki/Alternator_%28automotive%29)
+- `tech-023` [Four-stroke engine](https://en.wikipedia.org/wiki/Four-stroke_engine)
+- `tech-024` [Regenerative braking](https://en.wikipedia.org/wiki/Regenerative_braking)
+- `tech-025` [Catalytic converter](https://en.wikipedia.org/wiki/Catalytic_converter)
+- `tech-026` [Octane rating](https://en.wikipedia.org/wiki/Octane_rating)
+- `tech-027` [Manual transmission](https://en.wikipedia.org/wiki/Manual_transmission)
+- `tech-028` [Wankel engine](https://en.wikipedia.org/wiki/Wankel_engine)
+- `tech-029` [Aileron](https://en.wikipedia.org/wiki/Aileron)
+- `tech-030` [Aircraft flight control system](https://en.wikipedia.org/wiki/Aircraft_flight_control_system)
+- `tech-031` [Black box (aviation)](https://en.wikipedia.org/wiki/Black_box_%28aviation%29)
+- `tech-032` [Sonic boom](https://en.wikipedia.org/wiki/Sonic_boom)
+- `tech-033` [Helicopter](https://en.wikipedia.org/wiki/Helicopter)
+- `tech-034` [Pitot tube](https://en.wikipedia.org/wiki/Pitot_tube)
+- `tech-035` [Bicycle gearing](https://en.wikipedia.org/wiki/Bicycle_gearing)
+- `tech-036` [Torque wrench](https://en.wikipedia.org/wiki/Torque_wrench)
+- `tech-037` [Spirit level](https://en.wikipedia.org/wiki/Spirit_level)
+- `tech-038` [Vernier scale](https://en.wikipedia.org/wiki/Vernier_scale)
+- `tech-039` [Ball bearing](https://en.wikipedia.org/wiki/Ball_bearing)
+- `tech-040` [Arch bridge](https://en.wikipedia.org/wiki/Arch_bridge)
+- `tech-041` [Elevator](https://en.wikipedia.org/wiki/Elevator)
+- `tech-042` [Microwave oven](https://en.wikipedia.org/wiki/Microwave_oven)
+- `tech-043` [Refrigerator](https://en.wikipedia.org/wiki/Refrigerator)
+- `tech-044` [Thermosiphon](https://en.wikipedia.org/wiki/Thermosiphon)
+- `tech-045` [LED](https://en.wikipedia.org/wiki/LED)
+
+## Wordplay
+
+- `archive-004` Original reasoning or wordplay
+- `archive-010` Original reasoning or wordplay
+- `archive-016` Original reasoning or wordplay
+- `archive-022` Original reasoning or wordplay
+- `archive-034` Original reasoning or wordplay
+- `archive-041` Original reasoning or wordplay
+- `archive-047` Original reasoning or wordplay
+- `archive-053` Original reasoning or wordplay
+- `archive-059` Original reasoning or wordplay
+- `archive-061` Original reasoning or wordplay
+- `archive-065` Original reasoning or wordplay
+- `archive-071` Original reasoning or wordplay
+- `archive-078` Original reasoning or wordplay
+- `archive-084` Original reasoning or wordplay
+- `archive-090` Original reasoning or wordplay
+- `archive-096` Original reasoning or wordplay
+- `archive-102` Original reasoning or wordplay
+- `archive-108` Original reasoning or wordplay
+- `archive-115` Original reasoning or wordplay
+- `archive-121` Original reasoning or wordplay
+- `archive-126` [Homophone](https://en.wikipedia.org/wiki/Homophone)
+- `archive-127` Original reasoning or wordplay
+- `archive-133` Original reasoning or wordplay
+- `archive-139` Original reasoning or wordplay
+- `archive-145` Original reasoning or wordplay
+- `word-001` Original reasoning or wordplay
+- `word-002` Original reasoning or wordplay
+- `word-003` Original reasoning or wordplay
+- `word-004` Original reasoning or wordplay
+- `word-005` Original reasoning or wordplay
+- `word-006` Original reasoning or wordplay
+- `word-007` Original reasoning or wordplay
+- `word-008` Original reasoning or wordplay
+- `word-009` Original reasoning or wordplay
+- `word-010` Original reasoning or wordplay
+- `word-011` Original reasoning or wordplay
+- `word-012` Original reasoning or wordplay
+- `word-013` Original reasoning or wordplay
+- `word-014` Original reasoning or wordplay
+- `word-015` Original reasoning or wordplay
+- `word-016` Original reasoning or wordplay
+- `word-017` Original reasoning or wordplay
+- `word-018` Original reasoning or wordplay
+- `word-019` Original reasoning or wordplay
+- `word-020` Original reasoning or wordplay
+- `word-021` Original reasoning or wordplay
+- `word-022` Original reasoning or wordplay
+- `word-023` Original reasoning or wordplay
+- `word-024` Original reasoning or wordplay
+- `word-025` Original reasoning or wordplay
+
+## Logic & math
+
+- `archive-007` Original reasoning or wordplay
+- `archive-013` Original reasoning or wordplay
+- `archive-014` Original reasoning or wordplay
+- `archive-019` Original reasoning or wordplay
+- `archive-025` Original reasoning or wordplay
+- `archive-030` [Tetrahedron](https://en.wikipedia.org/wiki/Tetrahedron)
+- `archive-031` Original reasoning or wordplay
+- `archive-037` Original reasoning or wordplay
+- `archive-044` Original reasoning or wordplay
+- `archive-046` Original reasoning or wordplay
+- `archive-050` Original reasoning or wordplay
+- `archive-056` Original reasoning or wordplay
+- `archive-062` Original reasoning or wordplay
+- `archive-063` Original reasoning or wordplay
+- `archive-068` Original reasoning or wordplay
+- `archive-074` Original reasoning or wordplay
+- `archive-079` Original reasoning or wordplay
+- `archive-081` Original reasoning or wordplay
+- `archive-087` Original reasoning or wordplay
+- `archive-093` Original reasoning or wordplay
+- `archive-095` Original reasoning or wordplay
+- `archive-099` Original reasoning or wordplay
+- `archive-105` Original reasoning or wordplay
+- `archive-111` Original reasoning or wordplay
+- `archive-112` Original reasoning or wordplay
+- `archive-118` Original reasoning or wordplay
+- `archive-124` Original reasoning or wordplay
+- `archive-128` Original reasoning or wordplay
+- `archive-130` Original reasoning or wordplay
+- `archive-136` Original reasoning or wordplay
+- `archive-142` Original reasoning or wordplay
+- `archive-144` [Roman numerals](https://en.wikipedia.org/wiki/Roman_numerals)
+- `archive-148` Original reasoning or wordplay
+- `logic-001` Original reasoning or wordplay
+- `logic-002` Original reasoning or wordplay
+- `logic-003` Original reasoning or wordplay
+- `logic-004` Original reasoning or wordplay
+- `logic-005` Original reasoning or wordplay
+- `logic-006` Original reasoning or wordplay
+- `logic-007` Original reasoning or wordplay
+- `logic-008` Original reasoning or wordplay
+- `logic-009` Original reasoning or wordplay
+- `logic-010` Original reasoning or wordplay
+- `logic-011` Original reasoning or wordplay
+- `logic-012` Original reasoning or wordplay
+
+## Life & culture
+
+- `archive-009` [Fresco](https://en.wikipedia.org/wiki/Fresco)
+- `archive-012` [Moby-Dick](https://en.wikipedia.org/wiki/Moby-Dick)
+- `archive-026` [Mosaic](https://en.wikipedia.org/wiki/Mosaic)
+- `archive-029` [Index (publishing)](https://en.wikipedia.org/wiki/Index_%28publishing%29)
+- `archive-042` [David (Michelangelo)](https://en.wikipedia.org/wiki/David_%28Michelangelo%29)
+- `archive-045` [Pride and Prejudice](https://en.wikipedia.org/wiki/Pride_and_Prejudice)
+- `archive-058` [The Starry Night](https://en.wikipedia.org/wiki/The_Starry_Night)
+- `archive-075` [Vanishing point](https://en.wikipedia.org/wiki/Vanishing_point)
+- `archive-077` [Odyssey](https://en.wikipedia.org/wiki/Odyssey)
+- `archive-091` [Relief printing](https://en.wikipedia.org/wiki/Relief_printing)
+- `archive-094` [Atlas](https://en.wikipedia.org/wiki/Atlas)
+- `archive-107` [RYB color model](https://en.wikipedia.org/wiki/RYB_color_model)
+- `archive-110` [Jules Verne](https://en.wikipedia.org/wiki/Jules_Verne)
+- `archive-123` [Porcelain](https://en.wikipedia.org/wiki/Porcelain)
+- `archive-140` [Still life](https://en.wikipedia.org/wiki/Still_life)
+- `archive-143` [Romeo and Juliet](https://en.wikipedia.org/wiki/Romeo_and_Juliet)
+- `misc-001` [Hummus](https://en.wikipedia.org/wiki/Hummus)
+- `misc-002` [Tahini](https://en.wikipedia.org/wiki/Tahini)
+- `misc-003` [Maillard reaction](https://en.wikipedia.org/wiki/Maillard_reaction)
+- `misc-004` [Dashi](https://en.wikipedia.org/wiki/Dashi)
+- `misc-005` [Guacamole](https://en.wikipedia.org/wiki/Guacamole)
+- `misc-006` [Risotto](https://en.wikipedia.org/wiki/Risotto)
+- `misc-007` [Caper](https://en.wikipedia.org/wiki/Caper)
+- `misc-008` [Popcorn](https://en.wikipedia.org/wiki/Popcorn)
+- `misc-009` [Espresso](https://en.wikipedia.org/wiki/Espresso)
+- `misc-010` [Sourdough](https://en.wikipedia.org/wiki/Sourdough)
+- `misc-011` [Castling](https://en.wikipedia.org/wiki/Castling)
+- `misc-012` [Cribbage](https://en.wikipedia.org/wiki/Cribbage)
+- `misc-013` [Darts](https://en.wikipedia.org/wiki/Darts)
+- `misc-014` [Origami](https://en.wikipedia.org/wiki/Origami)
+- `misc-015` [Clapperboard](https://en.wikipedia.org/wiki/Clapperboard)
+- `misc-016` [Depth of field](https://en.wikipedia.org/wiki/Depth_of_field)
+- `misc-017` [Cairn](https://en.wikipedia.org/wiki/Cairn)
+- `misc-018` [Pottery](https://en.wikipedia.org/wiki/Pottery)
+- `misc-019` [Crochet](https://en.wikipedia.org/wiki/Crochet)

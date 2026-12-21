@@ -31,16 +31,23 @@ test("server-renders the Screenjoy package demo", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(
-    html,
-    /<title>Screenjoy — Game of Life and tiny screensavers<\/title>/i,
-  );
-  assert.match(html, /Simple rules\. Endless life\./);
-  assert.doesNotMatch(html, /No stowaways\./);
-  assert.match(html, /Conway&#x27;s Game of Life seed/);
-  assert.match(html, /View Conway&#x27;s Game of Life full screen/);
-  assert.match(html, /Install only.*Game of Life.*\./);
+  assert.match(html, /<title>Screenjoy — Live screensavers and games<\/title>/i);
+  assert.match(html, /<star-liner[^>]*seed="2026"/);
+  assert.match(html, /Window seat 2026 · Warp/);
+  assert.match(html, /Enter orbit/);
+  assert.match(html, /View Starliner full screen/);
+  assert.match(html, /npm install @screenjoy\/starliner/);
+  assert.match(html, /screenjoy\.png/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
+});
+
+test("Game of Life explains gliders and painting when opened directly", async () => {
+  const html = await (await render("/?saver=life")).text();
+  assert.match(html, /<game-of-life[^>]*seed="1970"/);
+  assert.match(html, /Game of Life seed/);
+  assert.match(html, /launch a glider or drag to paint cells/);
+  assert.match(html, /View Game of Life full screen/);
+  assert.match(html, /npm install @screenjoy\/game-of-life/);
 });
 
 test("keeps the finished demo free of starter preview code", async () => {
@@ -51,27 +58,29 @@ test("keeps the finished demo free of starter preview code", async () => {
   ]);
 
   assert.match(page, /<ScreensaverDemo\b/);
-  assert.match(layout, /Screenjoy — Game of Life and tiny screensavers/);
+  assert.match(layout, /Screenjoy — Live screensavers and games/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
   assert.deepEqual(
-    await readdir(new URL("app/_sites-preview", projectRoot)).catch(error => { if (error.code === "ENOENT") return []; throw error; }),
+    await readdir(new URL("app/_sites-preview", projectRoot)).catch((error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    }),
     [],
   );
 });
-
 
 test("Fishtank can be opened directly with feeding controls", async () => {
   const response = await render("/?saver=tank");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /A tiny ocean, all to itself\./);
+  assert.match(html, /Tap anywhere in the water/);
   assert.match(html, /Feed the fish/);
   assert.match(html, /<fish-tank[^>]*seed="728"/);
   assert.match(html, /View Fishtank full screen/);
 });
 
 test("Pocket Golf is available in the gallery and as a dedicated playable page", async () => {
-  for (const path of ['/golf', '/?saver=golf']) {
+  for (const path of ["/golf", "/?saver=golf"]) {
     const response = await render(path);
     assert.equal(response.status, 200);
     const html = await response.text();
@@ -80,22 +89,20 @@ test("Pocket Golf is available in the gallery and as a dedicated playable page",
     assert.match(html, /Copy hole link/);
     assert.match(html, /Completed holes count toward your saved score/);
     assert.doesNotMatch(html, /Prototype 01|No score saved|One practice hole/);
-    if (path === '/?saver=golf') {
-      assert.match(html, /class="hero"/);
-      assert.match(html, /class="hero-copy"/);
-      assert.match(html, /One more hole\./);
-      assert.match(html, /class="hero-stage hero-stage-golf"/);
-      assert.match(html, /class="window-shell(?: [^"]*)?"/);
-      assert.match(html, /<pocket-golf[^>]*class="hero-saver"/);
-      assert.match(html, /class="control-panel"/);
+    if (path === "/?saver=golf") {
+      assert.match(html, /<pocket-golf\b/);
+      assert.match(html, /Drag the amber target/);
+      assert.match(html, /Pocket Golf starting hole/);
+      assert.match(html, /Replay hole/);
+      assert.match(html, /href="\/golf\/lab"/);
       assert.doesNotMatch(html, /golf-embedded|class="golf-player/);
     }
   }
 });
 
 test("Pocket Golf exposes the same package installation section as the other savers", async () => {
-  const html = await (await render('/?saver=golf')).text();
-  assert.match(html, /Install only.*Pocket Golf/);
+  const html = await (await render("/?saver=golf")).text();
+  assert.match(html, /Pocket Golf installation example/);
   assert.match(html, /npm install @screenjoy\/pocket-golf/);
   assert.match(html, /import &quot;@screenjoy\/pocket-golf&quot;/);
   assert.match(html, /&lt;pocket-golf/);
@@ -103,11 +110,28 @@ test("Pocket Golf exposes the same package installation section as the other sav
   assert.doesNotMatch(html, /speed=&quot;/);
 });
 
+test("game tips stay outside the play surface", async () => {
+  for (const [name, tag] of [
+    ["ski", "downhill-ski"],
+    ["golf", "pocket-golf"],
+    ["quest", "atlas-quest"],
+  ]) {
+    const html = await (await render("/?saver=" + name)).text();
+    const end = html.indexOf("</" + tag + ">");
+    assert.ok(end > 0);
+    const toolbar = html.indexOf('class="toolbar"', end);
+    assert.ok(toolbar > end);
+    assert.ok(html.indexOf('class="game-tip" role="status"') > toolbar);
+  }
+});
+
 test("Starliner seat links restore the seed, flight mode, and speed", async () => {
-  const response = await render('/?saver=starliner&seed=42&mode=cruise&speed=0.65');
+  const response = await render("/?saver=starliner&seed=42&mode=cruise&speed=0.65");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /You have the window seat/);
+  assert.match(html, /window seat/);
+  assert.match(html, /Window seat 42 · Orbit/);
+  assert.match(html, /Jump to warp/);
   assert.match(html, /<star-liner[^>]*seed="42"[^>]*speed="0.65"[^>]*mode="cruise"/);
   assert.match(html, /Copy seat link/);
   assert.match(html, /View Starliner full screen/);
@@ -115,20 +139,78 @@ test("Starliner seat links restore the seed, flight mode, and speed", async () =
 });
 
 test("Starliner rejects malformed shared settings and clamps speed", async () => {
-  const html = await (await render('/?saver=starliner&seed=oops&mode=warp&speed=Infinity')).text();
+  const html = await (await render("/?saver=starliner&seed=oops&mode=warp&speed=Infinity")).text();
   assert.match(html, /<star-liner[^>]*seed="2026"[^>]*speed="1.00"[^>]*mode="ftl"/);
-  const fast = await (await render('/?saver=starliner&seed=0&speed=99')).text();
+  const fast = await (await render("/?saver=starliner&seed=0&speed=99")).text();
   assert.match(fast, /<star-liner[^>]*seed="0"[^>]*speed="8.00"/);
 });
 
-
 test("every gallery selection has a stable server-rendered URL and usable window controls", async () => {
-  for (const [name, tag] of Object.entries({starliner:'star-liner',golf:'pocket-golf',life:'game-of-life',rain:'code-rain',fractal:'fractal-generator',ski:'downhill-ski',tank:'fish-tank',pipes:'pipes-saver',maze:'brick-maze'})) {
+  const packageByTag = { "fish-tank": "fishtank", "star-liner": "starliner", "pipes-saver": "pipes" };
+  for (const [name, tag] of Object.entries({
+    starliner: "star-liner",
+    golf: "pocket-golf",
+    life: "game-of-life",
+    rain: "code-rain",
+    fractal: "fractal-generator",
+    ski: "downhill-ski",
+    tank: "fish-tank",
+    pipes: "pipes-saver",
+    maze: "brick-maze",
+    quest: "atlas-quest",
+  })) {
     const html = await (await render(`/?saver=${name}`)).text();
     assert.ok(html.includes(`<${tag}`), name);
-    assert.match(html, /Choose a Screenjoy/);
+    assert.match(html, /Choose a scene/);
     assert.match(html, /Reset position/);
-    assert.match(html, /Adjust this scene/);
-    assert.match(html, /v0.1.0 · MIT/);
+    for (const label of ["Previous scene", "Next scene", "Pause scene", "Share scene"]) {
+      assert.ok(html.includes('aria-label="' + label + '"'), label);
+    }
+    assert.match(html, /Customize/);
+    assert.match(html, /Copy source URL/);
+    const slug = packageByTag[tag] ?? tag;
+    assert.ok(html.includes(`npm install @screenjoy/${slug}@0.2.0`));
+    assert.ok(html.includes(`import &quot;@screenjoy/${slug}&quot;`));
+    const navigation = html.match(/<nav [^>]*aria-label="Choose a scene"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+    assert.equal(navigation.match(/href="\/\?saver=\w+#demo"/g)?.length, 10);
+    assert.deepEqual(
+      [...navigation.matchAll(/aria-keyshortcuts="(\d)"/g)].map(match => match[1]),
+      [..."1234567890"],
+    );
+    assert.equal(navigation.match(/class="scene-mark"/g)?.length, 10);
+    assert.equal(navigation.match(/aria-current="true"/g)?.length, 1);
+    assert.ok(navigation.includes('href="/?saver=' + name + '#demo" aria-current="true"'));
+  }
+});
+
+test("shared gallery links update the live scene, installation example, and source fields", async () => {
+  const quest = await (await render("/?saver=quest&seed=872&speed=0.5")).text();
+  assert.match(quest, /<atlas-quest[^>]*seed="872"[^>]*speed="0.50"/);
+  assert.match(quest, /scene\/atlas-quest\?seed=872&amp;speed=0.5/);
+  assert.match(quest, /No time limit/);
+  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.2\.0/);
+  const defaultMaze = await (await render("/?saver=maze")).text();
+  assert.match(defaultMaze, /<brick-maze[^>]*seed="1995"[^>]*speed="1.00"/);
+  assert.match(defaultMaze, /scene\/brick-maze\?seed=1995&amp;speed=1&amp;/);
+  const maze = await (await render("/?saver=maze&seed=55&speed=-2.5")).text();
+  assert.match(maze, /<brick-maze[^>]*seed="55"[^>]*speed="-2.50"/);
+  assert.match(maze, /speed=&quot;-2.5&quot;/);
+  assert.match(maze, /scene\/brick-maze\?seed=55&amp;speed=-2.5/);
+  const rain = await (await render("/?saver=rain&density=1.55&speed=0")).text();
+  assert.match(rain, /<code-rain[^>]*density="1.55"[^>]*paused=""/);
+  assert.match(rain, /aria-label="Resume scene"/);
+  assert.match(rain, /density=&quot;1.55&quot;/);
+});
+
+test("Vinext ships the scripts and styles preloaded by the gallery, golf player and lab", async () => {
+  for (const path of ["/", "/golf", "/golf/lab"]) {
+    const response = await render(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const assets = [...html.matchAll(/(?:href|src)="(\/_next\/static\/[^"?#]+\.(?:css|js))"/g)];
+    assert.ok(assets.length > 0, path);
+    for (const [, asset] of assets) {
+      await readFile(new URL("dist/client" + asset, projectRoot));
+    }
   }
 });

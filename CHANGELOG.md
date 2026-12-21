@@ -1,13 +1,37 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Unreleased
 
-- Hosted `/scene/<scene>` browser sources for all nine scenes, with validated URL
+- All ten scenes pin the matching 0.2.0 runtime. Upgrade them together.
+  The new speed controls use `normalizeSpeed`, which is absent in runtime 0.1.0.
+- The gallery adds **About → Clear saved data** for local game records,
+  progress, ratings and Golf lab notes, and serves licenses at `/licenses.txt`.
+- Updated the development and build dependencies. The workspace now needs
+  Node 22.19 or higher.
+
+- Game of Life animates between generations. The shared timer now accounts
+  for rounding in browser refresh timestamps.
+- Fishtank varies schools by seed and lines up each bite with the fish’s mouth.
+- Starliner switches between quiet orbit and warp from the same window seat.
+- In Classic mode, six full-size pipes join end to end. Each connection sends a pulse of light along the pipes until the last join closes the loop.
+- Downhill Ski adds jump cues, queues late inputs and keeps shadows consistent
+  through turns.
+- Brick Maze defaults to 1×, matching the previous 0.50× walk. Double the
+  speed value in an existing link to keep its old pace, up to the 8× limit.
+- Atlas Quest, an endless walk through an archive with untimed trivia and
+  logic puzzles. Choose it with **0** or open `/?saver=quest`. A circuit spans
+  six districts with 600 written cards and 24 puzzle generators. Rate
+  questions locally and export your ratings as JSON.
+- Pocket Golf resumes your latest round at the last settled ball position.
+  Downhill Ski keeps a personal best for each mode across restarts.
+- Pocket Golf examples preserve the course version, layout and hazards.
+  The Lab shares just the hole address and refreshes saved feedback across tabs.
+- `/scene/<scene>` browser sources for all ten scenes, with validated URL
   configuration and a shared OBS URL builder beside the install instructions.
 - Opt-in `keepalive` and `fullscreen` component attributes.
 - Speed range 0–8, including a true stop at zero; Brick Maze also supports
   negative speed for a backward-facing view along its route.
-- These changes are deployed with the website independently of npm releases.
+- The website can be deployed independently of npm releases.
 
 ## 0.1.0 — 2026-09-16
 

@@ -1,37 +1,23 @@
-import {
-  normalizeSpeed,
-  CanvasSaverElement,
-  clamp,
-  createRandom,
-  seedFrom,
-} from "@screenjoy/runtime";
+import { normalizeSpeed, CanvasSaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
 
-export type SkiMode =
-  | "free-ride"
-  | "slalom"
-  | "freestyle"
-  | "tree-slalom";
+import { gondolas, panorama, piste, rush, Slope } from "./alpine.js";
+import { hud, results } from "./hud.js";
+import { gold, line, noise, oval, poly } from "./paint.js";
+import * as sprites from "./sprites.js";
+
+export type SkiMode = "free-ride" | "slalom" | "freestyle" | "tree-slalom";
 
 type ObstacleType =
-  | "tree"
-  | "bare-tree"
-  | "rock"
-  | "stump"
-  | "mogul"
-  | "ramp"
-  | "skier"
-  | "dog"
-  | "gate-left"
-  | "gate-right";
+  "tree" | "bare-tree" | "rock" | "stump" | "mogul" | "ramp" | "skier" | "dog" | "gate-left" | "gate-right";
 
 type Obstacle = {
-  id: number;
   type: ObstacleType;
   x: number;
   y: number;
   radius: number;
   phase: number;
   passed?: boolean;
+  contactAt?: number;
   pair?: number;
 };
 
@@ -42,14 +28,19 @@ const JUMP_GRAVITY = 18;
 const MANUAL_JUMP_VELOCITY = 14.5;
 const RAMP_JUMP_VELOCITY = 18;
 const MOGUL_JUMP_VELOCITY = 10.5;
-const TRICK_SPIN_VELOCITY = 4.25;
+const TURN = 2 * Math.PI;
+const TRICK_WINDOW_END = 0.65;
+const LANDING_SETTLE = 0.12;
+const TAKEOFF_ASSIST = 0.5;
+const LANDING_GRACE = 0.18;
+const MANUAL_CLEARANCE = 0.75;
+const CONTACT_GRACE = 0.16;
+const CONTACT_LIMIT = 1.4;
+const SKIER_SPEED = 7.5;
+const DOG_SPEED = 4.5;
 const AUTO_RESTART_DELAY = 10;
-const MODES: SkiMode[] = [
-  "free-ride",
-  "slalom",
-  "freestyle",
-  "tree-slalom",
-];
+const COURSE_LOOKAHEAD = 124;
+const MODES: SkiMode[] = ["free-ride", "slalom", "freestyle", "tree-slalom"];
 const MODE_LABELS: Record<SkiMode, string> = {
   "free-ride": "Free ride",
   slalom: "Slalom",
@@ -57,35 +48,21 @@ const MODE_LABELS: Record<SkiMode, string> = {
   "tree-slalom": "Tree slalom",
 };
 
-function roundedRect(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-) {
-  const corner = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + corner, y);
-  context.arcTo(x + width, y, x + width, y + height, corner);
-  context.arcTo(x + width, y + height, x, y + height, corner);
-  context.arcTo(x, y + height, x, y, corner);
-  context.arcTo(x, y, x + width, y, corner);
-  context.closePath();
-}
-
 export class DownhillSkiElement extends CanvasSaverElement {
-  static observedAttributes = [
-    ...CanvasSaverElement.observedAttributes,
-    "seed",
-    "speed",
-    "mode",
-  ];
+  static observedAttributes = [...CanvasSaverElement.observedAttributes, "seed", "speed", "mode"];
 
   private random = createRandom(1);
   private obstacles: Obstacle[] = [];
-  private nextObstacleId = 1;
+  private woods: { y: number; left: number; right: number }[] = [];
+  private view!: Slope;
+  private pine?: HTMLCanvasElement;
+  private skyline?: HTMLCanvasElement;
+  private impact = 0;
+  private message = "";
+  private messageTime = 0;
+  private penalty = false;
+  private nextKicker = 30;
+  private courseX = 0;
   private generatedTo = 0;
   private nextGateAt = 34;
   private gatePair = 0;
@@ -103,38 +80,43 @@ export class DownhillSkiElement extends CanvasSaverElement {
   private jumpHeight = 0;
   private jumpVelocity = 0;
   private spin = 0;
-  private spinVelocity = 0;
+  private targetSpin = 0;
+  private takeoffAt = -Infinity;
+  private landedAt = -Infinity;
+  private jumpQueued = false;
+  private jumpControl = "SPACE";
   private crashTimer = 0;
   private invulnerableTimer = 0;
   private introTimer = 4.8;
   private gameOver = false;
-  private eaten = false;
   private yetiActive = false;
   private yetiX = 0;
   private yetiY = 0;
   private pointerActive = false;
   private pointerControlEnabled = false;
   private lastInputAt = -10;
-  private autoTargetX = 0;
-  private nextAutoDecision = 0;
   private restartCountdown = 0;
   private best = 0;
+  private sessionBests?: Map<SkiMode, number>;
   private tracks: { x: number; y: number; angle: number; start: boolean }[] = [];
   private nextTrackAt = 0;
   private trackStart = true;
 
   constructor() {
     super();
-    this.canvas.style.imageRendering = "pixelated";
-    this.context.imageSmoothingEnabled = false;
+    this.canvas.style.touchAction = "none";
   }
 
-  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
+  get speed(): number {
+    return normalizeSpeed(this.getAttribute("speed"), 1);
+  }
   set speed(value: number | string | null | undefined) {
     if (value == null || value === "") this.removeAttribute("speed");
     else this.setAttribute("speed", String(normalizeSpeed(value, 1)));
   }
-  protected get animationStopped() { return this.speed === 0; }
+  protected get animationStopped() {
+    return this.speed === 0;
+  }
 
   get mode(): SkiMode {
     const value = this.getAttribute("mode") as SkiMode | null;
@@ -156,15 +138,15 @@ export class DownhillSkiElement extends CanvasSaverElement {
   }
 
   protected get resolutionScale() {
-    return 0.9;
+    return 1.5;
   }
 
   protected get maxCanvasWidth() {
-    return 640;
+    return 1440;
   }
 
   protected get maxCanvasHeight() {
-    return 420;
+    return 900;
   }
 
   protected elementDidConnect() {
@@ -172,9 +154,10 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.setAttribute("role", "application");
     this.setAttribute(
       "aria-label",
-      "Powder Run autoplays by default. Click or tap to take control; use arrow keys, mouse, or touch to steer. Press Space to trick and R to restart.",
+      "Powder Run autoplays by default. Click or tap to take control. Use arrow keys, mouse, or touch to steer. Press Space to jump, again to double, or just before landing to jump again. R restarts.",
     );
     if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
+    this.addEventListener("blur", this.releaseControls);
     this.addEventListener("keydown", this.handleKeyDown);
     this.addEventListener("keyup", this.handleKeyUp);
     this.addEventListener("pointerdown", this.handlePointerDown);
@@ -182,10 +165,10 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.addEventListener("pointerup", this.handlePointerUp);
     this.addEventListener("pointercancel", this.handlePointerUp);
     this.addEventListener("contextmenu", this.preventContextMenu);
-    this.loadBest();
   }
 
   protected elementDidDisconnect() {
+    this.removeEventListener("blur", this.releaseControls);
     this.removeEventListener("keydown", this.handleKeyDown);
     this.removeEventListener("keyup", this.handleKeyUp);
     this.removeEventListener("pointerdown", this.handlePointerDown);
@@ -193,26 +176,43 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.removeEventListener("pointerup", this.handlePointerUp);
     this.removeEventListener("pointercancel", this.handlePointerUp);
     this.removeEventListener("contextmenu", this.preventContextMenu);
-    this.keys.clear();
+    this.releaseControls();
+    this.pine = undefined;
+    this.skyline = undefined;
   }
 
+  private releaseControls = () => {
+    this.keys.clear();
+    this.jumpQueued = false;
+    this.pointerActive = false;
+    this.pointerControlEnabled = false;
+  };
+
   protected attributeDidChange(name: string) {
+    if (name === "mode") this.skyline = undefined;
     if (name === "seed" || name === "mode") this.resetScene();
   }
 
   protected canvasDidResize() {
-    this.context.imageSmoothingEnabled = false;
+    this.skyline = undefined;
   }
 
   protected resetScene() {
-    this.random = createRandom(
-      seedFrom(`${this.getAttribute("seed") ?? "1991"}:${this.mode}`),
-    );
+    this.random = createRandom(seedFrom(`${this.getAttribute("seed") ?? "1991"}:${this.mode}`));
     this.obstacles = [];
+    this.woods = [];
+    this.keys.clear();
+    // A run starts already moving, including on the reduced-motion frame.
     this.tracks = [];
+    for (let y = -11; y <= 0; y++) {
+      this.tracks.push({ x: y * y * 0.034, y, angle: Math.atan(y * 0.068), start: y === -11 });
+    }
     this.nextTrackAt = 0;
-    this.trackStart = true;
-    this.nextObstacleId = 1;
+    this.trackStart = false;
+    this.impact = 0;
+    this.messageTime = 0;
+    this.nextKicker = 30;
+    this.courseX = 0;
     this.generatedTo = 0;
     this.nextGateAt = 34;
     this.gatePair = 0;
@@ -229,79 +229,79 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.jumpHeight = 0;
     this.jumpVelocity = 0;
     this.spin = 0;
-    this.spinVelocity = 0;
+    this.targetSpin = 0;
+    this.takeoffAt = -Infinity;
+    this.landedAt = -Infinity;
+    this.jumpQueued = false;
+    this.jumpControl = "SPACE";
     this.crashTimer = 0;
     this.invulnerableTimer = 0;
     this.introTimer = 4.8;
     this.gameOver = false;
-    this.eaten = false;
     this.yetiActive = false;
     this.yetiX = 0;
     this.yetiY = 0;
     this.pointerActive = false;
     this.pointerControlEnabled = false;
     this.lastInputAt = -10;
-    this.autoTargetX = 0;
-    this.nextAutoDecision = 0;
     this.restartCountdown = 0;
-    this.loadBest();
-    this.generateCourse(95);
+    this.updateBest(0);
+    this.addObstacle("tree", -18, -3, 2.6);
+    this.addObstacle("tree", 23, 2, 2.6);
+    this.addObstacle("tree", -36, -6, 2.6);
+    this.addObstacle("tree", 35, -7, 2.6);
+    this.addObstacle("tree", -27, 1, 2.6);
+    this.generateCourse(COURSE_LOOKAHEAD);
   }
 
-  private loadBest() {
+  private updateBest(score: number) {
+    const mode = this.mode;
+    const key = `screenjoy:powder-run:${mode}`;
+    const records = this.sessionBests ??= new Map();
+    this.best = Math.max(records.get(mode) ?? 0, score);
     try {
-      if (typeof localStorage === "undefined") return;
-      const stored = Number(localStorage.getItem(`screenjoy:powder-run:${this.mode}`) ?? 0);
-      this.best = Number.isFinite(stored) && stored >= 0 ? stored : 0;
+      // A second tab can raise the record while this run is in progress.
+      const raw = localStorage.getItem(key);
+      const stored = raw && /^\d+$/.test(raw) ? Number(raw) : 0;
+      const previous = Number.isSafeInteger(stored) ? stored : 0;
+      this.best = Math.max(this.best, previous);
+      if (score > previous) localStorage.setItem(key, String(this.best));
     } catch {
-      this.best = 0;
+      // The element keeps its records across restarts even if storage is blocked.
     }
+    records.set(mode, this.best);
   }
 
   private saveBest() {
-    if (this.score <= this.best) return;
-    this.best = this.score;
-    try {
-      if (typeof localStorage === "undefined") return;
-      localStorage.setItem(
-        `screenjoy:powder-run:${this.mode}`,
-        String(Math.floor(this.best)),
-      );
-    } catch {
-      // Storage is optional. The run still works in restricted contexts.
-    }
+    const score = Math.floor(this.score);
+    if (Number.isSafeInteger(score) && score > this.best) this.updateBest(score);
   }
 
   private handleKeyDown = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (
-      [
-        "arrowleft",
-        "arrowright",
-        "arrowup",
-        "arrowdown",
-        "a",
-        "d",
-        "w",
-        "s",
-        " ",
-        "r",
-        "enter",
-      ].includes(key)
-    ) {
-      event.preventDefault();
-    }
+      !["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "r", "enter"].includes(
+        key,
+      )
+    )
+      return;
+    event.preventDefault();
     if (key === "r" || (this.gameOver && (key === "enter" || key === " "))) {
       this.restart();
       return;
     }
+    this.jumpControl = "SPACE";
+    if (this.autoplaying) this.targetHeading = 0;
     if (key === " " && !event.repeat) this.tryJump();
     this.keys.add(key);
     this.noteInput();
   };
 
   private handleKeyUp = (event: KeyboardEvent) => {
-    this.keys.delete(event.key.toLowerCase());
+    const key = event.key.toLowerCase();
+    if (!this.keys.delete(key)) return;
+    this.noteInput();
+    if (["a", "d", "arrowleft", "arrowright"].includes(key)) this.targetHeading = 0;
   };
 
   private handlePointerDown = (event: PointerEvent) => {
@@ -324,7 +324,9 @@ export class DownhillSkiElement extends CanvasSaverElement {
   };
 
   private handlePointerUp = (event: PointerEvent) => {
+    if (this.pointerActive) this.noteInput();
     this.pointerActive = false;
+    if (event.pointerType === "touch") this.targetHeading = 0;
     if (this.hasPointerCapture?.(event.pointerId)) {
       this.releasePointerCapture(event.pointerId);
     }
@@ -335,10 +337,7 @@ export class DownhillSkiElement extends CanvasSaverElement {
   };
 
   private shouldAcceptPointerMove(pointerType: string) {
-    return (
-      this.pointerControlEnabled &&
-      (pointerType !== "touch" || this.pointerActive)
-    );
+    return this.pointerControlEnabled && (pointerType !== "touch" || this.pointerActive);
   }
 
   private updatePointerControl(event: PointerEvent) {
@@ -346,6 +345,7 @@ export class DownhillSkiElement extends CanvasSaverElement {
     if (!rect.width || !rect.height) return;
     const horizontal = (event.clientX - rect.left) / rect.width;
     const vertical = (event.clientY - rect.top) / rect.height;
+    this.jumpControl = "TAP";
     this.targetHeading = clamp((horizontal - 0.5) * 2.2, -1.08, 1.08);
     this.throttle = clamp((vertical - 0.48) * 2.4, -1, 1);
     this.noteInput();
@@ -353,40 +353,47 @@ export class DownhillSkiElement extends CanvasSaverElement {
 
   private noteInput() {
     this.lastInputAt = this.runSeconds;
-    this.introTimer = Math.min(this.introTimer, 0.8);
+    this.introTimer = 0;
+  }
+
+  private get airborne() {
+    return this.jumpHeight > 0 || this.jumpVelocity > 0;
+  }
+
+  // Positive root of h + vt - gt²/2 = 0, in simulation seconds. The hint
+  // and the input handler share this clock, even if the frame rate changes.
+  private get timeToLand() {
+    const v = this.jumpVelocity;
+    return (v + Math.sqrt(v * v + 2 * JUMP_GRAVITY * this.jumpHeight)) / JUMP_GRAVITY;
   }
 
   private tryJump() {
-    if (this.crashTimer > 0 || this.gameOver) return;
-    const turn =
-      this.keys.has("arrowleft") || this.keys.has("a")
-        ? -1
-        : this.keys.has("arrowright") || this.keys.has("d")
-          ? 1
-          : (this.targetHeading || this.heading) < 0
-            ? -1
-            : 1;
-    if (this.jumpHeight <= 0.01) {
+    if (this.gameOver) return;
+    if (this.crashTimer > 0) {
+      if (this.crashTimer <= 0.35) this.jumpQueued = true;
+      return;
+    }
+    if (this.airborne && this.timeToLand < TRICK_WINDOW_END) {
+      this.jumpQueued = true;
+      return;
+    }
+    if (!this.airborne) {
       this.jumpVelocity = MANUAL_JUMP_VELOCITY;
-      this.spinVelocity = turn * TRICK_SPIN_VELOCITY;
+      this.takeoffAt = this.runSeconds;
+      this.jumpQueued = false;
+    }
+    // Steering in the opposite direction shouldn't undo a committed trick.
+    if (this.targetSpin) {
+      this.targetSpin = Math.sign(this.targetSpin) * 2 * TURN;
     } else {
-      this.spinVelocity = clamp(
-        this.spinVelocity + turn * TRICK_SPIN_VELOCITY,
-        -TRICK_SPIN_VELOCITY * 2,
-        TRICK_SPIN_VELOCITY * 2,
-      );
+      const left = this.keys.has("arrowleft") || this.keys.has("a");
+      const right = this.keys.has("arrowright") || this.keys.has("d");
+      this.targetSpin = left || (!right && (this.targetHeading || this.heading) < 0) ? -TURN : TURN;
     }
   }
 
-  private addObstacle(
-    type: ObstacleType,
-    x: number,
-    y: number,
-    radius: number,
-    pair?: number,
-  ) {
+  private addObstacle(type: ObstacleType, x: number, y: number, radius: number, pair?: number) {
     this.obstacles.push({
-      id: this.nextObstacleId,
       type,
       x,
       y,
@@ -394,143 +401,140 @@ export class DownhillSkiElement extends CanvasSaverElement {
       phase: this.random() * Math.PI * 2,
       pair,
     });
-    this.nextObstacleId += 1;
+  }
+
+  private get gateHalfWidth() {
+    return this.mode === "tree-slalom" ? 6.2 : 7.5;
   }
 
   private generateGate(y: number) {
     this.gatePair += 1;
-    const openingCenter =
-      this.playerX +
-      this.nextGateSide * (10 + this.random() * 14) +
-      (this.random() - 0.5) * 7;
-    const openingHalfWidth = this.mode === "tree-slalom" ? 6.2 : 7.5;
-    this.addObstacle(
-      "gate-left",
-      openingCenter - openingHalfWidth,
-      y,
-      1.1,
-      this.gatePair,
-    );
-    this.addObstacle(
-      "gate-right",
-      openingCenter + openingHalfWidth,
-      y,
-      1.1,
-      this.gatePair,
-    );
+    const openingCenter = this.courseX + this.nextGateSide * (9 + this.random() * 5);
+    const openingHalfWidth = this.gateHalfWidth;
+    this.addObstacle("gate-left", openingCenter - openingHalfWidth, y, 1.1, this.gatePair);
+    this.addObstacle("gate-right", openingCenter + openingHalfWidth, y, 1.1, this.gatePair);
     this.nextGateSide *= -1;
     this.nextGateAt += this.mode === "tree-slalom" ? 24 : 29;
   }
 
   private generateCourse(targetDistance: number) {
     const mode = this.mode;
+    const race = mode === "slalom" || mode === "tree-slalom";
     while (this.generatedTo < targetDistance) {
-      this.generatedTo += 6 + this.random() * 5;
+      this.generatedTo += 7 + this.random() * 4;
       const y = this.generatedTo;
-
-      if (
-        (mode === "slalom" || mode === "tree-slalom") &&
-        y >= this.nextGateAt
-      ) {
-        this.generateGate(y);
-      }
-
-      const density =
-        mode === "tree-slalom"
-          ? 0.92
-          : mode === "freestyle"
-            ? 0.52
-            : 0.68;
-      if (this.random() > density) continue;
-
-      const count =
-        mode === "tree-slalom" && this.random() < 0.42
-          ? 3
-          : this.random() < 0.2
-            ? 2
-            : 1;
-      for (let index = 0; index < count; index += 1) {
-        const x =
-          this.playerX +
-          (this.random() - 0.5) * 94 +
-          (index - (count - 1) / 2) * 6;
-        const roll = this.random();
-        let type: ObstacleType;
-        let radius: number;
-
-        if (mode === "freestyle" && roll < 0.31) {
-          type = "ramp";
-          radius = 3.5;
-        } else if (roll < 0.49) {
-          type = "tree";
-          radius = 2.6;
-        } else if (roll < 0.59) {
-          type = "bare-tree";
-          radius = 2.4;
-        } else if (roll < 0.7) {
-          type = "rock";
-          radius = 2.1;
-        } else if (roll < 0.78) {
-          type = "stump";
-          radius = 1.8;
-        } else if (roll < 0.87) {
-          type = "mogul";
-          radius = 2.3;
-        } else if (roll < 0.93) {
-          type = "ramp";
-          radius = 3.5;
-        } else if (roll < 0.97) {
-          type = "skier";
-          radius = 2;
-        } else {
-          type = "dog";
-          radius = 1.7;
+      // Let the corridor follow long traverses without moving gates once visible.
+      // Bound lateral lag too, so an uninterrupted traverse never grows an
+      // ever-wider strip of forest between the player and newly seeded rows.
+      const lag = (this.playerX - this.courseX) * 0.91;
+      this.courseX = this.playerX - clamp(lag, -45, 45);
+      this.woods.push({ y, left: this.courseX - 94, right: this.courseX + 94 });
+      for (const side of [-1, 1]) {
+        const edge = mode === "tree-slalom" ? 21 : 23;
+        const x = this.courseX + side * (edge + this.random() * 19);
+        this.addObstacle("tree", x, y, 2.6);
+        this.addObstacle("tree", x + side * (8 + this.random() * 23), y + 4, 2.6);
+        if (this.random() < 0.65) {
+          this.addObstacle("tree", x + side * (23 + this.random() * 32), y + 2, 2.6);
         }
-        this.addObstacle(type, x, y + index * 2, radius);
+      }
+      if (race && y >= this.nextGateAt) {
+        this.generateGate(y);
+        continue;
+      }
+      if (!race && y >= this.nextKicker) {
+        this.addObstacle("ramp", this.courseX + this.nextGateSide * (7 + this.random() * 8), y, 3.5);
+        this.nextGateSide *= -1;
+        this.nextKicker += mode === "freestyle" ? 55 + this.random() * 12 : 115 + this.random() * 75;
+        continue;
+      }
+      if (race) {
+        // Keep the inside of each S-turn open.
+        if (mode === "tree-slalom" || this.random() < 0.35) {
+          this.addObstacle("tree", this.courseX - this.nextGateSide * (15 + this.random() * 8), y, 2.6);
+        }
+        continue;
+      }
+      if (y < 18 || this.nextKicker - y < 12 || this.random() > (mode === "freestyle" ? 0.42 : 0.77))
+        continue;
+      const x = this.courseX + (this.random() - 0.5) * 44;
+      const roll = this.random();
+      if (mode === "freestyle" && Math.abs(x - this.courseX) < 9) this.addObstacle("mogul", x, y, 2.3);
+      else if (roll < 0.31) this.addObstacle("tree", x, y, 2.6);
+      else if (roll < 0.41) this.addObstacle("bare-tree", x, y, 2.4);
+      else if (roll < 0.6) this.addObstacle("rock", x, y, 2.1);
+      else if (roll < 0.7) this.addObstacle("stump", x, y, 1.8);
+      else if (roll < 0.8) this.addObstacle("mogul", x, y, 2.3);
+      else if (roll < 0.9) this.addObstacle("skier", x, y, 2);
+      else this.addObstacle("dog", x, y, 1.7);
+    }
+    this.extendWoods();
+  }
+
+  // Fill in the backcountry if the skier traverses beyond the marked run.
+  // Sampling by position keeps it independent of the seeded course sequence.
+  private extendWoods() {
+    while (this.woods.length && this.woods[0].y < this.distance - 16) this.woods.shift();
+    for (const row of this.woods) {
+      while (row.left > this.playerX - 76) {
+        this.addPine(row.left, row.y);
+        row.left -= 26;
+      }
+      while (row.right < this.playerX + 76) {
+        this.addPine(row.right, row.y);
+        row.right += 26;
       }
     }
   }
 
-  private updateAutopilot(deltaSeconds: number) {
-    if (this.runSeconds - this.lastInputAt < 4.5) return;
-    this.nextAutoDecision -= deltaSeconds;
-    if (this.nextAutoDecision <= 0) {
-      this.nextAutoDecision = 0.35 + this.random() * 0.35;
-      const hazards = this.obstacles.filter(
-        (obstacle) =>
-          obstacle.y > this.distance + 5 &&
-          obstacle.y < this.distance + 31 &&
-          !obstacle.type.startsWith("gate"),
-      );
-      const nearest = hazards
-        .filter((obstacle) => Math.abs(obstacle.x - this.playerX) < 8)
-        .sort((a, b) => a.y - b.y)[0];
+  private addPine(edge: number, y: number) {
+    const phase = noise(edge, y) * Math.PI * 2;
+    const x = edge + 9 * Math.sin(phase);
+    this.obstacles.push({ type: "tree", x, y, radius: 2.6, phase });
+  }
 
-      if (nearest) {
-        this.autoTargetX =
-          nearest.x +
-          (nearest.x > this.playerX ? -1 : 1) *
-            (10 + this.random() * 5);
-      } else if (Math.abs(this.autoTargetX - this.playerX) < 4) {
-        this.autoTargetX = this.playerX + (this.random() - 0.5) * 30;
+  private get autoplaying() {
+    return !this.pointerActive && !this.keys.size && this.runSeconds - this.lastInputAt >= 4.5;
+  }
+
+  private updateAutopilot() {
+    if (!this.autoplaying) return;
+    const race = this.mode === "slalom" || this.mode === "tree-slalom";
+    const target = this.obstacles.find(
+      (o) => !o.passed && o.y > this.distance && o.type === (race ? "gate-left" : "ramp"),
+    );
+    let dx = 13 * Math.sin((this.distance + 14) / 20) - this.playerX;
+    let ahead = 14;
+    if (target && target.y - this.distance < 48) {
+      dx = target.x - this.playerX + (race ? this.gateHalfWidth : 0);
+      ahead = Math.max(6, target.y - this.distance - 4);
+    }
+    const slope = clamp(dx / ahead, -1.25, 1.25);
+    this.targetHeading = Math.atan(slope / 1.25);
+    this.throttle = 0.14 + Math.cos(this.distance / 19) * 0.26;
+    if (race || this.jumpHeight || this.jumpVelocity) return;
+    // Vault obstacles that cut across our line. Never jump a takeoff.
+    for (const o of this.obstacles) {
+      if (o.passed || o.type.startsWith("gate") || o.type === "ramp" || o.type === "mogul") continue;
+      const dy = o.y - this.distance;
+      if (dy < 4 || dy > 12 * Math.min(2, this.speed)) continue;
+      if (Math.abs(o.x - this.playerX - slope * dy) < o.radius + 2.5) {
+        this.tryJump();
+        break;
       }
     }
-    this.targetHeading = clamp(
-      (this.autoTargetX - this.playerX) * 0.055,
-      -0.72,
-      0.72,
-    );
-    this.throttle = 0.15;
+  }
+
+  private announce(message: string, penalty = false) {
+    this.message = message;
+    this.messageTime = 1.05;
+    this.penalty = penalty;
   }
 
   private checkGates() {
     const passedPairs = new Set<number>();
     for (const obstacle of this.obstacles) {
-      if (
-        obstacle.pair === undefined ||
-        obstacle.passed ||
-        obstacle.y > this.distance
-      ) {
+      if (obstacle.pair === undefined || obstacle.passed || obstacle.y > this.distance) {
         continue;
       }
       passedPairs.add(obstacle.pair);
@@ -545,9 +549,12 @@ export class DownhillSkiElement extends CanvasSaverElement {
       const madeGate = this.playerX > left.x && this.playerX < right.x;
       if (madeGate) {
         this.gates += 1;
-        this.score += 250 + this.gates * 15;
+        const points = 250 + this.gates * 15;
+        this.score += points;
+        this.announce(`GATE  ${pair}   +${points}`);
       } else {
         this.missedGates += 1;
+        this.announce("MISSED   −100", true);
         this.score = Math.max(0, this.score - 100);
       }
       left.passed = true;
@@ -560,70 +567,95 @@ export class DownhillSkiElement extends CanvasSaverElement {
       return;
     }
     this.crashTimer = 1.35;
+    this.impact = 1;
+    this.announce("WIPEOUT   −125", true);
     this.invulnerableTimer = 2.2;
     this.jumpHeight = 0;
     this.jumpVelocity = 0;
-    this.spinVelocity = 0;
+    this.spin = 0;
+    this.targetSpin = 0;
+    this.jumpQueued = false;
     this.score = Math.max(0, this.score - 125);
     if (obstacle) obstacle.passed = true;
   }
 
-  private landJump() {
-    const turns = this.spin / (Math.PI * 2);
-    const nearestTurn = Math.round(turns);
-    const landingError = Math.abs(turns - nearestTurn);
-    const trickTurns = Math.abs(nearestTurn);
-    if (landingError > 0.18 && Math.abs(this.spinVelocity) > 1.2) {
-      this.crash();
-    } else if (trickTurns > 0) {
-      this.score += trickTurns * 400;
-    } else {
-      this.score += 25;
-    }
+  private advanceJump(dt: number) {
+    // Spend the remaining arc on the rotations the player requested, leaving
+    // a short upright glide before contact. Integrate the same parabola used
+    // by timeToLand so a low-fps frame cannot turn a double into a wipeout.
+    if (dt <= 0) return;
+    const remaining = this.timeToLand;
+    const fraction = dt / Math.max(dt, remaining - LANDING_SETTLE);
+    this.spin += (this.targetSpin - this.spin) * fraction;
+    this.jumpHeight += (this.jumpVelocity - (JUMP_GRAVITY * dt) / 2) * dt;
+    this.jumpVelocity -= JUMP_GRAVITY * dt;
+    if (this.jumpHeight > 0) return;
+
+    this.impact = 1;
+    this.landedAt = this.runSeconds;
+    const turns = Math.round(Math.abs(this.spin) / TURN);
+    this.score += turns ? turns * 400 : 25;
+    this.announce(turns ? `${360 * turns}°   +${400 * turns}` : "LANDED   +25");
     this.jumpHeight = 0;
     this.jumpVelocity = 0;
     this.spin = 0;
-    this.spinVelocity = 0;
+    this.targetSpin = 0;
   }
 
   private checkCollisions() {
-    if (this.jumpHeight > 0.75 || this.crashTimer > 0) return;
+    if (this.crashTimer > 0) return;
+    const manual = !this.autoplaying;
+    const rising = this.jumpVelocity > 0 && this.runSeconds - this.takeoffAt <= TAKEOFF_ASSIST;
+    if (this.airborne && !(manual && rising)) return;
+
     for (const obstacle of this.obstacles) {
       if (obstacle.passed || obstacle.type.startsWith("gate")) continue;
       const dy = obstacle.y - this.distance;
       if (Math.abs(dy) > obstacle.radius + 1.7) continue;
-      const dx = obstacle.x - this.playerX;
-      if (Math.abs(dx) > obstacle.radius + 1.45) continue;
-
-      if (obstacle.type === "ramp") {
+      const dx = Math.abs(obstacle.x - this.playerX);
+      const ramp = obstacle.type === "ramp";
+      if (ramp || obstacle.type === "mogul") {
+        if (dx > obstacle.radius + (manual ? 2.5 : 1.45)) continue;
+        if (this.airborne && !ramp) continue;
         obstacle.passed = true;
-        this.jumpVelocity = RAMP_JUMP_VELOCITY;
-        this.jumpHeight = 0.08;
-        this.score += 50;
-      } else if (obstacle.type === "mogul") {
-        obstacle.passed = true;
-        this.jumpVelocity = MOGUL_JUMP_VELOCITY;
-        this.jumpHeight = 0.05;
-        this.score += 10;
-      } else {
-        this.crash(obstacle);
+        // Catch an early jump on the lip without resetting height or spin.
+        if (!this.airborne) this.takeoffAt = this.runSeconds;
+        const launch = ramp ? RAMP_JUMP_VELOCITY : MOGUL_JUMP_VELOCITY;
+        this.jumpVelocity = Math.sqrt(launch * launch - 2 * JUMP_GRAVITY * this.jumpHeight);
+        this.jumpHeight = Math.max(this.jumpHeight, 0.05);
+        this.score += ramp ? 50 : 10;
+        this.announce(ramp ? "BIG AIR   +50" : "POP   +10");
+        if (ramp && !manual) {
+          this.targetSpin = (this.heading < 0 ? -TURN : TURN) * (this.mode === "freestyle" ? 2 : 1);
+        }
+        return;
       }
-      break;
+
+      if (this.airborne || dx > obstacle.radius + (manual ? MANUAL_CLEARANCE : 1.45)) continue;
+      if (manual) {
+        // Let the boots reach the obstacle before calling a hit. Cap the
+        // reaction window by both time and distance, including at 8x speed.
+        if (dy > 1.5) continue;
+        if (this.runSeconds - this.landedAt < LANDING_GRACE) {
+          if (dy <= 0) obstacle.passed = true;
+          continue;
+        }
+        obstacle.contactAt ??= this.runSeconds;
+        if (dy > -CONTACT_LIMIT && this.runSeconds - obstacle.contactAt < CONTACT_GRACE) continue;
+      }
+      this.crash(obstacle);
+      return;
     }
   }
 
   private updateMovingObstacles(deltaSeconds: number) {
     for (const obstacle of this.obstacles) {
       if (obstacle.type === "skier") {
-        obstacle.x += Math.sin(this.runSeconds * 1.4 + obstacle.phase) *
-          deltaSeconds *
-          7;
-        obstacle.y += deltaSeconds * 7.5;
+        obstacle.x += Math.sin(this.runSeconds * 1.4 + obstacle.phase) * deltaSeconds * 7;
+        obstacle.y += deltaSeconds * SKIER_SPEED;
       } else if (obstacle.type === "dog") {
-        obstacle.x += Math.sin(this.runSeconds * 2.2 + obstacle.phase) *
-          deltaSeconds *
-          12;
-        obstacle.y += deltaSeconds * 4.5;
+        obstacle.x += Math.sin(this.runSeconds * 2.2 + obstacle.phase) * deltaSeconds * 12;
+        obstacle.y += deltaSeconds * DOG_SPEED;
       }
     }
   }
@@ -633,19 +665,15 @@ export class DownhillSkiElement extends CanvasSaverElement {
       this.yetiActive = true;
       this.yetiX = this.playerX + (this.random() - 0.5) * 36;
       this.yetiY = this.distance - 25;
+      this.announce("YETI  /  TUCK!", true);
     }
     if (!this.yetiActive) return;
 
     const chaseSpeed = 23.5 * this.speed;
     this.yetiY += chaseSpeed * deltaSeconds;
-    this.yetiX +=
-      clamp(this.playerX - this.yetiX, -1, 1) * chaseSpeed * 0.72 * deltaSeconds;
-    if (
-      this.yetiY > this.distance - 1.5 &&
-      Math.abs(this.yetiX - this.playerX) < 4.5
-    ) {
+    this.yetiX += clamp(this.playerX - this.yetiX, -1, 1) * chaseSpeed * 0.72 * deltaSeconds;
+    if (this.yetiY > this.distance - 1.5 && Math.abs(this.yetiX - this.playerX) < 4.5) {
       this.gameOver = true;
-      this.eaten = true;
       this.restartCountdown = AUTO_RESTART_DELAY;
       this.saveBest();
     }
@@ -654,34 +682,37 @@ export class DownhillSkiElement extends CanvasSaverElement {
   protected updateFrame(deltaSeconds: number) {
     this.introTimer = Math.max(0, this.introTimer - deltaSeconds);
     if (this.gameOver) {
-      this.restartCountdown = Math.max(
-        0,
-        this.restartCountdown - deltaSeconds,
-      );
+      this.restartCountdown = Math.max(0, this.restartCountdown - deltaSeconds);
       if (this.restartCountdown <= 0) this.restart();
       return;
     }
 
+    // At high playback rates, keep each collision sample within a ski length.
+    const speed = this.speed;
+    const steps = Math.max(1, Math.ceil(speed * deltaSeconds * 12));
+    for (let i = 0; i < steps && !this.gameOver; i++) this.advance(deltaSeconds / steps, speed);
+    this.saveBest();
+  }
+
+  private advance(deltaSeconds: number, speed: number) {
     this.runSeconds += deltaSeconds;
+    this.impact = Math.max(0, this.impact - deltaSeconds * 2.7);
+    this.messageTime = Math.max(0, this.messageTime - deltaSeconds);
     this.invulnerableTimer = Math.max(0, this.invulnerableTimer - deltaSeconds);
-    this.updateAutopilot(deltaSeconds);
+    this.updateAutopilot();
 
     const left = this.keys.has("arrowleft") || this.keys.has("a");
     const right = this.keys.has("arrowright") || this.keys.has("d");
     const brake = this.keys.has("arrowup") || this.keys.has("w");
     const tuck = this.keys.has("arrowdown") || this.keys.has("s");
     if (left || right) {
-      this.targetHeading = clamp(
-        this.targetHeading + (right ? 1 : -1) * deltaSeconds * 2.35,
-        -1.12,
-        1.12,
-      );
+      this.targetHeading = right ? 1.12 : -1.12;
     }
     if (brake) this.throttle = -1;
     else if (tuck) this.throttle = 1;
-    else if (!this.pointerActive) this.throttle *= 0.9;
+    else if (!this.pointerActive && !this.autoplaying) this.throttle *= Math.pow(0.9, deltaSeconds * 60);
 
-    const headingEase = 1 - Math.exp(-deltaSeconds * 7.5);
+    const headingEase = 1 - Math.exp(-deltaSeconds * 7.5 * (this.autoplaying ? Math.max(1, speed) : 1));
     this.heading += (this.targetHeading - this.heading) * headingEase;
 
     if (this.crashTimer > 0) {
@@ -690,37 +721,29 @@ export class DownhillSkiElement extends CanvasSaverElement {
       this.targetHeading = this.heading;
       if (this.crashTimer === 0) this.score += 5;
     } else {
-      const baseSpeed =
-        (BASE_DOWNHILL_SPEED + this.throttle * THROTTLE_SPEED_RANGE) *
-        this.speed;
-      const downhillSpeed = Math.max(2.2 * Math.min(1, this.speed), Math.cos(this.heading) * baseSpeed);
+      const baseSpeed = (BASE_DOWNHILL_SPEED + this.throttle * THROTTLE_SPEED_RANGE) * speed;
+      const downhillSpeed = Math.cos(this.heading) * baseSpeed;
       this.distance += downhillSpeed * deltaSeconds;
       this.playerX += Math.sin(this.heading) * baseSpeed * 1.25 * deltaSeconds;
       this.score += downhillSpeed * deltaSeconds * 0.7;
     }
 
-    if (this.jumpHeight > 0 || this.jumpVelocity > 0) {
-      this.jumpVelocity -= JUMP_GRAVITY * deltaSeconds;
-      this.jumpHeight += this.jumpVelocity * deltaSeconds;
-      this.spin += this.spinVelocity * deltaSeconds;
-      this.spinVelocity *= Math.pow(0.9995, deltaSeconds * 60);
-      if (this.jumpHeight <= 0) this.landJump();
-    }
+    if (this.airborne) this.advanceJump(deltaSeconds);
+    if (this.jumpQueued && !this.airborne && !this.crashTimer) this.tryJump();
 
     this.updateMovingObstacles(deltaSeconds);
-    this.generateCourse(this.distance + 105);
+    this.generateCourse(this.distance + COURSE_LOOKAHEAD);
     this.checkGates();
     this.checkCollisions();
     this.updateYeti(deltaSeconds);
     this.recordTracks();
     this.obstacles = this.obstacles.filter(
-      (obstacle) => obstacle.y > this.distance - 38,
+      (obstacle) => obstacle.y > this.distance - 16 && obstacle.y < this.distance + COURSE_LOOKAHEAD + 18,
     );
-    this.saveBest();
   }
 
   private recordTracks() {
-    if (this.jumpHeight > 0 || this.crashTimer > 0 || this.gameOver) {
+    if (this.airborne || this.crashTimer > 0 || this.gameOver) {
       this.trackStart = true;
       return;
     }
@@ -736,690 +759,227 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.tracks = this.tracks.filter((point) => point.y > this.distance - 45).slice(-180);
   }
 
-  private screenPosition(obstacle: Pick<Obstacle, "x" | "y">) {
-    const scale = Math.max(2.3, this.canvasHeight / 105);
-    return {
-      x: this.canvasWidth / 2 + (obstacle.x - this.playerX) * scale,
-      y: this.canvasHeight * 0.43 + (obstacle.y - this.distance) * scale,
-      // The slope uses an overhead camera, so objects keep their size as they pass.
-      scale: 1,
-    };
-  }
-
   private drawSnow() {
-    const context = this.context;
-    const width = this.canvasWidth;
-    const height = this.canvasHeight;
-    context.fillStyle = "#f8fcff";
-    context.fillRect(0, 0, width, height);
-
-    // Anchor snow detail to world coordinates, using the same camera as obstacles.
-    const scale = Math.max(2.3, height / 105);
-    const left = this.playerX - width / (2 * scale);
-    const top = this.distance - height * 0.43 / scale;
-    for (let row = Math.floor(top / 9); row < (top + height / scale) / 9 + 1; row++) {
-      for (let column = Math.floor(left / 13); column < (left + width / scale) / 13 + 1; column++) {
-        const hash = Math.imul(column, 374761393) ^ Math.imul(row, 668265263);
-        const noise = (hash ^ (hash >>> 13)) >>> 0;
-        const point = this.screenPosition({
-          x: column * 13 + (noise % 101) / 10,
-          y: row * 9 + ((noise >>> 8) % 61) / 10,
-        });
-        context.fillStyle = noise % 4 === 0 ? "#dcebf3" : "#e7f1f7";
-        context.fillRect(Math.round(point.x), Math.round(point.y), 2 + noise % 4, 1);
-        if (noise % 7 === 0) {
-          context.fillStyle = "#ffffff";
-          context.fillRect(Math.round(point.x) - 2, Math.round(point.y) - 2, 9, 1);
-        }
-      }
-    }
-
-    context.save();
-    context.strokeStyle = "#cedfea";
-    context.lineWidth = 1;
-    context.lineCap = "round";
+    const c = this.context;
+    const w = this.canvasWidth,
+      h = this.canvasHeight;
+    const view = (this.view = new Slope(w, h, this.playerX, this.distance, this.heading));
+    this.skyline ??= panorama(this.canvas, this.mode);
+    c.drawImage(this.skyline, -w * 0.06 + view.pan, 0, 1.12 * w, h * 0.41);
+    gondolas(c, w, h, view.pan, this.runSeconds);
+    piste(c, view, this.runSeconds, this.mode === "tree-slalom");
+    c.save();
+    c.lineCap = "round";
     for (const side of [-1, 1]) {
-      context.beginPath();
+      c.beginPath();
       for (const point of this.tracks) {
-        const screen = this.screenPosition(point);
-        const x = screen.x + side * Math.cos(point.angle) * 4;
-        const y = screen.y - side * Math.sin(point.angle) * 4;
-        if (point.start) context.moveTo(x, y);
-        else context.lineTo(x, y);
+        if (point.y < this.distance - 11) continue;
+        const p = view.project(
+          point.x + side * Math.cos(point.angle) * 1.125,
+          point.y - side * Math.sin(point.angle) * 1.125,
+        );
+        if (point.start) c.moveTo(p.x, p.y);
+        else c.lineTo(p.x, p.y);
       }
-      context.stroke();
+      c.strokeStyle = "#ffffffae";
+      c.lineWidth = view.unit * 0.67;
+      c.stroke();
+      c.strokeStyle = "#5c8ed294";
+      c.lineWidth = view.unit * 0.32;
+      c.stroke();
     }
-    context.restore();
+    c.restore();
   }
 
-  private drawShadow(x: number, y: number, width: number, alpha = 0.16) {
-    const context = this.context;
-    context.save();
-    context.globalAlpha = alpha;
-    context.fillStyle = "#31536a";
-    context.beginPath();
-    context.ellipse(x + 2, y + 3, width, width * 0.34, 0, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
+  private drawSkier(x: number, y: number, scale: number, heading: number, spin: number, crashed: boolean) {
+    const c = this.context;
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    sprites.skier(
+      c,
+      heading,
+      spin,
+      crashed,
+      this.runSeconds,
+      Math.max(0, this.throttle, this.impact, Math.min(1, this.jumpHeight * 0.22)),
+      false,
+    );
+    c.restore();
   }
 
-  private drawTree(x: number, y: number, scale: number, bare = false) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 0, 7);
-    context.fillStyle = "#6c3b24";
-    context.fillRect(-2, -12, 4, 15);
-    context.fillStyle = "#a47753";
-    context.fillRect(-2, -10, 1, 11);
-    if (bare) {
-      context.strokeStyle = "#5b321f";
-      context.lineWidth = 2;
-      context.beginPath();
-      context.moveTo(0, -10);
-      context.lineTo(-7, -20);
-      context.moveTo(0, -13);
-      context.lineTo(7, -23);
-      context.moveTo(-4, -17);
-      context.lineTo(-8, -24);
-      context.moveTo(5, -20);
-      context.lineTo(10, -25);
-      context.stroke();
-      context.strokeStyle = "#dceaf1";
-      context.lineWidth = 1;
-      context.beginPath();
-      context.moveTo(-7, -21);
-      context.lineTo(-3, -17);
-      context.moveTo(3, -19);
-      context.lineTo(7, -24);
-      context.stroke();
+  private drawPlayer() {
+    const { x, y, scale } = this.view.project(this.playerX, this.distance);
+    const c = this.context;
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    sprites.shadow(c, 7);
+    if (this.jumpHeight > 0) {
+      oval(c, "#1d468d4f", 0, 1, 10, 3);
     } else {
-      // Layered boughs share the upper-left light used by rocks and skiers.
-      for (const [tip, base, halfWidth] of [[-35, -19, 9], [-28, -12, 12], [-20, -5, 15]]) {
-        context.fillStyle = "#195949";
-        context.beginPath();
-        context.moveTo(0, tip);
-        context.lineTo(halfWidth, base);
-        context.lineTo(halfWidth * 0.4, base + 2);
-        context.lineTo(-halfWidth, base);
-        context.closePath();
-        context.fill();
-        context.fillStyle = "#2c8064";
-        context.beginPath();
-        context.moveTo(0, tip + 1);
-        context.lineTo(-halfWidth, base);
-        context.lineTo(-1, base - 1);
-        context.closePath();
-        context.fill();
-        context.fillStyle = "#d9eaf0";
-        context.beginPath();
-        context.moveTo(0, tip);
-        context.lineTo(halfWidth * 0.65, base - 5);
-        context.lineTo(1, base - 7);
-        context.lineTo(-halfWidth * 0.7, base - 4);
-        context.closePath();
-        context.fill();
-        context.fillStyle = "#ffffff";
-        context.beginPath();
-        context.moveTo(0, tip);
-        context.lineTo(0, base - 8);
-        context.lineTo(-halfWidth * 0.7, base - 4);
-        context.closePath();
-        context.fill();
-      }
+      sprites.spray(c, this.runSeconds, this.heading, this.impact);
     }
-    context.restore();
-  }
-
-  private drawRock(x: number, y: number, scale: number) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 0, 7);
-    context.fillStyle = "#657582";
-    context.beginPath();
-    context.moveTo(-8, 0);
-    context.lineTo(-5, -8);
-    context.lineTo(2, -12);
-    context.lineTo(9, -5);
-    context.lineTo(8, 1);
-    context.closePath();
-    context.fill();
-    context.fillStyle = "#a0b6c4";
-    context.beginPath();
-    context.moveTo(-4, -7);
-    context.lineTo(2, -10);
-    context.lineTo(5, -6);
-    context.lineTo(-1, -4);
-    context.closePath();
-    context.fill();
-    context.fillStyle = "#f8fcff";
-    context.beginPath();
-    context.moveTo(-5, -8);
-    context.lineTo(2, -12);
-    context.lineTo(7, -7);
-    context.lineTo(1, -8);
-    context.lineTo(-3, -5);
-    context.closePath();
-    context.fill();
-    context.restore();
-  }
-
-  private drawStump(x: number, y: number, scale: number) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 0, 6);
-    context.fillStyle = "#6c3a22";
-    context.fillRect(-6, -7, 12, 8);
-    context.fillStyle = "#956442";
-    context.fillRect(-4, -5, 2, 5);
-    context.fillRect(2, -5, 1, 5);
-    context.fillStyle = "#cea574";
-    context.beginPath();
-    context.ellipse(0, -7, 6, 3, 0, 0, Math.PI * 2);
-    context.fill();
-    context.strokeStyle = "#754323";
-    context.lineWidth = 1;
-    context.stroke();
-    context.beginPath();
-    context.ellipse(0, -7, 3, 1.5, 0, 0, Math.PI * 2);
-    context.stroke();
-    context.fillStyle = "#f8fcff";
-    context.fillRect(-6, -9, 7, 2);
-    context.restore();
-  }
-
-  private drawMogul(x: number, y: number, scale: number) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, -1, 10, 0.08);
-    context.fillStyle = "#d4e7f4";
-    context.beginPath();
-    context.ellipse(0, -1, 11, 5, 0, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "#ffffff";
-    context.beginPath();
-    context.ellipse(-2, -3, 8, 3, 0, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-  }
-
-  private drawRamp(x: number, y: number, scale: number) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 2, 10, 0.12);
-    context.fillStyle = "#bdd3e2";
-    context.beginPath();
-    context.moveTo(-11, 3);
-    context.lineTo(-9, -9);
-    context.lineTo(9, -9);
-    context.lineTo(12, 3);
-    context.closePath();
-    context.fill();
-    context.fillStyle = "#ffffff";
-    context.beginPath();
-    context.moveTo(-11, 3);
-    context.lineTo(-9, -9);
-    context.lineTo(9, -9);
-    context.lineTo(9, -3);
-    context.closePath();
-    context.fill();
-    context.strokeStyle = "#6f96ae";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(-9, -9);
-    context.lineTo(9, -9);
-    context.lineTo(12, 3);
-    context.stroke();
-    context.fillStyle = "#e95643";
-    context.fillRect(-8, -9, 16, 2);
-    context.fillStyle = "#ffffff";
-    context.fillRect(-5, -9, 3, 2);
-    context.fillRect(3, -9, 3, 2);
-    context.restore();
-  }
-
-  private drawGate(
-    x: number,
-    y: number,
-    scale: number,
-    type: "gate-left" | "gate-right",
-  ) {
-    const context = this.context;
-    const color = type === "gate-left" ? "#e34935" : "#3475c9";
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 1, 4, 0.12);
-    context.fillStyle = "#30343a";
-    context.fillRect(-1, -19, 2, 21);
-    const side = type === "gate-left" ? -1 : 1;
-    const flutter = Math.sin(this.runSeconds * 3 + x * 0.1);
-    context.fillStyle = color;
-    context.beginPath();
-    context.moveTo(side, -19);
-    context.lineTo(side * 10, -18 + flutter);
-    context.lineTo(side * 10, -12 + flutter);
-    context.lineTo(side, -13);
-    context.closePath();
-    context.fill();
-    context.fillStyle = "#ffffff";
-    context.fillRect(side < 0 ? -4 : 2, -17, 2, 3);
-    context.fillRect(-1, -20, 2, 2);
-    context.restore();
-  }
-
-  private drawDog(x: number, y: number, scale: number, phase: number) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    this.drawShadow(0, 1, 6);
-    if (Math.sin(this.runSeconds * 2.2 + phase) < 0) context.scale(-1, 1);
-    context.fillStyle = "#9a6037";
-    context.fillRect(-6, -7, 10, 7);
-    context.fillRect(3, -10, 6, 6);
-    context.fillStyle = "#c58c57";
-    context.fillRect(-5, -7, 8, 2);
-    context.fillRect(5, -9, 4, 2);
-    context.fillStyle = "#e95643";
-    context.fillRect(3, -5, 4, 2);
-    context.strokeStyle = "#9a6037";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(-6, -5);
-    context.lineTo(-9, -9);
-    context.stroke();
-    context.fillStyle = "#263e4a";
-    context.fillRect(8, -8, 1, 1);
-    context.fillRect(9, -6, 2, 2);
-    context.fillStyle = "#54311e";
-    context.fillRect(4, -12, 2, 4);
-    context.fillRect(8, -12, 2, 4);
-    const leg = Math.sin(this.runSeconds * 12 + phase) > 0 ? 1 : -1;
-    context.fillRect(-4, 0, 2, 3 + leg);
-    context.fillRect(2, 0, 2, 3 - leg);
-    context.restore();
-  }
-
-  private drawOtherSkier(x: number, y: number, scale: number, phase: number) {
-    const lateralSpeed = Math.sin(this.runSeconds * 1.4 + phase) * 7;
-    const angle = Math.atan2(lateralSpeed / 1.25, 7.5);
-    this.drawShadow(x, y, 7 * scale);
-    this.drawSkier(x, y, scale * 0.85, angle, 0, false, "#7964b5");
-  }
-
-  private drawSkier(
-    x: number,
-    y: number,
-    scale: number,
-    angle: number,
-    spin: number,
-    crashed: boolean,
-    coat = "#ee4939",
-  ) {
-    const context = this.context;
-    context.save();
-    context.translate(Math.round(x), Math.round(y));
-    context.scale(scale, scale);
-    context.rotate(crashed ? Math.PI / 2.3 : spin);
-
-    // Positive heading travels right. Canvas rotation is clockwise, so turn
-    // the local +Y ski axis counterclockwise to match that velocity.
-    const skiAngle = Math.atan2(Math.sin(angle) * 1.25, Math.cos(angle));
-    context.save();
-    context.rotate(-skiAngle);
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    for (const side of [-1, 1]) {
-      const skiX = side * 4;
-      context.strokeStyle = "#1c2933";
-      context.lineWidth = 3;
-      context.beginPath();
-      context.moveTo(skiX, -8);
-      context.lineTo(skiX, 12);
-      context.lineTo(skiX + 0.5, 14);
-      context.stroke();
-      context.strokeStyle = "#f4bd45";
-      context.lineWidth = 1.2;
-      context.beginPath();
-      context.moveTo(skiX - 0.3, -6);
-      context.lineTo(skiX - 0.3, 11);
-      context.stroke();
-      context.fillStyle = "#20364a";
-      context.fillRect(skiX - 1.5, -1, 3, 5);
-      context.fillStyle = "#f8fcff";
-      context.fillRect(skiX - 1, 1, 2, 1);
+    c.restore();
+    c.save();
+    if (this.invulnerableTimer > 0 && !this.crashTimer) {
+      c.globalAlpha = 0.76 + 0.22 * Math.sin(this.runSeconds * 20);
     }
-    context.strokeStyle = "#253d58";
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(-3, -7);
-    context.lineTo(-4, 1);
-    context.moveTo(3, -7);
-    context.lineTo(4, 1);
-    context.stroke();
-    context.restore();
-
-    // Keep the torso upright in the overhead view, with a small carving lean.
-    context.translate(Math.sin(angle) * 2, 0);
-    context.rotate(-angle * 0.18);
-    // Anchor each pole to its glove while the basket trails opposite travel.
-    const poleX = Math.sin(skiAngle - angle * 0.18) * 11;
-    const poleY = Math.cos(skiAngle - angle * 0.18) * 11;
-    context.strokeStyle = "#627f92";
-    context.lineWidth = 1;
-    for (const side of [-1, 1]) {
-      const basketX = side * 11 - poleX;
-      const basketY = -7 - poleY;
-      context.beginPath();
-      context.moveTo(side * 8, -7);
-      context.lineTo(basketX, basketY);
-      context.stroke();
-      context.fillStyle = "#344e61";
-      context.fillRect(basketX - 2, basketY, 4, 1);
-    }
-
-    context.fillStyle = "#263f55";
-    roundedRect(context, -6, -16, 12, 12, 3);
-    context.fill();
-    context.fillStyle = coat;
-    roundedRect(context, -6, -16, 12, 10, 3);
-    context.fill();
-    context.fillRect(-8, -13, 3, 6);
-    context.fillRect(5, -13, 3, 6);
-    context.fillStyle = "#ffffff";
-    context.fillRect(-4, -14, 2, 6);
-    context.fillRect(-4, -14, 8, 1);
-    context.fillStyle = "#253d58";
-    context.fillRect(-9, -8, 3, 3);
-    context.fillRect(6, -8, 3, 3);
-    context.fillStyle = "#efb28c";
-    context.fillRect(-3, -18, 6, 3);
-    context.fillStyle = "#174c72";
-    roundedRect(context, -5, -24, 10, 9, 4);
-    context.fill();
-    context.fillStyle = "#3989b1";
-    roundedRect(context, -4, -24, 7, 5, 2);
-    context.fill();
-    context.fillStyle = "#b7ebee";
-    context.fillRect(-4, -18, 8, 2);
-    context.fillStyle = "#ffffff";
-    context.fillRect(-3, -18, 3, 1);
-    context.restore();
+    this.drawSkier(
+      x,
+      y - scale * this.jumpHeight * 5.8,
+      scale,
+      this.view.direction(this.heading),
+      this.spin,
+      this.crashTimer > 0,
+    );
+    c.restore();
   }
 
   private drawYeti() {
-    if (!this.yetiActive) return;
-    const obstacle: Obstacle = {
-      id: -1,
-      type: "tree",
-      x: this.yetiX,
-      y: this.yetiY,
-      radius: 4,
-      phase: 0,
-    };
-    const position = this.screenPosition(obstacle);
-    if (position.y < -40 || position.y > this.canvasHeight + 40) return;
-    const context = this.context;
-    const bob = Math.sin(this.runSeconds * 10) * 2;
-    context.save();
-    context.translate(Math.round(position.x), Math.round(position.y));
-    context.scale(position.scale * 1.05, position.scale * 1.05);
-    this.drawShadow(0, 5, 12, 0.2);
-    context.translate(0, bob);
-    context.fillStyle = "#f2f5f6";
-    context.fillRect(-10, -22, 20, 25);
-    context.fillRect(-15, -18, 5, 18);
-    context.fillRect(10, -18, 5, 18);
-    context.fillRect(-9, 3, 7, 8);
-    context.fillRect(2, 3, 7, 8);
-    context.fillStyle = "#d4e3eb";
-    context.fillRect(6, -20, 4, 22);
-    context.fillRect(12, -16, 3, 16);
-    context.fillRect(-9, 8, 7, 3);
-    context.fillRect(2, 8, 7, 3);
-    context.fillStyle = "#ffffff";
-    context.fillRect(-9, -21, 4, 17);
-    context.fillRect(-5, -21, 10, 3);
-    context.fillStyle = "#b9cbd2";
-    context.fillRect(-7, -28, 14, 10);
-    context.fillStyle = "#1c2830";
-    context.fillRect(-5, -24, 3, 3);
-    context.fillRect(3, -24, 3, 3);
-    context.fillRect(-4, -18, 8, 3);
-    context.fillStyle = "#ee4939";
-    context.fillRect(-3, -17, 6, 2);
-    context.restore();
+    const { x, y, scale } = this.view.project(this.yetiX, this.yetiY);
+    if (this.yetiY < this.distance - 15) return;
+    const c = this.context;
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    sprites.shadow(c, 12);
+    sprites.yeti(c, this.runSeconds);
+    c.restore();
   }
 
-  private drawObstacle(obstacle: Obstacle) {
-    const position = this.screenPosition(obstacle);
-    if (
-      position.x < -45 ||
-      position.x > this.canvasWidth + 45 ||
-      position.y < -55 ||
-      position.y > this.canvasHeight + 55
-    ) {
-      return;
-    }
-    switch (obstacle.type) {
-      case "tree":
-        this.drawTree(position.x, position.y, position.scale);
+  private drawObstacle(o: Obstacle) {
+    const { x, y, scale } = this.view.project(o.x, o.y);
+    const dy = o.y - this.distance;
+    if (x < -scale * 55 || x > this.canvasWidth + scale * 55 || dy < -14) return;
+    const c = this.context;
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    // Dissolve at the crest and as objects pass the camera. Keep the rider
+    // legible when jumping over a tree or recovering from an impact.
+    c.globalAlpha = clamp((COURSE_LOOKAHEAD - dy) / 48, 0, 1) * clamp((dy + 14) / 6, 0, 1);
+    if (dy < 0 && Math.abs(o.x - this.playerX) < 6) c.globalAlpha *= 0.27;
+    sprites.shadow(c, o.radius * 2.5);
+    const t = this.runSeconds;
+    switch (o.type) {
+      case "tree": {
+        this.pine ??= sprites.pine();
+        const height = 0.92 + Math.sin(o.phase) * 0.2;
+        c.scale(0.79 + height * 0.31, height);
+        c.drawImage(this.pine, -16, -54, 32, 56);
         break;
+      }
       case "bare-tree":
-        this.drawTree(position.x, position.y, position.scale, true);
+        sprites.bareTree(c);
         break;
       case "rock":
-        this.drawRock(position.x, position.y, position.scale);
+        sprites.boulder(c);
         break;
       case "stump":
-        this.drawStump(position.x, position.y, position.scale);
+        sprites.stump(c);
         break;
       case "mogul":
-        this.drawMogul(position.x, position.y, position.scale);
-        break;
       case "ramp":
-        this.drawRamp(position.x, position.y, position.scale);
+        sprites.kicker(c, o.type === "mogul");
         break;
       case "gate-left":
-      case "gate-right":
-        this.drawGate(position.x, position.y, position.scale, obstacle.type);
+      case "gate-right": {
+        const left = o.type === "gate-left";
+        if (left && !o.passed) {
+          const gap = this.gateHalfWidth * 8;
+          line(c, "#299ddc70", 1, 0, 0, gap, 0);
+          poly(c, gold, gap / 2 - 5, 0, gap / 2, -4, gap / 2 + 5, 0, gap / 2, 4);
+        }
+        sprites.gate(c, left, o.pair!, t, Boolean(o.passed));
         break;
+      }
       case "skier":
-        this.drawOtherSkier(
-          position.x,
-          position.y,
-          position.scale,
-          obstacle.phase,
-        );
+        sprites.skier(c, 0.63 * Math.sin(t * 1.4 + o.phase), 0, false, t, 0.12, true);
         break;
       case "dog":
-        this.drawDog(
-          position.x,
-          position.y,
-          position.scale,
-          obstacle.phase,
-        );
+        if (Math.sin(t * 2.2 + o.phase) < 0) c.scale(-1, 1);
+        sprites.dog(c, t + o.phase);
         break;
+    }
+    c.restore();
+  }
+
+  private jumpCue() {
+    if (this.autoplaying || this.gameOver) return;
+    if (this.jumpQueued) return { text: "JUMP QUEUED" };
+    if (this.crashTimer > 0) return;
+    if (this.airborne) {
+      const available = this.timeToLand - TRICK_WINDOW_END;
+      if (available < 0) return { text: this.jumpControl + " / NEXT JUMP" };
+      if (Math.abs(this.targetSpin) >= 2 * TURN) return { text: "720° LOCKED" };
+      const trick = this.targetSpin ? "720°" : "360°";
+      return {
+        text: this.jumpControl + " / " + trick,
+        fraction: available / (available + this.runSeconds - this.takeoffAt),
+      };
+    }
+
+    // Cue only hazards along the current line, early enough to clear them
+    // with a single jump. Never ask the player to jump over a gate or ramp.
+    const pace = (BASE_DOWNHILL_SPEED + this.throttle * THROTTLE_SPEED_RANGE) * this.speed;
+    const forward = pace * Math.cos(this.heading);
+    for (const o of this.obstacles) {
+      if (o.passed || o.type.startsWith("gate") || o.type === "ramp" || o.type === "mogul") continue;
+      const closing = forward - (o.type === "skier" ? SKIER_SPEED : o.type === "dog" ? DOG_SPEED : 0);
+      const dy = o.y - this.distance;
+      if (closing <= 0 || dy < -CONTACT_LIMIT || dy > closing * 1.2) continue;
+      const x = this.playerX + (Math.sin(this.heading) * pace * 1.25 * dy) / closing;
+      if (Math.abs(o.x - x) <= o.radius + MANUAL_CLEARANCE) return { text: this.jumpControl + " / JUMP" };
     }
   }
 
   private drawHud() {
-    const context = this.context;
-    const width = this.canvasWidth;
-    context.save();
-    context.font = '700 11px "Courier New", monospace';
-    context.textBaseline = "top";
-    context.fillStyle = "rgba(248, 252, 255, 0.92)";
-    roundedRect(context, 9, 9, Math.min(244, width - 18), 45, 3);
-    context.fill();
-    context.strokeStyle = "#8ba5b6";
-    context.lineWidth = 1;
-    context.stroke();
-    context.fillStyle = "#142430";
-    context.fillText(`${Math.floor(this.distance)} m`, 17, 16);
-    context.fillText(
-      `${String(Math.floor(this.score)).padStart(6, "0")} pts`,
-      17,
-      33,
-    );
-    context.fillStyle = "#426176";
-    context.textAlign = "right";
-    context.fillText(MODE_LABELS[this.mode].toUpperCase(), Math.min(244, width - 18), 16);
-    const detail =
-      this.mode === "slalom" || this.mode === "tree-slalom"
-        ? `${this.gates} gates · ${this.missedGates} missed`
-        : `best ${Math.floor(this.best)}`;
-    context.fillText(detail, Math.min(244, width - 18), 33);
-
-    if (this.yetiActive && !this.gameOver) {
-      context.fillStyle = "#d93d31";
-      context.textAlign = "right";
-      context.fillText(
-        "⚠ SOMETHING HUNGRY IS CLOSE",
-        width - 12,
-        13,
-      );
-    }
-    context.restore();
-  }
-
-  private drawIntro() {
-    if (this.introTimer <= 0 || this.gameOver) return;
-    const context = this.context;
-    const width = this.canvasWidth;
-    const height = this.canvasHeight;
-    const panelWidth = Math.min(310, width - 32);
-    const alpha =
-      this.introTimer < 0.7 ? clamp(this.introTimer / 0.7, 0, 1) : 1;
-    context.save();
-    context.globalAlpha = alpha;
-    context.fillStyle = "rgba(11, 31, 43, 0.9)";
-    roundedRect(
-      context,
-      (width - panelWidth) / 2,
-      height * 0.67,
-      panelWidth,
-      58,
-      3,
-    );
-    context.fill();
-    context.fillStyle = "#ffffff";
-    context.textAlign = "center";
-    context.textBaseline = "top";
-    context.font = '900 17px Arial, sans-serif';
-    context.fillText("PICK A LINE. SEND IT.", width / 2, height * 0.67 + 10);
-    context.fillStyle = "#b9e6f3";
-    context.font = '700 9px "Courier New", monospace';
-    const autoplaying = this.runSeconds - this.lastInputAt >= 4.5;
-    context.fillText(
-      autoplaying
-        ? "AUTOPILOT ON · CLICK / TAP TO TAKE OVER"
-        : "ARROWS / MOUSE / TOUCH · SPACE TO TRICK",
-      width / 2,
-      height * 0.67 + 36,
-    );
-    context.restore();
-  }
-
-  private drawGameOver() {
-    if (!this.gameOver) return;
-    const context = this.context;
-    const width = this.canvasWidth;
-    const height = this.canvasHeight;
-    context.save();
-    context.fillStyle = "rgba(7, 22, 31, 0.72)";
-    context.fillRect(0, 0, width, height);
-    const panelWidth = Math.min(360, width - 30);
-    const panelHeight = 142;
-    const x = (width - panelWidth) / 2;
-    const y = (height - panelHeight) / 2;
-    context.fillStyle = "#f8fcff";
-    roundedRect(context, x, y, panelWidth, panelHeight, 4);
-    context.fill();
-    context.strokeStyle = "#172c39";
-    context.lineWidth = 2;
-    context.stroke();
-    context.textAlign = "center";
-    context.textBaseline = "top";
-    context.fillStyle = "#d93d31";
-    context.font = '900 24px Arial, sans-serif';
-    context.fillText(
-      this.eaten ? "YETI SNACK." : "RUN OVER.",
-      width / 2,
-      y + 20,
-    );
-    context.fillStyle = "#172c39";
-    context.font = '700 12px "Courier New", monospace';
-    context.fillText(
-      `${Math.floor(this.distance)} m · ${Math.floor(this.score)} points`,
-      width / 2,
-      y + 59,
-    );
-    context.fillStyle = "#41647a";
-    context.font = '700 10px "Courier New", monospace';
-    context.fillText(
-      `NEXT RUN IN ${Math.max(1, Math.ceil(this.restartCountdown))} · CLICK TO GO NOW`,
-      width / 2,
-      y + 94,
-    );
-    context.restore();
-  }
-
-  private drawPlayer() {
-    const playerY = this.canvasHeight * 0.43;
-    const airOffset = this.jumpHeight * Math.max(2.4, this.canvasHeight / 110);
-    this.drawShadow(
-      this.canvasWidth / 2,
-      playerY,
-      clamp(10 - this.jumpHeight * 0.35, 4, 10),
-      clamp(0.2 - this.jumpHeight * 0.012, 0.05, 0.2),
-    );
-    const blink =
-      this.invulnerableTimer > 0 &&
-      Math.floor(this.invulnerableTimer * 10) % 2 === 0;
-    if (!blink || this.crashTimer > 0) {
-      this.drawSkier(
-        this.canvasWidth / 2,
-        playerY - airOffset,
-        1,
-        this.heading,
-        this.spin,
-        this.crashTimer > 0,
-      );
-    }
+    const mode = this.mode;
+    const stats = {
+      mode: MODE_LABELS[mode].toUpperCase(),
+      score: this.score,
+      best: this.best,
+      meters: this.distance,
+      pace: this.crashTimer
+        ? 0
+        : Math.round(3.6 * (BASE_DOWNHILL_SPEED + this.throttle * THROTTLE_SPEED_RANGE)),
+      gateCount:
+        mode === "slalom" || mode === "tree-slalom"
+          ? `${this.gates} ${this.gates === 1 ? "GATE" : "GATES"}   ${this.missedGates} MISSED`
+          : "",
+      auto: this.autoplaying,
+      pursuit: this.yetiActive ? Math.max(0, Math.round(this.distance - this.yetiY)) : null,
+      prompt: this.introTimer,
+      cue: this.jumpCue(),
+      message: this.message,
+      lifetime: this.messageTime,
+      penalty: this.penalty,
+    };
+    const intensity = Math.max(this.throttle, this.jumpHeight * 0.11, this.impact);
+    if (!this.crashTimer) rush(this.context, this.view, this.runSeconds, intensity);
+    if (this.gameOver)
+      results(this.context, this.canvasWidth, this.canvasHeight, stats, this.restartCountdown);
+    else hud(this.context, this.canvasWidth, this.canvasHeight, stats);
   }
 
   protected drawFrame() {
     this.drawSnow();
+    // Looking downhill, the farthest row has the greatest course distance.
     const sorted = this.obstacles.map((obstacle) => ({
       y: obstacle.y,
       draw: () => this.drawObstacle(obstacle),
     }));
     sorted.push({ y: this.distance, draw: () => this.drawPlayer() });
     if (this.yetiActive) sorted.push({ y: this.yetiY, draw: () => this.drawYeti() });
-    sorted.sort((a, b) => a.y - b.y);
+    sorted.sort((a, b) => b.y - a.y);
     for (const sprite of sorted) sprite.draw();
     this.drawHud();
-    this.drawIntro();
-    this.drawGameOver();
   }
 }
 
 export function registerDownhillSki() {
-  if (
-    typeof customElements !== "undefined" &&
-    !customElements.get(TAG_NAME)
-  ) {
+  if (typeof customElements !== "undefined" && !customElements.get(TAG_NAME)) {
     customElements.define(TAG_NAME, DownhillSkiElement);
   }
 }

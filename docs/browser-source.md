@@ -1,8 +1,8 @@
 # Screenjoy as an OBS Browser Source
 
-Choose a scene on [Screenjoy](https://screenjoy.didish.art), scroll just below
-**Install from npm**, adjust the **Give your camera a little world** card, and
-copy the source URL. No installation or local server is needed.
+Choose a scene on [Screenjoy](https://screenjoy.didish.art) and open
+**Use scene**. Select **OBS browser source**, adjust the settings, and
+choose **Copy source URL**. No installation or local server is needed.
 
 In OBS, add a Browser Source, paste the URL, and set its width and height to your
 canvas size (for example, 1920 × 1080). Leave **Shutdown source when not visible**
@@ -38,14 +38,15 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 
 | Scene path | Additional settings |
 | --- | --- |
-| `brick-maze` | — |
+| `atlas-quest` | — |
+| `brick-maze` | At `speed=1` the camera travels one tile every two seconds. Use `speed=2` for the previous 1× pace. |
 | `code-rain` | `density=0.45…1.6` |
 | `downhill-ski` | `mode=free-ride`, `slalom`, `freestyle`, or `tree-slalom` |
 | `fishtank` | `population=4…18` (integer) |
 | `fractal-generator` | `mode=mandelbrot`, `julia`, or `burning-ship` |
 | `game-of-life` | `density=0.12…0.48` |
 | `pipes` | `density=0.5…1.5`; `mode=classic` or `single` |
-| `starliner` | `mode=ftl` or `cruise` |
+| `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
 Golf additionally accepts `version=g1/g2/g3`, `layout=mixed/straight/bend/dogleg/islands`,
@@ -54,5 +55,12 @@ precedence over seed, index, version, layout, and hazards. Golf requires input;
 there is no autoplay. OBS's Interact window can operate interactive scenes,
 including feeding fish. Downhill Ski starts in its existing autopilot mode.
 
-These hosted features use the current website build. npm 0.1.0 predates
-`keepalive`, the `fullscreen` attribute, and the expanded speed range.
+For Atlas Quest, copy the source URL from **Use scene** in the gallery.
+Local previews point to the same local server. In OBS, choose **Interact**
+to answer the question at each gate.
+Changing walking speed never adds a time limit. Each seed has its own
+bookmark on the current browser and origin. A shared URL gives another
+player the same route with their own progress.
+
+For embedded scenes, `keepalive`, `fullscreen` and the expanded speed
+range require the 0.2.0 packages.

@@ -4,6 +4,30 @@ These examples assume an installed package and a bundler. The root entry
 registers the element. `/element` exports its class and registration function
 without automatic registration. Keep browser registration in client code.
 
+## Canvas scenes without third-party dependencies
+
+Starliner, Code Rain, Brick Maze and Atlas Quest draw their own artwork in Canvas 2D.
+Each uses only `@screenjoy/runtime`. To serve a single local script, bundle
+one package entry with its matching runtime from the same checkout. Keep the
+MIT notice with the bundle. These examples show independent options.
+
+| Client import | Example element |
+| --- | --- |
+| `import '@screenjoy/starliner'` | `<star-liner seed="2026" mode="cruise" speed="0.6"></star-liner>` |
+| `import '@screenjoy/code-rain'` | `<code-rain seed="10101" density="0.8" speed="0.5"></code-rain>` |
+| `import '@screenjoy/brick-maze'` | `<brick-maze seed="1995" speed="0.4"></brick-maze>` |
+| `import '@screenjoy/atlas-quest'` | `<atlas-quest seed="1996" speed="1"></atlas-quest>` |
+
+Use matching 0.2.0 packages. Before publication, run `npm ci` and
+`npm run build:packages` in the workspace root. Atlas Quest needs
+room for the question and answer buttons. Start with
+`width: 100%` and `height: 480px` on the element.
+
+Set the element's width and height in CSS, for example `width: 100%` and
+`height: 360px`. Leave `keepalive` and `motion` unset for automatic visibility
+and reduced-motion handling. Use `pause()` and `play()` for a host control.
+Removing the element disconnects observers and stops animation.
+
 ## React 19
 
 ```tsx

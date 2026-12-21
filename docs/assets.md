@@ -1,23 +1,36 @@
 # Asset and dependency notes
 
-The maintainer confirmed on September 16, 2026 that this project was created
-from scratch with AI assistance, with no known third-party ownership claims.
-Original project code and assets are released under MIT, copyright 2026 Steven
-Partridge. Dependencies retain their separate terms below.
+The maintainer's September 16, 2026 confirmation of original work with AI
+assistance covers the initial release. Review later additions separately.
+Screenjoy's original code and artwork use the MIT license, copyright 2026
+Steven Partridge. Dependencies retain their separate terms below.
 
 | Material | Source evidence | License / status |
 | --- | --- | --- |
-| Scene code and procedural art | TypeScript under `packages/*/src` | MIT; maintainer confirms original work |
-| Seven fish GLBs | `packages/fishtank/models`; editable animation-node contract in its README; starter factory in `fish-models.ts` | MIT; included in the maintainer's original-work confirmation |
+| Scene code and procedural art | TypeScript under `packages/*/src` | MIT |
+| Atlas Quest questions and puzzles | [Editorial references](../packages/atlas-quest/REFERENCES.md) and generators under `packages/atlas-quest/src` | Original text and code under MIT. External articles and recordings are not bundled. |
+| Seven fish GLBs | Editable models in `packages/fishtank/models`, generated from the shapes in `fish-models.ts` | MIT, original project assets |
 | Social images | `public/og*.png` | MIT; included in the maintainer's original-work confirmation |
-| Demo fonts | CSS system-font stacks; fresh build emits no font files | No font files are redistributed by the current source export |
-| Three.js | Dependency of Pipes and Fishtank | Preserve its MIT notice when bundling/distributing Three.js |
+| Gallery art | Symbols in `app/scene-mark.tsx`, `screenjoy.svg` and `screenjoy.png` in `public/` | MIT, original project assets |
+| Archivo | Locally served from `public/fonts/archivo.woff2` | [SIL Open Font License 1.1](../public/fonts/archivo-license.txt) |
+| DM Sans | Locally served from `public/fonts/dm-sans.woff2` | [SIL Open Font License 1.1](../public/fonts/dm-sans-license.txt) |
+| Three.js | Dependency of Pipes and Fishtank | [MIT](../public/licenses.txt) |
+| React, React DOM, Scheduler and Vite runtime helpers | Bundled gallery scripts | [MIT](../public/licenses.txt) |
 | Framework/build dependencies | Locked in `package-lock.json` | Retain their terms if redistributing bundled code |
 
-Dependency license text for React, React DOM, Next.js, Three.js, and Tailwind is
-collected in `docs/third-party-notices.txt`. Dependencies retain their own
-licenses; Screenjoy's MIT notice does not replace those terms.
+The gallery serves [public/licenses.txt](../public/licenses.txt) at
+`/licenses.txt`. It includes Screenjoy's MIT license and the notices for
+the bundled libraries and fonts. The individual font licenses also ship
+alongside the fonts. See [third-party notices](third-party-notices.txt)
+for Next.js and Tailwind CSS.
+
+When changing a bundled dependency or font, update the corresponding section
+in `public/licenses.txt` from the installed package's license or the font's
+license file. Add new dependencies to the notice check in
+`scripts/site/site.test.mjs`. Run `npm run site:build` and `npm run site:check`
+to compare the deployed text with the source licenses.
 
 The npm archives include the package LICENSE and source alongside generated
 code/maps. Fishtank includes its GLBs. Archives do not include demo screenshots,
-fonts, app code, or private planning. The original-work confirmation does not replace dependency licenses.
+fonts, app code, or private planning. When bundling Three.js in an application,
+include its MIT notice with the distribution.

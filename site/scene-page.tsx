@@ -1,6 +1,7 @@
 import type { HoleSettings } from '@screenjoy/pocket-golf/element';
 import { useEffect, useRef, useState } from 'react';
 import { parseSceneParameters, type SceneDefinition } from '../app/scene-config';
+import { pauseGames, watchGameReset } from '../app/saved-data';
 
 const golfSettings = new Set(['hole', 'version', 'layout', 'hazards']);
 
@@ -9,6 +10,13 @@ export function ScenePage({ scene, query }: { scene: SceneDefinition; query: str
   const [state, setState] = useState({ loading: true, error: '' });
   const config = parseSceneParameters(scene, new URLSearchParams(query));
   const fullscreen = config.values.fullscreen === 'true';
+  useEffect(() => {
+    // Keep the configured browser-source URL intact while discarding the old game.
+    if (['golf', 'quest', 'ski'].includes(scene.gallery)) return watchGameReset(window, () => {
+      pauseGames();
+      window.location.reload();
+    });
+  }, [scene]);
   useEffect(() => {
     let disposed = false;
     let element: HTMLElement | undefined;

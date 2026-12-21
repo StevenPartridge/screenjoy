@@ -100,7 +100,7 @@ export abstract class SaverElement extends HTMLElementBase {
   private motionQuery?: MediaQueryList;
   private animationFrame = 0;
   private lastFrame = 0;
-  private lastPaint = 0;
+  private nextPaint = 0;
   private active = false;
   private visible = true;
   private animationSettled = false;
@@ -387,11 +387,22 @@ export abstract class SaverElement extends HTMLElementBase {
     if (!this.shouldAnimate) return;
 
     const frameInterval = 1000 / this.effectiveFps;
-    if (time - this.lastPaint >= frameInterval) {
-      const delta = clamp((time - (this.lastFrame || time)) / 1000, 0, 0.05);
+    // A 60 Hz clock often reports two refreshes as 33.3 ms. Allow for
+    // rounding and keep the fractional deadline instead of drifting a tick.
+    if (time + 0.5 >= this.nextPaint) {
+      const elapsed = Math.max(0, time - this.lastFrame);
       this.lastFrame = time;
-      this.lastPaint = time;
-      this.updateFrame(delta);
+      // After a stall, start a fresh interval without a burst of catch-up draws.
+      if (!this.nextPaint || time - this.nextPaint >= frameInterval) this.nextPaint = time;
+      this.nextPaint += frameInterval;
+      // At low requested rates a normal refresh can span 83 ms. Preserve
+      // that time in two bounded updates, still painting only once.
+      if (frameInterval > 1000 / 30 && elapsed > 50 && elapsed <= 100) {
+        this.updateFrame(elapsed / 2000);
+        if (this.shouldAnimate) this.updateFrame(elapsed / 2000);
+      } else {
+        this.updateFrame(Math.min(elapsed, 50) / 1000);
+      }
       this.drawNow();
     }
 
@@ -408,7 +419,7 @@ export abstract class SaverElement extends HTMLElementBase {
     }
     if (this.animationFrame) return;
     this.lastFrame = performance.now();
-    this.lastPaint = 0;
+    this.nextPaint = 0;
     this.animationFrame = requestAnimationFrame(this.tick);
   }
 

@@ -16,5 +16,9 @@ transforms matter; their exported Three.js node class does not.
 Keep each node's origin at the joint where it should pivot. Fish face `+X` in
 glTF space. Blender's glTF importer and exporter handle the up-axis conversion.
 
+Place an optional `Mouth` node at the lip opening. The fish uses this point
+to line up a bite. Remove the root's `reefVariants` custom property to opt
+out of the starter models' seeded coloration and jaw animation.
+
 Export as **glTF Binary (.glb)** over the matching source file. The root object
 may be renamed; the three animation-node names above must remain exact.

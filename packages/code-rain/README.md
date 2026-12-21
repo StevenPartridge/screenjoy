@@ -1,12 +1,15 @@
 # @screenjoy/code-rain
 
-A deterministic phosphor code-rain screensaver packaged as one
-framework-agnostic custom element. It mixes katakana, Latin characters, and
-digits into layered glyph streams and inherits Screenjoy's offscreen pausing
-and reduced-motion behavior.
+Three layers of glowing type fall into a dark pool. Each stream leaves a
+reflection and an expanding ring. Watch for a gold character reaching the
+water. Its light travels back up through the neighboring columns.
+
+Code Rain draws its own katakana, Latin letters, digits and symbols in Canvas
+2D. It needs no font downloads or external images. The same seed, dimensions
+and density reproduce the same opening frame.
 
 ```sh
-npm install @screenjoy/code-rain
+npm install @screenjoy/code-rain@0.2.0
 ```
 
 ```js
@@ -15,33 +18,33 @@ import "@screenjoy/code-rain";
 ```
 
 ```html
-
 <code-rain seed="10101" speed="1" density="1" style="width: 100%; height: 360px;"></code-rain>
 ```
 
-Give the element an explicit size. Change `seed` for another deterministic
-signal, `speed` to adjust the fall rate, and `density` to spread out or pack in
-the streams.
+Give the element an explicit size. For server rendering, import the package
+on the client after mount. The ESM entry registers the custom element and
+ships TypeScript declarations. To register it manually, import
+`registerCodeRain` from `@screenjoy/code-rain/element` and call it once.
 
-Set the `paused` attribute (or call `pause()`) to freeze the current frame. The
-element pauses automatically when hidden or offscreen.
+## Playback
 
-## Installation notes
+- Set `seed` to a string or call `regenerate(seed)` to select a pattern.
+  Call `regenerate()` to pick a random seed.
+- Set `density` from `0.45` to `1.6` to space the columns out or pack them
+  closer together. The default is `1`.
+- Set `speed` to change the pace of the letters, light and water together.
+  Try `0.5` for a slow drift or `1` for normal playback.
+- Call `pause()` and `play()` to freeze and resume the scene. The `paused`
+  attribute is boolean, so even `paused="false"` pauses. Remove it or set
+  the property to `false` to resume.
 
-Use a bundler such as Vite to resolve the npm import. The package is ESM and
-ships TypeScript declarations. For server rendering, register on the client
-after mount. Give the element explicit dimensions. The root entry registers
-the custom element; `/element` exposes manual registration.
+The element pauses automatically offscreen or in a hidden document. With
+reduced motion enabled, the scene stays still. Leave `motion` unset to honor
+that preference. Use `motion="allow"` for an explicit override.
 
-`paused` is a boolean HTML attribute: `paused="false"` still pauses. Remove it
-or set the property to `false`. The runtime respects reduced motion and pauses
-when offscreen or the document is hidden. `motion="allow"` explicitly overrides
-reduced motion; leave it unset by default.
+## Browser playback
+
+Version 0.2.0 and hosted browser sources accept `speed="0"` (stop) through
+`speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
-
-## Current source / hosted playback
-
-The source branch and hosted browser sources accept `speed="0"` (stop) through
-`speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. These additions
-are not included in npm 0.1.0. See the [browser-source guide](../../docs/browser-source.md).

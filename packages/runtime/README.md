@@ -22,7 +22,7 @@ Scenes need explicit container dimensions. The `paused` HTML attribute is
 boolean, so `paused="false"` still pauses a scene. Reduced motion is respected
 unless a host explicitly opts in with `motion="allow"`.
 
-On the current source branch (after npm 0.1.0), boolean `keepalive` bypasses
+In 0.2.0, boolean `keepalive` bypasses
 visibility suspension while preserving pause and reduced motion. Boolean
 `fullscreen` requests bounded fullscreen canvas quality without invoking the
 browser fullscreen API. Both default off on components; the hosted browser-source

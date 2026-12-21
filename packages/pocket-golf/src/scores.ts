@@ -23,7 +23,7 @@ export class GolfScores {
       try {
         const storage = this.storage();
         if (!storage) this.unavailable = true;
-        else this.memory = parseTotals(storage.getItem(SCORE_STORAGE_KEY)) ?? this.memory;
+        else this.memory = parseTotals(storage.getItem(SCORE_STORAGE_KEY)) ?? empty();
       } catch { this.unavailable = true; }
     }
     return { ...this.memory };

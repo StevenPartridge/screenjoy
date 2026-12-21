@@ -1,10 +1,14 @@
 # @screenjoy/downhill-ski
 
-A clean-room, tiny-canvas downhill game inspired by the joyful chaos of early
-desktop skiing games.
+Powder Run is a downhill arcade game and autoplaying screensaver. Carve past
+snow-covered firs, ride the kickers and watch for a hungry yeti after 2,000 m.
+The chase camera, mountain panoramas, skier and powder are drawn with Canvas 2D.
+The only dependency is `@screenjoy/runtime`.
+
+## Install
 
 ```bash
-npm install @screenjoy/downhill-ski
+npm install @screenjoy/downhill-ski@0.2.0
 ```
 
 ```js
@@ -16,51 +20,69 @@ import "@screenjoy/downhill-ski";
   seed="1991"
   speed="1"
   mode="free-ride"
- style="width: 100%; height: 360px;"></downhill-ski>
+  style="width: 100%; height: 360px;"
+></downhill-ski>
 ```
 
-The element fills its containing rectangle and supports keyboard, pointer, and
-touch input. Every run starts in autopilot, and a new one begins automatically
-after a ten-second results countdown, so the screenjoy can keep playing without
-input. Click or tap to take over pointer steering; incidental mouse movement is
-ignored until then. Use Left/Right or A/D to carve, Up/Down or W/S to brake and
-tuck, and Space to launch a trick. Tap Space again in the air for a double.
-Press R to restart immediately.
+Give the element a sized container or explicit dimensions. The root ESM entry
+registers the element. To register it manually, import `registerDownhillSki`
+from `@screenjoy/downhill-ski/element` and call it on the client after mount.
+Use a bundler such as Vite for npm imports. TypeScript declarations are included.
 
-## Attributes
+## Choose a run
 
-- `seed`: deterministic course seed
-- `speed`: pace multiplier from `0.8` to `2.2`
-- `mode`: `free-ride`, `slalom`, `freestyle`, or `tree-slalom`
-- `fps`: target frame rate
-- `paused`: pause the run
-- `motion="allow"`: animate even when reduced motion is requested
+| Mode | Terrain and objective |
+| --- | --- |
+| `free-ride` | Weave through sunset glades, dodge rocks, dogs and other skiers, and catch air. |
+| `slalom` | Follow the numbered flags in daylight. Cross between each pair to score. |
+| `freestyle` | Line up with the yellow chevrons and land rotations under a violet sky. |
+| `tree-slalom` | Race through tighter gates among the trees under the aurora. |
 
-## Methods
+Each run starts on autopilot. Mouse movement alone leaves it running until you
+click. Autopilot returns after 4.5 seconds without input. The results screen
+starts a new run after ten seconds. Only the highest whole-point score in
+each mode carries over between runs and seeds. Every visit starts a fresh run.
+Scores stay in this browser under `screenjoy:powder-run:<mode>`. If local
+storage is blocked, the element keeps its best scores until you leave.
 
-- `restart(seed?)`
-- `play()`
-- `pause()`
+## Play
 
-The package depends only on `@screenjoy/runtime`; it does not import another
-Screenjoy.
+| Action | Keyboard | Pointer or touch |
+| --- | --- | --- |
+| Carve | Left / Right or A / D | Click or tap to take over, then steer left or right of center. Drag on touchscreens. |
+| Brake or tuck | Up / Down or W / S | Move toward the top to brake or the bottom to tuck. |
+| Jump and spin | Space | Click or tap. |
+| Restart | R, or Enter / Space on the results screen | Click or tap the results screen. |
 
-## Installation notes
+Focus the element for keyboard play. Use **Space**, a click or a tap for each
+jump input. A jump starts a 360° spin and the skier lines up the landing for
+you. Follow the cue below the skier.
 
-Use a bundler such as Vite to resolve the npm import. The package is ESM and
-ships TypeScript declarations. For server rendering, register on the client
-after mount. Give the element explicit dimensions. The root entry registers
-the custom element; `/element` exposes manual registration.
+- **JUMP** warns of an obstacle on your line up to 1.2 seconds ahead.
+- **720°** means another press adds a second spin. The gold bar shows how
+  much time is left, about a second on a regular jump. Each spin earns 400
+  points on landing.
+- **NEXT JUMP** appears in the final 0.65 seconds of airtime. Press once to
+  queue another jump when you touch down. **JUMP QUEUED** confirms it.
 
-`paused` is a boolean HTML attribute: `paused="false"` still pauses. Remove it
-or set the property to `false`. The runtime respects reduced motion and pauses
-when offscreen or the document is hidden. `motion="allow"` explicitly overrides
-reduced motion; leave it unset by default.
+Yellow ramps and blue-marked moguls launch you automatically. Press during
+the **360°** cue to add a spin. A ramp also boosts an early jump if you reach
+the lip within half a second of takeoff. Keep steering throughout the jump.
+
+## Playback
+
+- `seed` sets the course seed and defaults to `1991`.
+- `mode` selects a run and defaults to `free-ride`.
+- `speed` sets the playback multiplier, with `1` as the default.
+- `fps` requests 12–60 frames per second and defaults to 30.
+- `paused` pauses playback. As a boolean HTML attribute, even `paused="false"`
+  pauses. Remove the attribute or set the property to `false` to resume.
+- The runtime respects reduced motion by default. Use `motion="allow"` for an
+  explicit override. Offscreen and hidden scenes normally pause.
+- Call `restart(seed?)`, `play()` or `pause()` on the element to control a run.
+
+Version 0.2.0 and hosted browser sources support `speed="0"` (stop) through
+`speed="8"`, `keepalive` for background playback, and `fullscreen` for higher
+rendering resolution. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
-
-## Current source / hosted playback
-
-The source branch and hosted browser sources accept `speed="0"` (stop) through
-`speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. These additions
-are not included in npm 0.1.0. See the [browser-source guide](../../docs/browser-source.md).

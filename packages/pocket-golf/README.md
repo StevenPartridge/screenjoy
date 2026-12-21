@@ -1,11 +1,13 @@
 # @screenjoy/pocket-golf
 
-Mouse-only golf for Screenjoy. Play continuous generated holes at `/golf` or choose Pocket Golf in the gallery. The generation lab at `/golf/lab` retains repeatable layouts and feedback collection using the same aiming, three-click swing, ball flight, and putting controls.
+Play a round of miniature golf across four illustrated islands. Start at `/golf`, choose Pocket Golf in the gallery, or embed the game on your own site. The generation lab at `/golf/lab` uses the same aiming, swing, ball flight, and putting controls.
+
+Look for the revolving sails at Honeyhill, falling blossoms at Petal Falls, chalet smoke at Timber Sound, and a lighthouse at Beacon Bay. Each seed picks a starting island. Each new hole moves to the next island. Sharing a hole preserves the course and scenery. Trees, buildings and ducks are decorative. You can play from the rough beneath a tree.
 
 ## Install and embed
 
 ```sh
-npm install @screenjoy/pocket-golf
+npm install @screenjoy/pocket-golf@0.2.0
 ```
 
 ```js
@@ -24,15 +26,29 @@ Import from your site's JavaScript entry point using a package-aware bundler. Th
 
 Use `seed` for a repeatable course and `hole-index` for its starting hole. Both accept HTML attributes or the `seed` and `holeIndex` JavaScript properties. Changing either starts a new hole without clearing completed totals. Unlike the passive savers, Pocket Golf keeps its approved swing timing fixed and does not expose a `speed` attribute. Surrounding controls such as fullscreen, copying a link, or the feedback lab are optional host UI.
 
-The app keeps seed entry, replay, new-course, pause, sharing and fullscreen controls around the play area. Hole links reproduce the exact generator version, seed, index and settings. The URL follows the current hole; refreshing starts that hole at the tee. New visits without a hole link start a fresh random seed.
+To reproduce a specific terrain from the gallery, also set `version` (`g1`, `g2` or the default `g3`), `layout` (`mixed`, `straight`, `bend`, `dogleg` or `islands`) and `hazards` (`mixed`, `none`, `water` or `sand`). Layout and hazards default to `mixed`.
 
-Drag the amber marker, or click terrain, to set direction and target power. Click Swing to start the meter, choose power on either the rise or return, then click in the green accuracy zone on the return. The meter starts at the accuracy centerline. Power stays at zero through the green zone, then rises from 0–100% beyond it. The target and locked-power markers use this same scale. The meter keeps bouncing until a power is selected. Late power selection waits for the next accuracy pass, with no jump in the meter. The larger ring marks carry; the small ring marks predicted rest. On the green, aim for the stopping point. Mistiming accuracy adds a small directional error; the centered timing window is forgiving. Missing the accuracy pass cancels without a stroke.
+```html
+<pocket-golf seed="greenskeeper" hole-index="4" version="g1" layout="dogleg" hazards="water"></pocket-golf>
+```
+
+The gallery and `/golf` share one saved round in this browser. Return without a link to resume the latest hole. A hole link reproduces its exact generator version, seed, index and settings. It resumes a matching saved hole and starts a different hole at the tee. Links never include your ball position or score. **Replay hole** returns to the tee, and **New course** or **Play** starts fresh.
+
+## Play a hole
+
+1. **Aim.** Tap or click the terrain, or drag the amber marker. On touchscreens, grab just beside the marker to keep it visible. The large ring marks carry and the small ring marks predicted rest. A red marker warns of water or out of bounds. Dragging also shows the predicted result in the control bar. On the green, aim for the stopping point.
+2. **Set power.** Press Swing or Putt. Watch the white needle and tap at the gold marker on either pass. The needle starts at the accuracy centerline. Power stays at zero through the green zone, then rises from 0–100% beyond it. The meter keeps bouncing until you choose power.
+3. **Set accuracy.** Tap in the green zone on the return. A late power selection waits for the next accuracy pass. Mistiming adds a small directional error. Missing the pass cancels without a stroke.
+
+You can tap the playfield or the button for both timing steps. With the Swing or Putt button focused, use the arrow keys to fine-tune aim, hold Shift for larger steps, or press Escape to cancel a swing. Enter and Space activate the focused button.
 
 Water or out of bounds costs one penalty and returns the ball to its pre-shot position. Sand stops the ball and reduces the next shot's range. Putts can leave the green. Sinking a shot displays a result such as “Birdie · -1” for 2.2 seconds, then fades into the next generated hole. Next hole can advance immediately. The sequence retains its generator version and settings. Hover or focus the score to see completed holes.
 
-Completed holes update one versioned localStorage record, `screenjoy:pocket-golf:score:v1`, containing cumulative score relative to par and holes played. An unfinished hole contributes nothing. Replaying a completed hole counts again only when it is completed again. Restarting, resizing, reconnecting, and fades cannot double-count completion. Invalid data is ignored. Blocked storage keeps totals in memory for the session; the app shows a notice. Lab scores are separate and never update the playing total. Simultaneous cross-tab writes are not merged atomically, and scores do not sync across devices.
+The localStorage record `screenjoy:pocket-golf:progress:v1` holds the hole address, strokes and last settled ball position. Refresh during a swing or flight to return to the previous lie. The game rebuilds the island and putting view when you resume. A penalty saves both strokes and the original lie. As soon as the ball drops, the saved round and the player URL move to the next tee, even during the celebration.
 
-Supports `seed` and `hole-index`, the shared `fps`, `paused`, and `motion` attributes, plus `play()`, `pause()`, and `restart()`. Restart replays the hole without clearing completed totals. Reduced motion replaces the timed meter with Take shot and resolves travel and view changes immediately. It still shows the result briefly before advancing; pausing or hiding the page suspends that countdown. `motion="allow"` opts back into animation.
+Completed holes update `screenjoy:pocket-golf:score:v1`, containing cumulative score relative to par and holes played. An unfinished hole contributes nothing. A replay counts again only when you finish it. Invalid data is ignored. If storage is blocked, the app shows a notice and keeps the round and totals in memory for this tab. Lab play leaves both records alone. Simultaneous cross-tab writes are not merged atomically, and scores do not sync across devices.
+
+Supports `seed`, `hole-index`, `version`, `layout` and `hazards`, the shared `fps`, `paused` and `motion` attributes, plus `play()`, `pause()` and `restart()`. Restart replays the hole without clearing completed totals. Reduced motion replaces the timed meter with Take shot and resolves travel and view changes immediately. The result briefly remains visible before advancing. Pausing or hiding the page suspends that countdown. `motion="allow"` opts back into animation.
 
 ## Generation lab
 
@@ -42,7 +58,9 @@ A hole address includes generator version, seed, index, requested shape and haza
 
 Every generated candidate is checked for safe approach landings using the actual shot simulation. The base generator retries at most 24 times, then uses a deterministic safe fallback. The g2 hazard pass makes bounded placement attempts and retains the original hazards if a safe replacement does not fit. The lab labels fallbacks. Par is the checked number of approach shots plus two putts, bounded to 3–5. Show a checked landing route draws the validator's resting positions; it is one safe route, not a mandatory path or optimal solution.
 
-Feedback has an overall verdict, optional tags and notes. Save feedback retains the exact address, a geometry fingerprint, terrain counts, and current ball/last-shot details. Draft notes stay attached to their hole while browsing within the tab. Saved feedback survives reloads. Copy feedback formats a report for the conversation; Export JSON downloads all saved records. Nothing is sent automatically. Storage failure leaves records in the tab with a visible export reminder; clipboard failure exposes selectable text.
+Feedback has an overall verdict, optional tags and notes. Save feedback retains the exact address, a geometry fingerprint, terrain counts, and current ball/last-shot details. Draft notes stay attached to their hole while browsing within the tab. Saved feedback survives reloads. Copy feedback formats a report for the conversation; Export JSON downloads all saved records. Exports can include seeds, timestamps and free-text notes. Review them before sharing. Nothing is sent automatically. In the gallery, **About → Clear saved data** removes saved games and lab feedback for that site. Storage failure leaves records in the tab with a visible export reminder; clipboard failure exposes selectable text.
+
+The Lab refreshes saved notes across tabs and reads the latest list before each save or export. Browsers with Web Locks serialize simultaneous saves and clears. In browsers without Web Locks, save in one tab at a time to avoid simultaneous writes. Clearing saved data leaves unsaved drafts in their current tab.
 
 The lab holds completed holes for review rather than automatically advancing. It continues to support the shared fullscreen control. Set `review` before connecting the element to isolate lab scores from saved play.
 
@@ -54,9 +72,13 @@ golf.startCourse({ seed: 'greenskeeper', index: 12, layout: 'dogleg', hazards: '
 const state = golf.getSnapshot();
 ```
 
-`startCourse(settings)` starts a generated sequence. `loadHole(hole)` copies supplied geometry and resets the current shot while retaining completed totals. `getSnapshot()` returns a copy of the ball and last shot. `getTotals()` returns `{ version, score, holes }`; `scoreSaved` reports whether browser persistence is available. `holeAddress` exposes the exact current replay address. The element emits `holechange` with `{ address, settings }` and `scorechange` with `{ version, score, holes, saved }`. `review` holds the completion screen; `show-route` displays the checked approach route. Calling `restart()` replays whichever hole is loaded.
+A bare element resumes the latest round. Explicit attributes only restore a matching address. `resumeCourse(fallbackSettings, address?)` resumes the latest round or opens a specific hole link. It uses the fallback settings when neither a saved round nor a link is present. An invalid link returns `false` and leaves the game untouched. `startCourse(settings)` always starts at the tee. Calling it before connection lets a browser source open a configured course without replacing a saved round until play begins. `loadHole(hole)` copies supplied geometry and skips progress saving for that custom hole.
 
-The package depends only on `@screenjoy/runtime`. `course.ts` owns terrain queries and the approved deterministic shot calculation. `generator.ts` routes versioned requests to the preserved `generator-v1.ts`, hazard tuning in `generator-v2.ts`, or rough shoreline rules in `generator-v3.ts`. `scores.ts` owns saved totals and result names. `reviews.ts` owns feedback serialization. The renderer and shot preview use the same hole model; resizing and fullscreen do not change world coordinates.
+`getSnapshot()` returns a copy of the ball and last shot. `getTotals()` returns `{ version, score, holes }`. Check `scoreSaved` and `progressSaved` for browser persistence. `holeAddress` exposes the current replay address. The element emits `holechange` with `{ address, settings }`, `progresschange` with `{ address, saved }` for the next resume point and `scorechange` with `{ version, score, holes, saved }`. `review` holds the completion screen and `show-route` displays the checked approach route. Calling `restart()` replays whichever hole is loaded.
+
+The package depends only on `@screenjoy/runtime`. `course.ts` owns terrain queries and the deterministic shot calculation. `generator.ts` routes versioned requests to the preserved `generator-v1.ts`, hazard tuning in `generator-v2.ts`, or rough shoreline rules in `generator-v3.ts`. `scores.ts` owns saved totals and result names. `reviews.ts` owns feedback serialization.
+
+`island.ts` projects the 256-unit square onto the screen and inverts that projection for aiming. It paints and caches the scenery for the current view using the course geometry and the artwork in `illustration.ts`. `playfield.ts` draws the guide, ball and shot effects. `controls.ts` sizes the controls to their container. The opening animation settles after a few seconds. Resizing and fullscreen preserve world coordinates.
 
 ## Installation notes
 
