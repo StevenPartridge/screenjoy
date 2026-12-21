@@ -3,6 +3,7 @@ import test from 'node:test';
 import { GolfScores, SCORE_STORAGE_KEY, parseTotals, holeResult } from '../packages/pocket-golf/dist/scores.js';
 import { PocketGolfElement, generateHole } from '../packages/pocket-golf/dist/pocket-golf.js';
 import { aimAt, simulateShot } from '../packages/pocket-golf/dist/course.js';
+import { GolfProgress, parseProgress } from '../packages/pocket-golf/dist/progress.js';
 
 function storage() {
   const values = new Map([[SCORE_STORAGE_KEY, JSON.stringify({ version: 1, score: 0, holes: 0 })]]);
@@ -49,6 +50,14 @@ test('saved score survives a new session, counts only completed holes, and can c
   assert.deepEqual(JSON.parse(backing.getItem(SCORE_STORAGE_KEY)), reloaded.read());
 });
 
+test('clearing stored scores in another tab also resets the next total', () => {
+  const backing = storage();
+  const scores = new GolfScores(() => backing);
+  scores.complete(2, 4);
+  backing.setItem(SCORE_STORAGE_KEY, null);
+  assert.deepEqual(scores.complete(4, 4), { version: 1, score: 0, holes: 1 });
+});
+
 test('bad score records are rejected without breaking play', () => {
   for (const raw of [null, '', '{', 'null', '[]', '{}', '{"version":2,"score":0,"holes":0}',
     '{"version":1,"score":2,"holes":0}', '{"version":1,"score":0.2,"holes":1}',
@@ -67,6 +76,36 @@ test('storage access and quota failures retain scores for the session', () => {
     scores.complete(3, 4); scores.complete(6, 4);
     assert.deepEqual(scores.read(), { version: 1, score: before.score + 1, holes: before.holes + 2 });
     assert.equal(scores.saved, false);
+  }
+});
+
+test('a golf bookmark requires an exact supported address and playable settled lie', () => {
+  const hole = generateHole({ seed: 'validation', hazards: 'water' });
+  const record = { version: 1, address: hole.id, strokes: 2, ball: hole.tee };
+  assert.deepEqual(parseProgress(JSON.stringify(record)), { hole, strokes: 2, ball: hole.tee });
+  assert.equal(parseProgress(JSON.stringify(record), 'g3:different:0:mixed:water'), null);
+  for (const raw of [null, '{', 'null', '[]', '{}']) assert.equal(parseProgress(raw), null);
+  for (const invalid of [
+    { version: 2 }, { address: 'g9:unsupported:0:mixed:water' }, { address: 3 },
+    { strokes: -1 }, { strokes: 1.5 }, { strokes: Number.MAX_SAFE_INTEGER }, { strokes: 0 },
+    { ball: undefined }, { ball: { x: '45', y: 8 } }, { ball: { x: -1, y: 0 } },
+    { ball: hole.cup }, { ball: hole.water[0] },
+  ]) assert.equal(parseProgress(JSON.stringify({ ...record, ...invalid })), null);
+});
+
+test('blocked storage and quota failures retain the current golf round in memory', () => {
+  const hole = generateHole();
+  for (const storage of [
+    () => { throw new Error('Blocked'); },
+    () => ({ getItem: () => null, setItem() { throw new Error('Quota'); } }),
+  ]) {
+    const progress = new GolfProgress(storage);
+    assert.equal(progress.read(), null);
+    progress.write(hole.id, 2, hole.tee);
+    assert.equal(progress.saved, false);
+    assert.deepEqual(progress.read(), { hole, ball: hole.tee, strokes: 2 });
+    progress.write(hole.id);
+    assert.equal(progress.read().strokes, 0);
   }
 });
 

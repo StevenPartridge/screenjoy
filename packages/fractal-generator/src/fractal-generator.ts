@@ -1,111 +1,15 @@
-import {
-  normalizeSpeed,
-  SaverElement,
-  createRandom,
-  seedFrom,
-} from "@screenjoy/runtime";
+import { normalizeSpeed, SaverElement } from "@screenjoy/runtime";
+import { journey } from "./journey.js";
+import { orbitPrefix, paintStill } from "./orbit.js";
+import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shader.js";
 
 export type FractalMode = "mandelbrot" | "julia" | "burning-ship";
 
-type Point = { x: number; y: number };
-
+const MIN_ADAPTIVE_PIXELS = 960 * 540;
 const TAG_NAME = "fractal-generator";
 const MODES: FractalMode[] = ["mandelbrot", "julia", "burning-ship"];
-const MANDELBROT_FOCI: Point[] = [
-  { x: -0.743643887, y: 0.131825904 },
-  { x: -0.7453, y: 0.1127 },
-  { x: -0.16, y: 1.0405 },
-  { x: -1.25066, y: 0.02012 },
-  { x: -0.1011, y: 0.9563 },
-];
-const BURNING_SHIP_FOCI: Point[] = [
-  { x: -1.861, y: -0.038 },
-  { x: -1.768, y: -0.004 },
-  { x: -1.755, y: -0.027 },
-  { x: -1.87, y: -0.02 },
-];
 
-const VERTEX_SHADER = `
-  attribute vec2 a_position;
-
-  void main() {
-    gl_Position = vec4(a_position, 0.0, 1.0);
-  }
-`;
-
-const FRAGMENT_SHADER = `
-  precision highp float;
-
-  uniform vec2 u_resolution;
-  uniform vec2 u_center;
-  uniform vec2 u_julia;
-  uniform float u_zoom;
-  uniform float u_rotation;
-  uniform float u_palette;
-  uniform float u_mode;
-
-  vec3 palette(float t) {
-    vec3 phase = vec3(0.02, 0.31, 0.67) + u_palette;
-    vec3 wave = 0.5 + 0.5 * cos(6.2831853 * (phase + t));
-    vec3 ink = vec3(0.012, 0.018, 0.055);
-    return mix(ink, wave, 0.92);
-  }
-
-  void main() {
-    vec2 point = (gl_FragCoord.xy / u_resolution - 0.5) * 2.0;
-    point.x *= u_resolution.x / u_resolution.y;
-
-    float cosine = cos(u_rotation);
-    float sine = sin(u_rotation);
-    point = mat2(cosine, -sine, sine, cosine) * point;
-    point = u_center + point * u_zoom;
-
-    vec2 z = u_mode > 0.5 && u_mode < 1.5 ? point : vec2(0.0);
-    vec2 c = u_mode > 0.5 && u_mode < 1.5 ? u_julia : point;
-    float escapedAt = 0.0;
-    float magnitudeSquared = 0.0;
-
-    for (int iteration = 0; iteration < 180; iteration++) {
-      if (u_mode > 1.5) {
-        z = abs(z);
-      }
-
-      z = vec2(
-        z.x * z.x - z.y * z.y,
-        2.0 * z.x * z.y
-      ) + c;
-      magnitudeSquared = dot(z, z);
-
-      if (magnitudeSquared > 256.0) {
-        escapedAt = float(iteration) + 1.0 -
-          log2(log2(max(magnitudeSquared, 1.0001))) * 0.5;
-        break;
-      }
-    }
-
-    vec3 color;
-    if (escapedAt == 0.0) {
-      float glow = 0.018 + 0.025 * exp(-length(point - u_center) * 1.8);
-      color = vec3(glow * 0.55, glow * 0.7, glow * 1.35);
-    } else {
-      float bands = escapedAt * 0.024 + log2(1.0 / max(u_zoom, 0.0001)) * 0.055;
-      color = palette(bands);
-      color *= 0.62 + 0.48 * smoothstep(0.0, 18.0, escapedAt);
-    }
-
-    vec2 edge = gl_FragCoord.xy / u_resolution - 0.5;
-    float vignette = 1.0 - 0.42 * dot(edge, edge);
-    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-    color = max(vec3(0.0), color * vignette + (grain - 0.5) * 0.018);
-    gl_FragColor = vec4(pow(color, vec3(0.88)), 1.0);
-  }
-`;
-
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-) {
+function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
   if (!shader) return null;
   gl.shaderSource(shader, source);
@@ -146,23 +50,56 @@ function createProgram(gl: WebGLRenderingContext) {
   return program;
 }
 
-export class FractalGeneratorElement extends SaverElement {
-  static observedAttributes = [
-    ...SaverElement.observedAttributes,
-    "seed",
-    "speed",
-    "mode",
-  ];
+function createRenderer(gl: WebGLRenderingContext) {
+  const program = createProgram(gl);
+  if (!program) return null;
+  const buffer = gl.createBuffer();
+  if (!buffer) {
+    gl.deleteProgram(program);
+    return null;
+  }
 
-  private gl: WebGLRenderingContext | null;
-  private fallback: CanvasRenderingContext2D | null = null;
-  private program: WebGLProgram | null = null;
-  private buffer: WebGLBuffer | null = null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+    gl.STATIC_DRAW,
+  );
+  const position = gl.getAttribLocation(program, "a_position");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+  const uniform = (name: string) => gl.getUniformLocation(program, name);
+  return {
+    program,
+    buffer,
+    resolution: uniform("u_resolution"),
+    center: uniform("u_center"),
+    julia: uniform("u_julia"),
+    focus: uniform("u_focus"),
+    axis: uniform("u_axis"),
+    phase: uniform("u_phase"),
+    mode: uniform("u_mode"),
+    prefix: uniform("u_prefix"),
+    linear: uniform("u_linear"),
+    cubic: uniform("u_cubic"),
+    mid: uniform("u_mid"),
+    light: uniform("u_light"),
+    fire: uniform("u_fire"),
+  };
+}
+
+export class FractalGeneratorElement extends SaverElement {
+  static observedAttributes = [...SaverElement.observedAttributes, "seed", "speed", "mode"];
+
+  private readonly gl: WebGLRenderingContext | null;
+  private renderer: ReturnType<typeof createRenderer> = null;
+  private fallback: HTMLCanvasElement | null = null;
   private elapsed = 0;
-  private phase = 0;
-  private center: Point = { x: -0.743643887, y: 0.131825904 };
-  private palette = 0;
-  private juliaBase: Point = { x: -0.78, y: 0.136 };
+  private lastTick = 0;
+  private slowFrames = 0;
+  private camera: ReturnType<typeof journey> | null = null;
 
   constructor() {
     super();
@@ -173,30 +110,26 @@ export class FractalGeneratorElement extends SaverElement {
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
-    if (!this.gl) {
-      this.fallback = this.canvas.getContext("2d", { alpha: false });
-    }
   }
 
   regenerate(seed?: string | number) {
-    this.setAttribute(
-      "seed",
-      String(seed ?? Math.floor(Math.random() * 999999)),
-    );
+    this.setAttribute("seed", String(seed ?? Math.floor(Math.random() * 999999)));
   }
 
-  get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 0.65); }
+  get speed(): number {
+    return normalizeSpeed(this.getAttribute("speed"), 0.65);
+  }
   set speed(value: number | string | null | undefined) {
     if (value == null || value === "") this.removeAttribute("speed");
     else this.setAttribute("speed", String(normalizeSpeed(value, 0.65)));
   }
-  protected get animationStopped() { return this.speed === 0; }
+  protected get animationStopped() {
+    return this.speed === 0;
+  }
 
   get mode(): FractalMode {
     const value = this.getAttribute("mode");
-    return MODES.includes(value as FractalMode)
-      ? (value as FractalMode)
-      : "mandelbrot";
+    return MODES.includes(value as FractalMode) ? (value as FractalMode) : "mandelbrot";
   }
 
   set mode(value: FractalMode | string | null | undefined) {
@@ -204,10 +137,7 @@ export class FractalGeneratorElement extends SaverElement {
       this.removeAttribute("mode");
       return;
     }
-    this.setAttribute(
-      "mode",
-      MODES.includes(value as FractalMode) ? value : "mandelbrot",
-    );
+    this.setAttribute("mode", MODES.includes(value as FractalMode) ? value : "mandelbrot");
   }
 
   protected get resolutionScale() {
@@ -228,38 +158,25 @@ export class FractalGeneratorElement extends SaverElement {
 
   protected elementDidConnect() {
     this.canvas.addEventListener("webglcontextlost", this.handleContextLost);
-    this.canvas.addEventListener(
-      "webglcontextrestored",
-      this.handleContextRestored,
-    );
+    this.canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
     this.initializeRenderer();
-    if (!this.gl) this.setAnimationSettled(true);
   }
 
   protected elementDidDisconnect() {
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
-    this.canvas.removeEventListener(
-      "webglcontextrestored",
-      this.handleContextRestored,
-    );
-    this.releaseRenderer();
+    this.canvas.removeEventListener("webglcontextrestored", this.handleContextRestored);
+    if (this.renderer && this.gl) {
+      this.gl.deleteBuffer(this.renderer.buffer);
+      this.gl.deleteProgram(this.renderer.program);
+    }
+    this.renderer = null;
+    this.camera = null;
+    this.removeFallback();
   }
 
   protected resetScene() {
-    const random = createRandom(seedFrom(this.getAttribute("seed") ?? "314159"));
-    const focusList =
-      this.mode === "burning-ship" ? BURNING_SHIP_FOCI : MANDELBROT_FOCI;
-    const focus = focusList[Math.floor(random() * focusList.length)];
-    this.center = {
-      x: focus.x + (random() - 0.5) * 0.002,
-      y: focus.y + (random() - 0.5) * 0.002,
-    };
-    this.palette = random();
-    this.phase = random() * Math.PI * 2;
-    this.juliaBase = {
-      x: -0.82 + random() * 0.19,
-      y: 0.09 + random() * 0.2,
-    };
+    this.removeFallback();
+    this.camera = journey(this.getAttribute("seed") ?? "314159", this.mode);
     this.elapsed = 0;
   }
 
@@ -269,134 +186,109 @@ export class FractalGeneratorElement extends SaverElement {
 
   protected updateFrame(deltaSeconds: number) {
     this.elapsed += deltaSeconds * this.speed;
+    if (this.renderer && this.canvasWidth * this.canvasHeight > MIN_ADAPTIVE_PIXELS * 1.01) {
+      this.checkFrameTime(performance.now());
+    }
+  }
+
+  // A software WebGL renderer can miss several fullscreen frames per draw.
+  // Only reduce the backing resolution after sustained delays. Ignore long
+  // pauses and use the runtime's full pixel budget on the next resize.
+  private checkFrameTime(now: number) {
+    const ms = now - this.lastTick;
+    this.slowFrames = this.lastTick > 0 && ms > 140 && ms < 700 ? this.slowFrames + 1 : 0;
+    this.lastTick = now;
+    if (this.slowFrames < 5) return;
+    const pixels = this.canvasWidth * this.canvasHeight;
+    const ratio = Math.max(0.62, Math.sqrt(MIN_ADAPTIVE_PIXELS / pixels));
+    this.canvas.width = Math.round(this.canvasWidth * ratio);
+    this.canvas.height = Math.round(this.canvasHeight * ratio);
+    this.canvasDidResize();
   }
 
   protected canvasDidResize() {
+    this.slowFrames = 0;
+    this.lastTick = 0;
     this.gl?.viewport(0, 0, this.canvasWidth, this.canvasHeight);
   }
 
   protected drawFrame() {
-    if (!this.gl || !this.program || !this.buffer) {
+    const gl = this.gl;
+    const renderer = this.renderer;
+    if (!this.camera) return;
+    if (!gl || !renderer) {
       this.drawFallback();
       return;
     }
 
-    const gl = this.gl;
-    const modeIndex = MODES.indexOf(this.mode);
-    const time = this.elapsed + this.phase;
-    const pulse = 0.5 - 0.5 * Math.cos(time * 0.34);
-    const easedPulse = pulse * pulse * (3 - 2 * pulse);
-    const zoom =
-      modeIndex === 1
-        ? 1.48 + Math.sin(time * 0.21) * 0.18
-        : 1.28 * Math.pow(0.025, easedPulse);
-    const driftScale = modeIndex === 1 ? 0 : zoom * 0.028;
-    const centerX =
-      modeIndex === 1 ? 0 : this.center.x + Math.sin(time * 0.17) * driftScale;
-    const centerY =
-      modeIndex === 1
-        ? 0
-        : this.center.y + Math.cos(time * 0.13) * driftScale;
-    const juliaX = this.juliaBase.x + Math.sin(time * 0.11) * 0.065;
-    const juliaY =
-      this.juliaBase.y * Math.cos(time * 0.09) +
-      Math.sin(time * 0.07) * 0.055;
-
-    gl.useProgram(this.program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    const position = gl.getAttribLocation(this.program, "a_position");
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-
-    gl.uniform2f(
-      gl.getUniformLocation(this.program, "u_resolution"),
-      this.canvasWidth,
-      this.canvasHeight,
-    );
-    gl.uniform2f(
-      gl.getUniformLocation(this.program, "u_center"),
-      centerX,
-      centerY,
-    );
-    gl.uniform2f(
-      gl.getUniformLocation(this.program, "u_julia"),
-      juliaX,
-      juliaY,
-    );
-    gl.uniform1f(gl.getUniformLocation(this.program, "u_zoom"), zoom);
-    gl.uniform1f(
-      gl.getUniformLocation(this.program, "u_rotation"),
-      modeIndex === 1 ? Math.sin(time * 0.08) * 0.22 : time * 0.012,
-    );
-    gl.uniform1f(
-      gl.getUniformLocation(this.program, "u_palette"),
-      this.palette + Math.sin(time * 0.045) * 0.08,
-    );
-    gl.uniform1f(gl.getUniformLocation(this.program, "u_mode"), modeIndex);
+    const mode = this.mode;
+    const frame = this.camera(this.elapsed, this.canvasWidth / this.canvasHeight);
+    const { rotation, scale, palette } = frame;
+    const radius =
+      scale *
+      (Math.hypot(this.canvasWidth, this.canvasHeight) /
+        Math.min(this.canvasWidth, this.canvasHeight) +
+        Math.hypot(...frame.focus));
+    if (mode !== "julia" && radius < 0.025) {
+      const o = orbitPrefix(...frame.center, radius, mode === "burning-ship");
+      gl.uniform4f(renderer.linear, o.zx, o.zy, o.ax, o.ay);
+      gl.uniform4f(renderer.cubic, o.bx, o.by, o.dx, o.dy);
+      gl.uniform4f(renderer.prefix, radius, o.steps, o.trap, o.stripe);
+    } else {
+      gl.uniform4f(renderer.prefix, 1, 0, 4, 0);
+    }
+    gl.uniform2f(renderer.resolution, this.canvasWidth, this.canvasHeight);
+    gl.uniform2f(renderer.center, ...frame.center);
+    gl.uniform2f(renderer.julia, ...frame.julia);
+    gl.uniform2f(renderer.focus, ...frame.focus);
+    gl.uniform2f(renderer.axis, scale * Math.cos(rotation), scale * Math.sin(rotation));
+    gl.uniform1f(renderer.phase, frame.phase);
+    gl.uniform1f(renderer.mode, MODES.indexOf(mode));
+    gl.uniform3f(renderer.mid, ...palette[0]);
+    gl.uniform3f(renderer.light, ...palette[1]);
+    gl.uniform3f(renderer.fire, ...palette[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   private initializeRenderer() {
-    if (!this.gl || this.program) return;
-    const program = createProgram(this.gl);
-    const buffer = this.gl.createBuffer();
-    if (!program || !buffer) {
-      if (program) this.gl.deleteProgram(program);
-      if (buffer) this.gl.deleteBuffer(buffer);
-      return;
+    if (this.gl && !this.gl.isContextLost()) {
+      this.renderer = createRenderer(this.gl);
+      this.canvasDidResize();
     }
-
-    this.program = program;
-    this.buffer = buffer;
-    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffer);
-    this.gl.bufferData(
-      this.gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-      this.gl.STATIC_DRAW,
-    );
-    this.gl.viewport(0, 0, this.canvasWidth, this.canvasHeight);
-  }
-
-  private releaseRenderer() {
-    if (!this.gl) return;
-    if (this.buffer) this.gl.deleteBuffer(this.buffer);
-    if (this.program) this.gl.deleteProgram(this.program);
-    this.buffer = null;
-    this.program = null;
+    if (this.renderer) this.removeFallback();
+    this.setAnimationSettled(!this.renderer);
   }
 
   private drawFallback() {
+    if (!this.camera) return;
+    const width = this.layoutWidth,
+      height = this.layoutHeight;
+    if (this.fallback?.width === width && this.fallback.height === height) return;
+    // A canvas with a lost or failed WebGL renderer cannot switch to 2D.
+    // Keep the original connected so it can receive the restoration event.
+    if (!this.fallback) {
+      this.fallback = document.createElement("canvas");
+      this.fallback.setAttribute("aria-hidden", "true");
+      this.canvas.before(this.fallback);
+      this.canvas.style.display = "none";
+    }
+    this.fallback.width = width;
+    this.fallback.height = height;
+    const context = this.fallback.getContext("2d", { alpha: false });
+    if (context) paintStill(context, this.mode, this.camera(this.elapsed, width / height));
+  }
+
+  private removeFallback() {
     if (!this.fallback) return;
-    const width = this.canvasWidth;
-    const height = this.canvasHeight;
-    const gradient = this.fallback.createRadialGradient(
-      width * 0.58,
-      height * 0.45,
-      0,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.72,
-    );
-    gradient.addColorStop(0, "#ef65d9");
-    gradient.addColorStop(0.32, "#5b35ae");
-    gradient.addColorStop(0.68, "#13103c");
-    gradient.addColorStop(1, "#050512");
-    this.fallback.fillStyle = gradient;
-    this.fallback.fillRect(0, 0, width, height);
-    this.fallback.fillStyle = "rgba(255,255,255,.78)";
-    this.fallback.font = `700 ${Math.max(9, Math.round(height * 0.04))}px monospace`;
-    this.fallback.textAlign = "center";
-    this.fallback.fillText(
-      "FRACTAL / STATIC FALLBACK",
-      width / 2,
-      height / 2,
-    );
+    this.fallback.remove();
+    this.fallback = null;
+    this.canvas.style.display = "";
   }
 
   private handleContextLost = (event: Event) => {
     event.preventDefault();
-    this.program = null;
-    this.buffer = null;
+    this.renderer = null;
+    this.setAnimationSettled(true);
   };
 
   private handleContextRestored = () => {

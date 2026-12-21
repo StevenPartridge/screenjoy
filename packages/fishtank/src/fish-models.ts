@@ -1,207 +1,428 @@
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
-  MeshStandardMaterial, Object3D, SphereGeometry, Vector3,
+  BufferGeometry,
+  CatmullRomCurve3,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  SphereGeometry,
+  Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type FishArchetype = "angel" | "tang" | "clown" | "butterfly" | "mint" | "ruby" | "tetra";
 export type FishModel = { group: Group; tail: Group; fins: Object3D[] };
-export const FISH_ARCHETYPES: FishArchetype[] = ["angel", "tang", "clown", "butterfly", "mint", "ruby", "tetra"];
-export const FISH_CAST: FishArchetype[] = [
-  "clown", "tang", "butterfly", "angel", "clown", "mint", "ruby", "tetra", "tetra", "tetra", "ruby",
-  "mint", "butterfly", "tetra", "ruby", "clown", "tang", "tetra",
+export const FISH_ARCHETYPES: FishArchetype[] = [
+  "angel",
+  "tang",
+  "clown",
+  "butterfly",
+  "mint",
+  "ruby",
+  "tetra",
 ];
-export const FISH_PROFILE: Record<FishArchetype, {
-  scale: [number, number]; cruiseSpeed: [number, number]; bobAmount: number;
-}> = {
-  angel: { scale: [0.77, 0.88], cruiseSpeed: [0.32, 0.42], bobAmount: 0.02 },
-  tang: { scale: [0.86, 0.98], cruiseSpeed: [0.48, 0.61], bobAmount: 0.025 },
-  clown: { scale: [0.74, 0.85], cruiseSpeed: [0.38, 0.5], bobAmount: 0.035 },
-  butterfly: { scale: [0.76, 0.86], cruiseSpeed: [0.35, 0.46], bobAmount: 0.02 },
-  mint: { scale: [0.64, 0.77], cruiseSpeed: [0.5, 0.64], bobAmount: 0.025 },
-  ruby: { scale: [0.48, 0.59], cruiseSpeed: [0.57, 0.72], bobAmount: 0.025 },
+export const FISH_PROFILE: Record<
+  FishArchetype,
+  {
+    scale: [number, number];
+    cruiseSpeed: [number, number];
+    bobAmount: number;
+  }
+> = {
+  angel: { scale: [0.86, 0.99], cruiseSpeed: [0.32, 0.42], bobAmount: 0.02 },
+  tang: { scale: [1.03, 1.13], cruiseSpeed: [0.48, 0.61], bobAmount: 0.025 },
+  clown: { scale: [0.84, 0.99], cruiseSpeed: [0.38, 0.5], bobAmount: 0.035 },
+  butterfly: { scale: [0.88, 1.02], cruiseSpeed: [0.35, 0.46], bobAmount: 0.02 },
+  mint: { scale: [0.72, 0.84], cruiseSpeed: [0.5, 0.64], bobAmount: 0.025 },
+  ruby: { scale: [0.55, 0.68], cruiseSpeed: [0.57, 0.72], bobAmount: 0.025 },
   tetra: { scale: [0.37, 0.45], cruiseSpeed: [0.63, 0.78], bobAmount: 0.02 },
 };
 
-const PALETTES: Record<FishArchetype, { body: number; fin: number; height: number; depth: number }> = {
-  clown: { body: 0xff781e, fin: 0xff991f, height: 0.43, depth: 0.27 },
-  tang: { body: 0x1661f4, fin: 0xffd525, height: 0.52, depth: 0.22 },
-  butterfly: { body: 0xffd12d, fin: 0xffbc24, height: 0.58, depth: 0.21 },
-  angel: { body: 0xf7dab0, fin: 0xffbf4c, height: 0.61, depth: 0.20 },
-  mint: { body: 0x36d5b2, fin: 0xffbd38, height: 0.39, depth: 0.24 },
-  ruby: { body: 0xf4598a, fin: 0xd83976, height: 0.33, depth: 0.21 },
-  tetra: { body: 0x21bce4, fin: 0x72c9e1, height: 0.25, depth: 0.17 },
+const ink = 0x091435,
+  pearl = 0xfffbeb;
+const species = {
+  clown: { body: 0xff5910, fin: 0xff7f09, trim: ink, height: 0.41, depth: 0.28 },
+  tang: { body: 0x1555ff, fin: 0xffdf16, trim: 0x10205a, height: 0.49, depth: 0.21 },
+  butterfly: { body: 0xffdc12, fin: 0xffca06, trim: 0xff8b0f, height: 0.54, depth: 0.24 },
+  angel: { body: 0xfffce3, fin: 0xff9c14, trim: 0x293b6f, height: 0.56, depth: 0.2 },
+  mint: { body: 0x0ad5c7, fin: 0xff682a, trim: 0x3646ae, height: 0.35, depth: 0.23 },
+  ruby: { body: 0xff2772, fin: 0xfd2566, trim: 0xff9e6d, height: 0.31, depth: 0.2 },
+  tetra: { body: 0x0d77df, fin: 0x58d5ff, trim: 0x167795, height: 0.23, depth: 0.16 },
 };
 
-function surface(color: number, name: string, fin = false) {
-  const mat = new MeshStandardMaterial({
-    color, roughness: fin ? 0.48 : 0.32, metalness: fin ? 0.02 : 0.12,
-    ...(fin ? { side: DoubleSide } : {}),
-  });
-  mat.name = name;
-  return mat;
+function paint(name: string, color = 0xffffff, vertexColors = true) {
+  const material = new MeshStandardMaterial({ color, roughness: 0.44, vertexColors, side: DoubleSide });
+  material.name = name;
+  return material;
 }
 
-/** Markings follow the body surface, so they stay attached at every viewing angle. */
-function bodyGeometry(archetype: FishArchetype) {
-  const palette = PALETTES[archetype];
-  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
-  const rings = 64, sides = 32;
-  const base = new Color(palette.body), ink = new Color(0x101c32), ivory = new Color(0xfff5dd);
-  const c = new Color();
+/** Markings are part of the GLB, including the fallback made without a loader.
+ * Ring indices follow the bent stripes, preserving crisp edges on a small mesh. */
+function bodyGeometry(type: FishArchetype) {
+  const { body, height, depth } = species[type];
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const rings = 64,
+    sides = type === "tang" ? 40 : 24;
+  const c = new Color(),
+    ivory = new Color(pearl),
+    gold = new Color(0xff9612),
+    blue = new Color(0x1489ff);
   for (let i = 0; i <= rings; i++) {
     const u = i / rings;
-    const x = -0.83 + u * 1.65;
-    // Narrow peduncle, full shoulders, rounded forehead and a small snout.
-    const radius = Math.pow(Math.sin(Math.PI * u), 0.68) * (0.66 + 0.42 * u);
-    for (let j = 0; j <= sides; j++) {
-      const theta = j / sides * Math.PI * 2;
-      const y = Math.cos(theta) * palette.height * radius;
-      const z = Math.sin(theta) * palette.depth * radius;
+    for (let j = 0; j < sides; j++) {
+      let angle = (j / sides) * Math.PI * 2;
+      if (type === "tang") {
+        const arc = Math.sin(u * Math.PI);
+        angle += Math.sin(angle) * (0.31 - 0.41 * arc + 0.14 * Math.sin(u * 6.28));
+      }
+      const v = Math.cos(angle);
+      let s = u;
+      if (type === "clown") {
+        s += Math.sin(u * Math.PI) * (0.042 * v + 0.052 * (1 - v * v) * Math.sin(7 * u));
+      } else if (type === "angel" || type === "butterfly" || type === "mint") {
+        s += Math.sin(u * Math.PI) * (0.054 * (1 - v * v) - 0.041 * v);
+      }
+      const x = -0.835 + 1.66 * s;
+      // A slim peduncle broadens toward the gill cover, with a shorter,
+      // rounder forehead on the clownfish and a long, pointed butterfly snout.
+      const snout = type === "butterfly" ? 1 - 0.68 * Math.max(0, (s - 0.8) * 5) : 1;
+      const radius =
+        Math.sin(Math.PI * s) ** (0.83 - s * (type === "clown" ? 0.47 : 0.29)) * (0.65 + 0.58 * s) * snout +
+        0.12 * (1 - s) ** 6 +
+        0.06 * s ** 12;
+      const y = height * v * radius,
+        z = depth * Math.sin(angle) * radius;
       positions.push(x, y, z);
-      c.copy(base);
-      if (archetype === "clown") {
-        const stripe = Math.min(Math.abs(x - 0.40 + y * 0.12), Math.abs(x + 0.18 + y * 0.25), Math.abs(x + 0.68));
-        if (stripe < 0.105) c.copy(ink);
-        if (stripe < 0.070) c.copy(ivory);
-      } else if (archetype === "tang") {
-        const oval = ((x + 0.12) / 0.63) ** 2 + ((y - 0.05) / 0.24) ** 2;
-        if ((oval > 0.58 && oval < 1.2) || (x < -0.38 && Math.abs(y) < 0.10)) c.copy(ink);
-      } else if (archetype === "butterfly") {
-        if (x > 0.31 && x < 0.47) c.copy(ink);
-        if (x > 0.5) c.copy(ivory);
-        if (((x + 0.43) / 0.105) ** 2 + ((y - 0.21) / 0.12) ** 2 < 1) c.copy(ink);
-        if (x < 0.2 && Math.sin(x * 54 + y * 18) > 0.88) c.multiplyScalar(0.86);
-      } else if (archetype === "angel") {
-        if (Math.sin(x * 15 + y * 1.5) > 0.58) c.copy(ink);
-      } else if (archetype === "tetra") {
-        if (y < -0.025 && x < 0.1) c.setHex(0xff4a54);
-        if (Math.abs(y - 0.04) < 0.052) c.setHex(0x9afcff);
-      } else if (archetype === "mint") {
-        if (Math.sin(x * 28 + y * 5) > 0.7) c.lerp(new Color(0x087d96), 0.6);
-      } else if (y > 0.07) c.lerp(new Color(0xffad71), 0.48);
-      // A warm belly and darker back give the small silhouettes a readable volume.
-      c.multiplyScalar(0.84 + 0.16 * Math.sin(theta) ** 2);
-      if (y < -0.06) c.lerp(ivory, Math.min(0.27, -y * 0.6));
+
+      c.setHex(body);
+      if (type === "clown") {
+        const band = Math.min(Math.abs(i - 8), Math.abs(i - 27) * 0.6, Math.abs(i - 46) * 0.82);
+        if (band < 3.65) c.setHex(ink);
+        if (band < 2.25) c.copy(ivory);
+        if (i > 50) c.lerp(gold, 0.32);
+      } else if (type === "tang") {
+        const flank = Math.min(j, sides - j);
+        if (flank === 5) c.setHex(0x00bafe);
+        if (flank === 12) c.setHex(0x008cff);
+        if (flank <= 2) c.setHex(0x111473);
+        if (flank >= 6 && flank <= 10 && i < 52) {
+          // A curved electric blue spot inside the dark flank markings.
+          const oval = Math.hypot((i - 29) / 10, (flank - 8) / 1.85);
+          if (flank === 6 || i < 43 - (flank - 8) ** 2) {
+            c.setHex(ink).lerp(blue, Math.min(1, Math.max(0, (1.15 - oval) * 2.6)));
+          }
+        }
+      } else if (type === "butterfly") {
+        if (i > 41) c.copy(ivory);
+        if (i >= 46 && i < 54) c.setHex(ink);
+        if (i < 42 && i % 4 === 0) c.lerp(gold, 0.48);
+      } else if (type === "angel") {
+        if (i >= 37 && y > -0.08) c.lerp(gold, Math.min(1, 0.45 + y));
+        if (i < 9 || (i >= 19 && i <= 27) || (i >= 45 && i <= 49)) c.setHex(ink);
+        if (i === 28 || i === 18) c.setHex(0x419ace);
+      } else if (type === "mint") {
+        if (i % 9 <= 2 && i < 46) c.setHex(0x164395);
+        if (i % 9 === 3) c.setHex(0xc8ff80);
+        if (y > 0.17) c.lerp(gold, 0.47);
+      } else if (type === "tetra") {
+        if (v < -0.01) c.setHex(i < 36 ? 0xff193a : pearl);
+        if (v >= -0.01 && v < 0.45) c.setHex(0x4dffff);
+      } else {
+        if (v > 0) c.lerp(gold, 0.87 * v);
+        if (v < -0.28) c.setHex(0xfa1761);
+        if (i > 39 && Math.abs(v) < 0.2) c.setHex(0xdf1556);
+      }
+      if (v < -0.65) c.lerp(ivory, (-v - 0.65) * 0.65);
       colors.push(c.r, c.g, c.b);
-      if (i < rings && j < sides) {
-        const a = i * (sides + 1) + j, b = a + sides + 1;
-        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      if (i < rings) {
+        const a = i * sides + j,
+          b = i * sides + ((j + 1) % sides);
+        indices.push(a, b, a + sides, b, b + sides, a + sides);
       }
     }
   }
+  // Close the two small end rings at the mouth and tail.
+  for (let j = 1; j < sides - 1; j++) {
+    const end = rings * sides;
+    indices.push(0, j + 1, j, end, end + j, end + j + 1);
+  }
+  const geometry = coloredGeometry(positions, colors, indices);
+  geometry.name = "SculptedBody";
+  return geometry;
+}
+
+function coloredGeometry(positions: number[], colors: number[], indices: number[]) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const normals = geometry.getAttribute("normal");
-  for (let j = 0; j <= sides; j++) {
-    normals.setXYZ(j, -1, 0, 0);
-    normals.setXYZ(rings * (sides + 1) + j, 1, 0, 0);
-  }
-  geometry.name = "SculptedBody";
   return geometry;
 }
 
-/** A curved fin membrane, with colored rays and a scalloped trailing edge. */
-function membrane(points: [number, number, number][], color: number, name: string) {
-  const positions: number[] = [], colors: number[] = [], indices: number[] = [];
-  const root = new Vector3(...points[0]);
-  const edge = points.slice(1).map(p => new Vector3(...p));
-  const base = new Color(color), c = new Color();
-  const rays = 32, rows = 7;
+type Point = [number, number, number];
+
+/** Sweep soft, ridged rays between a line of attachment and a curved fringe. */
+function membrane(name: string, roots: Point[], tips: Point[], color: number, trim: number) {
+  const base = new CatmullRomCurve3(roots.map((p) => new Vector3(...p)));
+  const edge = new CatmullRomCurve3(tips.map((p) => new Vector3(...p)));
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const rays = 24;
+  const bands = [0, 0.24, 0.49, 0.77, 0.83, 0.95, 1];
+  const c = new Color(),
+    rim = new Color(trim),
+    glow = new Color(0xfff3b2);
   for (let i = 0; i <= rays; i++) {
-    const t = i / rays * (edge.length - 1), segment = Math.min(edge.length - 2, Math.floor(t));
-    const tip = edge[segment].clone().lerp(edge[segment + 1], t - segment);
-    for (let j = 0; j <= rows; j++) {
-      const r = j / rows;
-      const p = root.clone().lerp(tip, r);
-      p.z += Math.sin(r * Math.PI) * 0.045 + Math.sin(i * 2.8) * 0.009 * r;
+    const root = base.getPoint(i / rays),
+      tip = edge.getPoint(i / rays);
+    for (let j = 0; j < bands.length; j++) {
+      const t = bands[j],
+        p = root.clone().lerp(tip, t);
+      p.z += (tip.z < 0 ? -1 : 1) * (Math.sin(t * Math.PI) * 0.036 + (i % 2) * 0.009 * t);
       positions.push(p.x, p.y, p.z);
-      c.copy(base).multiplyScalar(i % 3 === 0 ? 0.73 : 1);
-      if (j === rows) c.lerp(new Color(0x182337), 0.65);
-      else if (j > 4) c.lerp(new Color(0xffecba), 0.23);
+      c.setHex(color);
+      if (j >= 4) c.copy(rim);
+      if (j === 6) c.lerp(glow, 0.69);
+      if (j === 0 || i % 2 === 0) c.multiplyScalar(j === 0 ? 0.42 : 0.66);
       colors.push(c.r, c.g, c.b);
-      if (i < rays && j < rows) {
-        const a = i * (rows + 1) + j, b = a + rows + 1;
+      if (i < rays && j < bands.length - 1) {
+        const a = i * bands.length + j,
+          b = a + bands.length;
         indices.push(a, b, a + 1, a + 1, b, b + 1);
       }
     }
   }
-  const geo = new BufferGeometry();
-  geo.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  const normals = geo.getAttribute("normal");
-  for (let i = 0; i < normals.count; i++) {
-    if (Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i)) < 0.1) normals.setXYZ(i, 0, 0, 1);
-  }
-  const mat = surface(0xffffff, name, true);
-  mat.vertexColors = true;
-  const mesh = new Mesh(geo, mat);
+  const mesh = new Mesh(coloredGeometry(positions, colors, indices), paint(name));
   mesh.name = name + "Membrane";
   return mesh;
 }
 
-export function createFishModel(archetype: FishArchetype): FishModel {
-  const group = new Group(), palette = PALETTES[archetype];
-  group.name = `Fish_${archetype}`;
-  group.userData = { archetype, modelVersion: 2, forwardAxis: "+X", upAxis: "+Y", animatedParts: ["Tail", "FinDorsal", "FinVentral", "FinPectoralL", "FinPectoralR"] };
-  const bodyMat = surface(0xffffff, `${archetype}Scales`);
-  bodyMat.vertexColors = true;
-  const body = new Mesh(bodyGeometry(archetype), bodyMat);
+function eyes(type: FishArchetype) {
+  const { height, depth } = species[type];
+  const parts: BufferGeometry[] = [];
+  const size = type === "tetra" ? 0.078 : type === "ruby" ? 0.093 : 0.125;
+  for (const side of [-1, 1]) {
+    const x = 0.556,
+      y = height * 0.256,
+      z = depth * 0.712;
+    function lens(dx: number, dy: number, dz: number, radius: number, color: number) {
+      const geo = new SphereGeometry(1, radius < 0.4 ? 7 : 16, radius < 0.4 ? 4 : 7);
+      geo.scale(radius * size, radius * size, radius * size * 0.46);
+      geo.translate(x + dx * size, y + dy * size, side * (z + dz * size));
+      const c = new Color(color),
+        colors: number[] = [];
+      for (let i = 0; i < geo.getAttribute("position").count; i++) colors.push(c.r, c.g, c.b);
+      geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
+      parts.push(geo);
+    }
+    lens(0, 0, 0, 1.08, ink);
+    lens(0.026, 0, 0.16, 0.95, type === "tang" ? 0x91ecff : 0xffc745);
+    lens(0.12, 0.054, 0.32, 0.76, 0x060c24);
+    lens(0.36, 0.37, 0.66, 0.26, 0xffffff);
+    if (type === "butterfly") {
+      // A false eye sits high on each flank, tangent to the curved body.
+      for (const [r, d, color] of [
+        [0.129, 0.127, pearl],
+        [0.109, 0.142, ink],
+      ]) {
+        const spot = new SphereGeometry(1, 18, 6);
+        spot
+          .scale(r, r, 0.025)
+          .rotateY(-side * 0.27)
+          .rotateX(-side * 0.18);
+        spot.translate(-0.346, 0.145, side * d);
+        const c = new Color(color),
+          colors: number[] = [];
+        for (let i = 0; i < spot.getAttribute("position").count; i++) colors.push(c.r, c.g, c.b);
+        spot.setAttribute("color", new Float32BufferAttribute(colors, 3));
+        parts.push(spot);
+      }
+    }
+    lens(-0.19, -0.29, 0.61, 0.085, 0x9feeff);
+  }
+  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  const mesh = new Mesh(geometry, paint("Glass"));
+  mesh.name = "Eyes";
+  return mesh;
+}
+
+/** The origin sits on the lip opening. The rim folds back into the snout,
+ * then inward around a small recessed aperture viewed from the front. */
+function mouth(type: FishArchetype) {
+  const span = type === "tetra" ? 0.72 : type === "butterfly" ? 0.81 : 1;
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const rings = [
+    [-0.078, 0.049, 0.076, 0x9f5e49],
+    [-0.034, 0.041, 0.067, 0xf18356],
+    [-0.006, 0.029, 0.057, 0xffb57c],
+    [0.002, 0.019, 0.047, 0xd16e51],
+    [-0.004, 0.013, 0.042, 0x511d2a],
+    [-0.026, 0.0001, 0.0001, 0x281830],
+  ];
+  const sides = 16;
+  for (const [row, [x, height, width, tint]] of rings.entries()) {
+    const c = new Color(tint);
+    if (row < 3)
+      c.lerp(new Color(type === "butterfly" ? pearl : species[type].body), row === 2 ? 0.37 : 0.88);
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * 2 * Math.PI;
+      const z = Math.sin(a),
+        y = Math.cos(a);
+      positions.push(x - 0.017 * z * z + 0.005 * y, height * y * span, width * z * span);
+      colors.push(c.r, c.g, c.b);
+      if (row > 0) {
+        const a = row * sides + i,
+          b = row * sides + ((i + 1) % sides);
+        indices.push(a - sides, b - sides, a, b - sides, b, a);
+      }
+    }
+  }
+  const lips = new Mesh(coloredGeometry(positions, colors, indices), paint("Lips"));
+  lips.material.roughness = 0.94;
+  lips.name = "Mouth";
+  lips.position.set(0.854, -0.012, 0);
+  return lips;
+}
+
+export function createFishModel(type: FishArchetype): FishModel {
+  const group = new Group(),
+    palette = species[type];
+  group.name = "Fish_" + type;
+  group.userData = {
+    archetype: type,
+    modelVersion: 3,
+    reefVariants: true,
+    forwardAxis: "+X",
+    upAxis: "+Y",
+    animatedParts: ["Tail", "FinDorsal", "FinVentral", "FinPectoralL", "FinPectoralR", "Mouth"],
+  };
+  const body = new Mesh(bodyGeometry(type), paint(type + "Scales"));
   body.name = "Body";
-  group.add(body);
+  group.add(body, eyes(type));
 
   const tail = new Group();
   tail.name = "Tail";
-  tail.position.x = -0.76;
-  const fork = archetype === "tang" || archetype === "tetra" || archetype === "mint";
-  tail.add(membrane([[0, 0, 0], [-0.53, 0.38, 0], [fork ? -0.36 : -0.60, 0.12, 0], [fork ? -0.29 : -0.63, 0, 0], [fork ? -0.36 : -0.60, -0.12, 0], [-0.53, -0.38, 0]], palette.fin, "Tail"));
+  tail.position.x = -0.77;
+  const fork = type === "tang" || type === "tetra" || type === "mint";
+  const tips: Point[] =
+    type === "ruby"
+      ? [
+          [-0.67, 0.52, 0],
+          [-0.51, 0.18, 0],
+          [-0.29, 0, 0],
+          [-0.51, -0.18, 0],
+          [-0.67, -0.52, 0],
+        ]
+      : fork
+        ? [
+            [-0.59, 0.42, 0],
+            [-0.46, 0.21, 0],
+            [-0.36, 0, 0],
+            [-0.46, -0.21, 0],
+            [-0.59, -0.42, 0],
+          ]
+        : [
+            [-0.39, 0.32, 0],
+            [-0.55, 0.23, 0],
+            [-0.61, 0, 0],
+            [-0.55, -0.23, 0],
+            [-0.39, -0.32, 0],
+          ];
+  tail.add(
+    membrane(
+      "Tail",
+      [
+        [0, 0.082, 0],
+        [0, -0.082, 0],
+      ],
+      tips,
+      palette.fin,
+      palette.trim,
+    ),
+  );
   group.add(tail);
+
   const fins: Object3D[] = [];
-  const tall = archetype === "angel";
   for (const side of [1, -1]) {
     const fin = new Group();
     fin.name = side > 0 ? "FinDorsal" : "FinVentral";
     const h = palette.height * side;
-    fin.add(membrane([[0.25, h * 0.65, 0], [0.20, h * 1.04, 0], [-0.20, h * (tall ? 2.1 : 1.45), 0], [-0.60, h * (tall ? 1.45 : 0.95), 0], [-0.73, h * 0.24, 0]], archetype === "tang" ? palette.body : palette.fin, fin.name));
+    const edge: Point[] =
+      type === "angel"
+        ? [
+            [0.32, h * 0.82, 0],
+            [-0.24, h * 1.69, 0],
+            [-0.95, h * 2.03, 0],
+            [-0.57, h * 1.37, 0],
+            [-0.68, h * 0.28, 0],
+          ]
+        : type === "clown"
+          ? [
+              [0.37, h * 0.76, 0],
+              [0.11, h * 1.29, 0],
+              [-0.22, h * 1.13, 0],
+              [-0.58, h * 0.99, 0],
+              [-0.65, h * 0.29, 0],
+            ]
+          : [
+              [0.38, h * 0.76, 0],
+              [0.05, h * 1.26, 0],
+              [-0.28, h * 1.22, 0],
+              [-0.63, h * 0.82, 0],
+              [-0.68, h * 0.2, 0],
+            ];
+    const finColor = type === "tang" ? 0x2d6fff : palette.fin;
+    fin.add(
+      membrane(
+        fin.name,
+        [
+          [0.27, h * 0.64, 0],
+          [-0.09, h * 0.7, 0],
+          [-0.57, h * 0.14, 0],
+        ],
+        edge,
+        finColor,
+        palette.trim,
+      ),
+    );
     group.add(fin);
     fins.push(fin);
   }
-  for (const side of [-1, 1]) {
+  for (const side of [1, -1]) {
     const fin = new Group();
     fin.name = side > 0 ? "FinPectoralL" : "FinPectoralR";
-    fin.position.set(0.25, -0.06, side * palette.depth * 0.87);
-    fin.add(membrane([[0, 0, 0], [-0.20, 0.02, side * 0.27], [-0.43, -0.17, side * 0.30], [-0.26, -0.25, side * 0.14], [-0.04, -0.12, 0]], palette.fin, fin.name));
+    fin.position.set(0.25, -0.04, side * palette.depth * 0.96);
+    fin.add(
+      membrane(
+        fin.name,
+        [
+          [0, 0, 0],
+          [0, -0.09, 0],
+        ],
+        [
+          [-0.33, 0.04, side * 0.16],
+          [-0.43, -0.08, side * 0.22],
+          [-0.32, -0.21, side * 0.18],
+          [-0.12, -0.16, side * 0.04],
+        ],
+        palette.fin,
+        palette.trim,
+      ),
+    );
     group.add(fin);
     fins.push(fin);
   }
-  const eyeWhite = surface(0xfde9b1, "EyeIris");
-  const pupil = surface(0x080e1a, "EyePupil");
-  const glint = surface(0xffffff, "EyeGlint");
-  glint.emissive.setHex(0xffffff); glint.emissiveIntensity = 0.4;
-  for (const side of [-1, 1]) {
-    const eye = new Group();
-    eye.name = side > 0 ? "EyeL" : "EyeR";
-    eye.position.set(0.53, palette.height * 0.25, side * palette.depth * 0.73);
-    const sphere = new SphereGeometry(1, 16, 12);
-    const iris = new Mesh(sphere, eyeWhite);
-    iris.scale.set(0.103, 0.108, 0.043);
-    const black = new Mesh(sphere, pupil);
-    black.scale.set(0.074, 0.083, 0.034);
-    black.position.set(0.012, 0, side * 0.03);
-    const highlight = new Mesh(sphere, glint);
-    highlight.scale.setScalar(0.024);
-    highlight.position.set(0.029, 0.034, side * 0.059);
-    eye.add(iris, black, highlight);
-    group.add(eye);
-  }
-  const mouth = new Mesh(new SphereGeometry(1, 12, 8), surface(0x633c36, "Mouth"));
-  mouth.name = "Mouth";
-  mouth.position.set(0.798, -0.028, 0);
-  mouth.scale.set(0.023, 0.032, 0.048);
-  group.add(mouth);
+
+  group.add(mouth(type));
   return { group, tail, fins };
 }

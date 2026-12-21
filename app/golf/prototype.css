@@ -22,3 +22,80 @@
 .golf-notice { font-size:14px; line-height:1.6; }
 .golf-lab-link { display:inline-block; color:#bed8a7; font-size:14px; margin-top:12px; }
 @media (max-width: 500px) { .golf-page { padding: 16px 10px; } .golf-header { font-size: 14px; } }
+.fullscreen-button {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: 6px;
+  background: rgb(5 8 9 / 58%);
+  color: white;
+  cursor: pointer;
+  opacity: 0.68;
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+
+.fullscreen-button:hover,
+.fullscreen-button:focus-visible {
+  background: rgb(5 8 9 / 84%);
+  opacity: 1;
+}
+
+.fullscreen-button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+
+.fullscreen-button:active {
+  transform: scale(0.94);
+}
+
+.fullscreen-icon {
+  position: relative;
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.fullscreen-icon span {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: currentColor;
+  border-style: solid;
+}
+
+.fullscreen-icon span:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 2px 0 0 2px;
+}
+
+.fullscreen-icon span:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 2px 2px 0 0;
+}
+
+.fullscreen-icon span:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+
+.fullscreen-icon span:nth-child(4) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 2px 2px;
+}
+
+.golf-frame { position:relative; background:#112c23; }

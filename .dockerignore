@@ -1,0 +1,21 @@
+# Only send the static gallery build inputs to Docker.
+**
+!package.json
+!package-lock.json
+!LICENSE
+!tsconfig*.json
+!postcss.config.mjs
+!vite.site.config.ts
+!app/**
+!packages/**
+!public/**
+!site/**
+!scripts/site/**
+!scripts/release/build.mjs
+!scripts/release/packages.mjs
+**/node_modules
+**/dist
+**/.scratch
+**/.env*
+**/.DS_Store
+**/*.tsbuildinfo

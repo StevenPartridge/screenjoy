@@ -4,6 +4,7 @@ export type Point = { x: number; y: number };
 export type Surface = 'rough' | 'fairway' | 'green' | 'water' | 'sand' | 'outside';
 export const TEE: Point = { x: 72, y: 210 };
 export const CUP: Point = { x: 174, y: 53 };
+export const CUP_RADIUS = 2.2;
 export const PAR = 4;
 export const COLORS: Record<Surface, string> = {
   rough: '#286945', fairway: '#65a94b', green: '#a5c864',
@@ -111,7 +112,7 @@ export function simulateShot(start: Point, target: Point, power?: number, angleE
   const finish = (): Shot => ({ samples, landing, end: { ...ball }, duration: t, outcome });
   const terrain = surfaceAt(ball, hole);
   if (terrain === 'water' || terrain === 'outside') { outcome = terrain; return finish(); }
-  if (distance(ball, hole.cup) <= 2.2) { outcome = 'cup'; ball = { ...hole.cup }; return finish(); }
+  if (distance(ball, hole.cup) <= CUP_RADIUS) { outcome = 'cup'; ball = { ...hole.cup }; return finish(); }
   if (terrain === 'sand' && !putting) return finish();
   let velocity = putting ? Math.sqrt(2 * 32 * shotDistance) : 15 + selectedPower * 20;
   const dt = 1 / 120;
@@ -129,7 +130,7 @@ export function simulateShot(start: Point, target: Point, power?: number, angleE
     ball = next;
     velocity = nextVelocity;
     if (nextTerrain === 'water' || nextTerrain === 'outside') outcome = nextTerrain;
-    else if (distance(nearest, hole.cup) <= 2.2 && velocity < 24) { outcome = 'cup'; ball = { ...hole.cup }; }
+    else if (distance(nearest, hole.cup) <= CUP_RADIUS && velocity < 24) { outcome = 'cup'; ball = { ...hole.cup }; }
     samples.push({ ...ball, t, height: 0 });
     if (outcome !== 'rest') break;
   }

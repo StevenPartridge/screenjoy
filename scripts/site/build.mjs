@@ -16,7 +16,7 @@ const { render, SCENES } = await import(pathToFileURL(resolve(root, 'outputs/sit
 const output = resolve(root, 'dist/site');
 const template = await readFile(resolve(output, 'index.html'), 'utf8');
 for (const [path, file, title] of [
-  ['/', 'index.html', 'Screenjoy — Tiny worlds for your website'],
+  ['/', 'index.html', 'Screenjoy — Live screensavers and games'],
   ['/golf', 'golf/index.html', 'Pocket Golf · Screenjoy'],
   ['/golf/lab', 'golf/lab/index.html', 'Hole lab · Pocket Golf · Screenjoy'],
   ['/404', '404.html', 'Window not found · Screenjoy'],
@@ -33,13 +33,15 @@ for (const [path, file, title] of [
   await writeFile(target, html);
 }
 await writeFile(resolve(output, '_headers'), `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cache-Control: public, max-age=0, must-revalidate
 
 /assets/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 `);
 await writeFile(resolve(output, 'robots.txt'), 'User-agent: *\nAllow: /\n');
-console.log('Static Screenjoy site ready in dist/site (collection, nine browser sources, Golf, hole lab, and 404).');
+console.log(`Static Screenjoy site ready in dist/site (collection, ${SCENES.length} browser sources, Golf, hole lab, and 404).`);

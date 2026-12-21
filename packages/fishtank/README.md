@@ -1,10 +1,20 @@
 # @screenjoy/fishtank
 
-A seeded Three.js reef aquarium in one custom element. Seven sculpted,
-Blender-editable fish species swim among coral, swaying sea grass, and anemones.
-Tetras school together, fish avoid the reef and each other, and a crab and pearl
-clam animate on the sand. Water shafts, moving caustics, soft fish shadows,
-and suspended particles give the scene depth.
+A sunlit reef channel in one Three.js custom element. A selection of seven
+species swims between sea fans, branching corals and beds of anemones. Look
+for a shoal of juveniles or watch the sand for a waving crab and a clam that opens to
+reveal a pearl. Tap the water to feed the fish.
+
+Each seed picks the species mix, sizes, palettes, flank markings, shoals and
+starting positions as well as reef growth and swimming routes. Call
+`tank.regenerate()` for another scene or `tank.regenerate("moon")` to revisit a
+specific one. The opening composition works as a still scene for reduced
+motion. The channel narrows on phones and
+widens in panoramic windows while the fish keep their proportions.
+
+```sh
+npm install @screenjoy/fishtank@0.2.0
+```
 
 ```js
 // Bundler entry, such as src/main.js
@@ -22,16 +32,20 @@ honors reduced-motion preferences by default.
 ## Attributes
 
 - `seed`: any deterministic scene seed
-- `speed`: current and swimming speed from `0.2` to `3`
+- `speed`: current and swimming speed from `0` (stop) to `8` (default `0.8`)
 - `population`: number of fish from `4` to `18`
 - `fps`: animation target from `12` to `60`
 - `paused`: pauses the aquarium while present
+- `keepalive`: keeps playback active in hidden or offscreen browser sources
+- `fullscreen`: uses the fullscreen rendering budget for a browser source
 - `motion="allow"`: keeps moving when reduced motion is enabled
 
 ## Feeding
 
-Tap or click the water to drop food. Nearby fish approach and eat the sinking
-pellets. For a keyboard-accessible control, call `feed()` from a button:
+Tap or click the water to drop food. Up to two nearby fish at a time pick
+separate pellets, turn toward them and open their jaws as they close in.
+Each pellet disappears on contact with a mouth or when it reaches the sand.
+For a keyboard-accessible control, call `feed()` from a button.
 
 ```js
 document.querySelector("fish-tank").feed();
@@ -43,11 +57,17 @@ is near the surface center. Meals are rate-limited and the scene keeps at most
 
 ## Rendering
 
-Static reef meshes are merged by material. Plant sway, water light, and dust run
-in shaders; bubbles, food, and fish shadows use instanced geometry. Embedded
-canvases render up to 1280 × 800, with the shared runtime's 1080p fullscreen budget.
-The camera fits the reef to the element's aspect ratio. Seed and population
-changes rebuild the scene, and disconnection releases scene and model resources.
+The reef grows into one indexed mesh. Shaders animate the fronds, suspended
+particles, surface ripples and sunbeams. The same moving caustics cross the
+sand, coral and scales. A travelling wave bends each fish from its shoulders
+to its tail as it accelerates, glides and banks. Bubbles, food and fish shadows
+use instanced geometry.
+
+Embedded canvases render up to 1280 × 800, with the shared runtime's 1080p
+fullscreen budget. Resizing preserves the simulation and any uneaten pellets.
+Seed and population changes rebuild the scene. Disconnection releases scene
+and model resources. If a model fails to load, its procedural counterpart
+takes its place.
 
 ## Editing the fish in Blender
 
@@ -75,8 +95,17 @@ Keep these animation nodes and their pivots:
 They may be Blender empties or ordinary object parents; the runtime only relies
 on their exact names and transform pivots, not a specific Three.js node class.
 
-`FinDorsal` and `FinVentral` are optional animated parts. `Body`, `Eyes`, and
-`Mouth` are descriptive names only and can be replaced.
+`FinDorsal` and `FinVentral` are optional animated parts. Put the origin of
+the optional `Mouth` node at the lip opening for precise feeding. Fish without
+it use a fallback point 0.83 units forward of the root.
+
+The supplied models carry a `modelVersion` custom property of `3` on their
+roots. It enables the body wave and underwater light on standard materials.
+Material names ending in `Scales` also receive scale highlights. Custom fish
+without that property still use the named joints for tail and fin motion.
+The supplied roots also have `reefVariants` enabled. This allows seeded
+pigments on `Body` and fin meshes named `*Membrane`, extra flank markings
+and mouth animation. Remove that property to preserve custom colors and rigging.
 
 Export the edited root and its children as **glTF Binary (.glb)** over the same
 file in `models/`. The regular package build copies those source assets into
@@ -109,8 +138,7 @@ reduced motion; leave it unset by default.
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
 
-## Current source / hosted playback
+## Browser playback
 
-The source branch and hosted browser sources accept `speed="0"` (stop) through
-`speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. These additions
-are not included in npm 0.1.0. See the [browser-source guide](../../docs/browser-source.md).
+The expanded speed range, `keepalive` and `fullscreen` apply to version 0.2.0
+and hosted playback. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).

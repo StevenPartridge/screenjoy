@@ -3,14 +3,23 @@ import {
   CanvasSaverElement,
   clamp,
   createRandom,
+  resolveCanvasSize,
   seedFrom,
 } from "@screenjoy/runtime";
+import { Lineage } from "./lineage.js";
+import { Microscope } from "./microscope.js";
 
 const TAG_NAME = "game-of-life";
 const MAX_GENERATIONS = 1_200;
 const MAX_TRACKED_STATES = 512;
 const MIN_LOOP_HOLD_GENERATIONS = 18;
 const MAX_LOOP_HOLD_GENERATIONS = 60;
+const GRID_WIDTH = 860;
+const GRID_HEIGHT = 560;
+const GLIDER = [[0, -1], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+type Cell = { x: number; y: number };
+type Stroke = { id: number; last: Cell; dragged: boolean; dye: number };
 
 export type LifeStep = {
   changed: number;
@@ -107,8 +116,12 @@ export class GameOfLifeElement extends CanvasSaverElement {
   private rows = 0;
   private cells = new Uint8Array();
   private nextCells = new Uint8Array();
-  private trails = new Uint8Array();
-  private accumulator = 0;
+  private lineage?: Lineage;
+  private microscope?: Microscope;
+  private stroke?: Stroke;
+  private phase = 0;
+  private forecast?: LifeStep;
+  private blend = 0;
   private generation = 0;
   private population = 0;
   private stillGenerations = 0;
@@ -124,6 +137,7 @@ export class GameOfLifeElement extends CanvasSaverElement {
   constructor() {
     super();
     this.canvas.style.imageRendering = "auto";
+    this.canvas.style.cursor = "crosshair";
   }
 
   regenerate(seed?: string | number) {
@@ -156,176 +170,139 @@ export class GameOfLifeElement extends CanvasSaverElement {
   }
 
   protected get resolutionScale() {
-    return 1;
+    return 2;
   }
 
   protected get maxCanvasWidth() {
-    return 860;
+    return GRID_WIDTH * this.resolutionScale;
   }
 
   protected get maxCanvasHeight() {
-    return 560;
+    return GRID_HEIGHT * this.resolutionScale;
   }
 
   protected resetScene() {
     this.sceneSeed = seedFrom(this.getAttribute("seed") ?? "1970");
-    this.rebuildGrid();
+    if (this.cells.length) this.seedColony();
+    else this.rebuildGrid();
   }
 
   protected attributeDidChange(name: string) {
     if (name === "seed" && this.advancingSeed) return;
     if (name === "seed" || name === "density") this.resetScene();
+    if (this.blend && (name === "paused" || name === "motion" || this.animationStopped)) {
+      this.blend = 0;
+      this.needsDraw = true;
+    }
+  }
+
+  protected elementDidConnect() {
+    this.canvas.addEventListener("pointerdown", this.beginStroke);
+    this.canvas.addEventListener("pointermove", this.extendStroke);
+    this.canvas.addEventListener("pointerup", this.endStroke);
+    this.canvas.addEventListener("lostpointercapture", this.cancelStroke);
+    this.canvas.addEventListener("pointercancel", this.cancelStroke);
+  }
+
+  protected elementDidDisconnect() {
+    this.canvas.removeEventListener("pointerdown", this.beginStroke);
+    this.canvas.removeEventListener("pointermove", this.extendStroke);
+    this.canvas.removeEventListener("pointerup", this.endStroke);
+    this.canvas.removeEventListener("lostpointercapture", this.cancelStroke);
+    this.canvas.removeEventListener("pointercancel", this.cancelStroke);
+    this.stroke = undefined;
+    this.microscope = undefined;
+    this.lineage = undefined;
+    this.cells = new Uint8Array();
+    this.nextCells = new Uint8Array();
   }
 
   protected canvasDidResize() {
+    this.microscope = undefined;
     this.rebuildGrid();
   }
 
   protected updateFrame(deltaSeconds: number) {
-    this.accumulator += deltaSeconds;
-    const generationDuration = 1 / (4.5 * this.speed);
-    let steps = 0;
-
-    while (this.accumulator >= generationDuration && steps < 5) {
-      this.accumulator -= generationDuration;
+    // Accumulate generations instead of seconds so a speed change retains
+    // fractional progress and never turns a slow interval into a catch-up.
+    const rate = 4.5 * this.speed;
+    if (!rate || !deltaSeconds) return;
+    this.phase += deltaSeconds * rate;
+    while (this.phase >= 1 - 1e-10) {
+      this.phase = Math.max(0, this.phase - 1);
       this.advanceGeneration();
-      steps += 1;
+    }
+
+    // At one or more generations per display tick every frame is already
+    // distinct. Skip the extra layer and show the latest complete board.
+    if (this.phase > 0 && rate < this.fps) {
+      this.prepareGeneration();
+      this.blend = this.phase * this.phase * (3 - 2 * this.phase);
+      this.needsDraw = true;
     }
   }
 
   protected drawFrame() {
-    if (!this.needsDraw) return;
-
-    const context = this.context;
-    const width = this.canvasWidth;
-    const height = this.canvasHeight;
-    const cellWidth = width / Math.max(1, this.columns);
-    const cellHeight = height / Math.max(1, this.rows);
-
-    context.save();
-    context.fillStyle = "#030912";
-    context.fillRect(0, 0, width, height);
-
-    const ambient = context.createRadialGradient(
-      width * 0.5,
-      height * 0.48,
-      0,
-      width * 0.5,
-      height * 0.48,
-      Math.max(width, height) * 0.72,
+    if (!this.needsDraw || !this.lineage) return;
+    this.microscope ??= new Microscope(
+      this.columns,
+      this.rows,
+      this.canvas.width,
+      this.canvas.height,
+      this.canvas.clientHeight,
     );
-    ambient.addColorStop(0, "#092e39");
-    ambient.addColorStop(0.56, "#071a29");
-    ambient.addColorStop(1, "#02060d");
-    context.fillStyle = ambient;
-    context.fillRect(0, 0, width, height);
-
-    if (cellWidth >= 7 && cellHeight >= 7) {
-      context.beginPath();
-      for (let x = 1; x < this.columns; x += 1) {
-        const lineX = Math.round(x * cellWidth) + 0.5;
-        context.moveTo(lineX, 0);
-        context.lineTo(lineX, height);
-      }
-      for (let y = 1; y < this.rows; y += 1) {
-        const lineY = Math.round(y * cellHeight) + 0.5;
-        context.moveTo(0, lineY);
-        context.lineTo(width, lineY);
-      }
-      context.strokeStyle = "rgba(83, 183, 190, 0.055)";
-      context.lineWidth = 1;
-      context.stroke();
-    }
-
-    for (let y = 0; y < this.rows; y += 1) {
-      for (let x = 0; x < this.columns; x += 1) {
-        const index = y * this.columns + x;
-        const age = this.cells[index];
-        const trail = this.trails[index];
-        if (age === 0 && trail === 0) continue;
-
-        const left = Math.floor(x * cellWidth) + 1;
-        const top = Math.floor(y * cellHeight) + 1;
-        const cellPixelWidth = Math.max(1, Math.ceil(cellWidth) - 2);
-        const cellPixelHeight = Math.max(1, Math.ceil(cellHeight) - 2);
-
-        if (age === 0) {
-          context.fillStyle = `rgba(19, 104, 123, ${trail * 0.035})`;
-        } else if (age === 1) {
-          context.fillStyle = "#efff71";
-        } else if (age <= 3) {
-          context.fillStyle = "#8affbd";
-        } else if (age <= 8) {
-          context.fillStyle = "#42ddb7";
-        } else {
-          context.fillStyle = "#1e9aa9";
-        }
-
-        context.fillRect(left, top, cellPixelWidth, cellPixelHeight);
-
-        if (age === 1 && cellWidth >= 6) {
-          context.fillStyle = "rgba(239, 255, 113, 0.24)";
-          context.fillRect(left - 1, top - 1, cellPixelWidth + 2, cellPixelHeight + 2);
-        }
-      }
-    }
-
-    const labelSize = clamp(Math.round(height / 38), 9, 13);
-    context.fillStyle = "rgba(220, 255, 232, 0.62)";
-    context.font = `700 ${labelSize}px ui-monospace, "SFMono-Regular", Menlo, monospace`;
-    context.textAlign = "left";
-    context.textBaseline = "top";
-    context.fillText(
-      `GEN ${String(this.generation).padStart(4, "0")}  ·  POP ${String(this.population).padStart(4, "0")}`,
-      10,
-      9,
+    this.microscope.draw(
+      this.context, this.cells, this.lineage, this.generation, this.nextCells, this.blend,
     );
-
-    const vignette = context.createRadialGradient(
-      width * 0.5,
-      height * 0.5,
-      Math.min(width, height) * 0.3,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.72,
-    );
-    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(1, "rgba(0, 0, 0, 0.38)");
-    context.fillStyle = vignette;
-    context.fillRect(0, 0, width, height);
-    context.restore();
     this.needsDraw = false;
   }
 
   private rebuildGrid() {
-    if (this.canvasWidth <= 1 || this.canvasHeight <= 1) return;
-    const targetCellSize = clamp(Math.round(this.canvasHeight / 42), 7, 12);
-    this.columns = Math.max(18, Math.floor(this.canvasWidth / targetCellSize));
-    this.rows = Math.max(12, Math.floor(this.canvasHeight / targetCellSize));
+    // Preserve the original seed geometry independently of backing resolution.
+    const rect = this.getBoundingClientRect();
+    const { layoutWidth, layoutHeight } = resolveCanvasSize({
+      width: rect.width,
+      height: rect.height,
+      maxWidth: GRID_WIDTH,
+      maxHeight: GRID_HEIGHT,
+      resolutionScale: 1,
+      devicePixelRatio: 1,
+    });
+    const targetCellSize = clamp(Math.round(layoutHeight / 42), 7, 12);
+    this.columns = Math.max(18, Math.floor(layoutWidth / targetCellSize));
+    this.rows = Math.max(12, Math.floor(layoutHeight / targetCellSize));
     const cellCount = this.columns * this.rows;
     this.cells = new Uint8Array(cellCount);
     this.nextCells = new Uint8Array(cellCount);
-    this.trails = new Uint8Array(cellCount);
     this.seedColony();
   }
 
   private seedColony() {
     const colonySeed = (this.sceneSeed ^ 0x9e3779b1) >>> 0;
     const random = createRandom(colonySeed || 1);
+    const density = this.density;
     let population = 0;
 
     this.cells.fill(0);
     this.nextCells.fill(0);
-    this.trails.fill(0);
     for (let index = 0; index < this.cells.length; index += 1) {
-      if (random() >= this.density) continue;
+      if (random() >= density) continue;
       this.cells[index] = 1;
       population += 1;
     }
 
-    this.accumulator = 0;
+    this.lineage = new Lineage(this.columns, this.rows, this.sceneSeed, population);
     this.generation = 0;
     this.population = population;
+    this.stroke = undefined;
+    this.phase = 0;
+    this.resetHistory();
+  }
+
+  private resetHistory() {
+    this.blend = 0;
+    this.forecast = undefined;
+    this.microscope?.invalidate();
     this.stillGenerations = 0;
     this.sparseGenerations = 0;
     this.stateHistory.clear();
@@ -336,36 +313,113 @@ export class GameOfLifeElement extends CanvasSaverElement {
     this.rememberCurrentState();
   }
 
-  private advanceGeneration() {
-    const previous = this.cells;
-    const result = stepLifeGrid(
-      previous,
-      this.nextCells,
-      this.columns,
-      this.rows,
+  private pickCell(event: PointerEvent) {
+    const rect = this.canvas.getBoundingClientRect();
+    return this.microscope?.pick(
+      (event.clientX - rect.left) / rect.width,
+      (event.clientY - rect.top) / rect.height,
     );
-    let firstHash = 2166136261;
-    let secondHash = 0x9e3779b9;
+  }
 
-    for (let index = 0; index < previous.length; index += 1) {
-      if (this.nextCells[index] > 0) {
-        this.trails[index] = 0;
-        const position = index + 1;
-        firstHash = Math.imul(firstHash ^ position, 16777619);
-        secondHash = Math.imul(
-          secondHash ^ Math.imul(position, 0x45d9f3b),
-          0x27d4eb2d,
-        );
-      } else if (previous[index] > 0) {
-        this.trails[index] = 7;
-      } else if (this.trails[index] > 0) {
-        this.trails[index] -= 1;
-      }
+  private beginStroke = (event: PointerEvent) => {
+    if (event.button !== 0 || !event.isPrimary || !this.lineage) return;
+    const cell = this.pickCell(event);
+    if (!cell) return;
+    this.canvas.setPointerCapture(event.pointerId);
+    const dye = this.lineage.dye[cell.y * this.columns + cell.x] ^ 1;
+    this.stroke = { id: event.pointerId, last: cell, dragged: false, dye };
+  };
+
+  private cancelStroke = (event: PointerEvent) => {
+    if (event.pointerId === this.stroke?.id) this.stroke = undefined;
+  };
+
+  private extendStroke = (event: PointerEvent) => {
+    const stroke = this.stroke;
+    if (stroke?.id !== event.pointerId || event.pointerType === "touch") return;
+    const cell = this.pickCell(event);
+    if (!cell) return;
+    const { x, y } = stroke.last;
+    const dx = cell.x - x;
+    const dy = cell.y - y;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    if (!steps) return;
+    // Fill every crossed cell even if the pointer outruns the event stream.
+    for (let i = 0; i <= steps; i += 1) {
+      this.paint(
+        Math.round(x + dx * i / steps),
+        Math.round(y + dy * i / steps),
+        stroke.dye,
+        !event.shiftKey,
+      );
     }
+    stroke.last = cell;
+    stroke.dragged = true;
+    this.commitStroke();
+  };
 
+  private endStroke = (event: PointerEvent) => {
+    const stroke = this.stroke;
+    if (stroke?.id !== event.pointerId) return;
+    this.stroke = undefined;
+    if (stroke.dragged || !this.pickCell(event)) return;
+    const { x, y } = stroke.last;
+    if (event.shiftKey) {
+      this.paint(x, y, stroke.dye, !this.cells[y * this.columns + x]);
+    } else {
+      this.plantGlider(x, y, stroke.dye);
+    }
+    this.commitStroke();
+  };
+
+  private plantGlider(x: number, y: number, dye: number) {
+    // Aim towards the middle. Existing cells stay in place for collisions.
+    const dx = x < this.columns / 2 ? 1 : -1;
+    const dy = y < this.rows / 2 ? 1 : -1;
+    for (const [ox, oy] of GLIDER) {
+      this.paint(
+        (x + ox * dx + this.columns) % this.columns,
+        (y + oy * dy + this.rows) % this.rows,
+        dye,
+        true,
+      );
+    }
+  }
+
+  private paint(x: number, y: number, dye: number, alive: boolean) {
+    const index = y * this.columns + x;
+    if (!this.lineage || Boolean(this.cells[index]) === alive) return;
+    this.cells[index] = Number(alive);
+    this.population += alive ? 1 : -1;
+    this.lineage.dye[index] = dye;
+    this.lineage.trails[index] = 0;
+    this.needsDraw = true;
+  }
+
+  private commitStroke() {
+    if (!this.needsDraw || !this.lineage) return;
+    const trace = this.lineage.trace;
+    trace[trace.length - 1] = this.population;
+    this.resetHistory();
+    this.requestDraw();
+  }
+
+  private prepareGeneration() {
+    if (!this.forecast) {
+      this.forecast = stepLifeGrid(this.cells, this.nextCells, this.columns, this.rows);
+      this.lineage?.project(this.cells, this.nextCells);
+    }
+    return this.forecast;
+  }
+
+  private advanceGeneration() {
+    const result = this.prepareGeneration();
+    this.forecast = undefined;
+    this.blend = 0;
+    this.lineage?.commit(result.population);
+    const previous = this.cells;
     this.cells = this.nextCells;
     this.nextCells = previous;
-    this.nextCells.fill(0);
     this.generation += 1;
     this.population = result.population;
     this.stillGenerations = result.changed === 0 ? this.stillGenerations + 1 : 0;
@@ -374,14 +428,7 @@ export class GameOfLifeElement extends CanvasSaverElement {
         ? this.sparseGenerations + 1
         : 0;
     this.needsDraw = true;
-    this.rememberCurrentState(
-      formatLifeStateKey(
-        this.cells.length,
-        result.population,
-        firstHash,
-        secondHash,
-      ),
-    );
+    this.rememberCurrentState();
 
     const loopHoldGenerations = clamp(
       this.loopPeriod * 2,
@@ -402,8 +449,9 @@ export class GameOfLifeElement extends CanvasSaverElement {
     }
   }
 
-  private rememberCurrentState(key = lifeStateKey(this.cells)) {
+  private rememberCurrentState() {
     if (this.loopDetectedAt >= 0) return;
+    const key = lifeStateKey(this.cells);
     const seenAt = this.stateHistory.get(key);
 
     if (seenAt !== undefined) {

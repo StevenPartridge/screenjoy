@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Hole, HoleSettings, HoleReview, Verdict, PocketGolfElement } from '@screenjoy/pocket-golf/element';
-import '../prototype.css';
+import { holeLink, labFeedback } from './feedback';
 import './lab.css';
 
 type GolfAPI = typeof import('@screenjoy/pocket-golf/element');
@@ -18,6 +18,7 @@ export function GolfLab() {
   const mount = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const drafts = useRef(new Map<string, Draft>());
+  const feedback = useRef<ReturnType<typeof labFeedback> | null>(null);
   const currentHole = useRef<Hole | null>(null);
   const [ready, setReady] = useState(false);
   const [tags, setTags] = useState<readonly string[]>([]);
@@ -53,6 +54,7 @@ export function GolfLab() {
 
   useEffect(() => {
     let disposed = false;
+    let stopListening: (() => void) | undefined;
     import('@screenjoy/pocket-golf/element').then(service => {
       if (disposed) return;
       api.current = service; setReady(true); setTags(service.REVIEW_TAGS); service.registerPocketGolf();
@@ -64,13 +66,17 @@ export function GolfLab() {
       if (!imported) {
         setError('That hole address is invalid or uses an unsupported generator version. Choose settings and generate a hole.');
       } else loadHole(imported, false);
-      try { setReviews(service.parseReviews(localStorage.getItem(service.REVIEW_STORAGE_KEY))); }
-      catch { setStorageNotice('Browser storage is unavailable. Export your feedback before closing this page.'); }
+      feedback.current = labFeedback(service, (items, warning) => {
+        setReviews(items); setStorageNotice(warning); setCopyFallback(''); setNotice('');
+      });
+      stopListening = feedback.current.listen();
     }).catch(() => setError('The hole lab could not load. Refresh to try again.'));
     const sync = () => setFullscreen(document.fullscreenElement === frame.current);
     document.addEventListener('fullscreenchange', sync);
-    return () => { disposed = true; element.current?.remove(); element.current = null; document.removeEventListener('fullscreenchange', sync); };
-    // Initial URL and storage are read once; navigation below uses explicit settings.
+    return () => {
+      disposed = true; stopListening?.(); feedback.current = null;
+      element.current?.remove(); element.current = null; document.removeEventListener('fullscreenchange', sync);
+    };
   }, []);
 
   function editDraft(next: Draft) {
@@ -83,29 +89,35 @@ export function GolfLab() {
     if (!previous) return;
     setHistory(history.slice(0, -1)); loadHole(previous, false); setNotice('');
   }
-  function saveReview(andNext: boolean) {
-    if (!hole || !api.current) return;
+  async function saveReview(andNext: boolean) {
+    if (!hole || !api.current || !feedback.current) return;
     const review = api.current.createReview(hole, element.current?.getSnapshot() ?? null, draft.verdict, draft.tags, draft.note);
-    const updated = [review, ...reviews];
-    setReviews(updated);
-    try { localStorage.setItem(api.current.REVIEW_STORAGE_KEY, JSON.stringify(updated)); setStorageNotice(''); }
-    catch { setStorageNotice('Feedback is saved in this tab only. Export it before closing the page.'); }
     drafts.current.delete(hole.id); setDraft({ ...EMPTY_DRAFT });
     if (andNext) nextHole();
-    setNotice('Feedback saved. Use Copy all feedback to share it here.');
+    setNotice('Saving feedback…');
+    const saved = await feedback.current.save(review);
+    setNotice(saved ? 'Feedback saved in this browser.' : '');
   }
-  async function copy(text: string, success: string) {
+  async function copy(content: () => string, success: string) {
+    const text = content();
+    if (!text) return;
     try { await navigator.clipboard.writeText(text); setNotice(success); setCopyFallback(''); }
-    catch { setCopyFallback(text); setNotice('Select and copy the text below.'); }
+    catch {
+      // A clear may have happened while the clipboard permission prompt was open.
+      if (content() !== text) return;
+      setCopyFallback(text); setNotice('Select and copy the text below.');
+    }
   }
-  function copyAll() {
-    if (api.current) void copy(reviews.map(review => api.current!.reviewText(review, window.location.origin)).join('\n\n---\n\n'), 'Feedback copied.');
+  function copyFeedback(id?: string) {
+    void copy(() => feedback.current?.copyText(id) ?? '', 'Feedback copied.');
   }
   function exportReviews() {
-    const blob = new Blob([JSON.stringify({ format: 'screenjoy-golf-feedback-v1', reviews }, null, 2)], { type: 'application/json' });
+    const content = feedback.current?.exportJSON();
+    if (!content) return;
+    const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob), link = document.createElement('a');
     link.href = url; link.download = 'pocket-golf-feedback.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice('Feedback exported. You can attach the file to our conversation.');
+    setNotice('Feedback exported. Review your notes and seeds before sharing the file.');
   }
   async function toggleFullscreen() {
     try { if (document.fullscreenElement === frame.current) await document.exitFullscreen(); else await frame.current?.requestFullscreen(); }
@@ -136,7 +148,7 @@ export function GolfLab() {
           <h2>Generate a hole</h2>
           <div className="lab-fields"><label>Seed<input value={settings.seed} maxLength={80} onChange={event => setSettings({ ...settings, seed: event.target.value })}/></label><label>Hole index<input type="number" min={0} max={999999} value={settings.index} onChange={event => setSettings({ ...settings, index: Number(event.target.value) })}/></label></div>
           <div className="lab-fields"><label>Shape<select value={settings.layout} onChange={event => setSettings({ ...settings, layout: event.target.value as HoleSettings['layout'] })}>{Object.entries(SHAPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Hazards<select value={settings.hazards} onChange={event => setSettings({ ...settings, hazards: event.target.value as HoleSettings['hazards'] })}>{Object.entries(HAZARDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
-          <div className="lab-actions"><button type="submit" disabled={!ready}>Generate</button><button type="button" disabled={!hole} onClick={() => void copy(window.location.href, 'Hole link copied. It opens this exact layout.')}>Copy hole link</button></div>
+          <div className="lab-actions"><button type="submit" disabled={!ready}>Generate</button><button type="button" disabled={!hole} onClick={() => hole && void copy(() => holeLink(window.location.origin, hole.id), 'Hole link copied. It opens this exact layout.')}>Copy hole link</button></div>
           {hole?.validation.fallback && <p className="lab-warning">This seed used a fallback. Mention it in your feedback if its layout or hazards seem out of place.</p>}
         </form>
         <section className="lab-panel" aria-labelledby="feedback-title">
@@ -152,9 +164,9 @@ export function GolfLab() {
     {(error || storageNotice || notice) && <div className="lab-notices">{error && <p role="alert">{error}</p>}{storageNotice && <p role="status">{storageNotice}</p>}{notice && <p role="status">{notice}</p>}</div>}
     {copyFallback && <label className="lab-copy">Copy this text<textarea readOnly rows={6} value={copyFallback} onFocus={event => event.target.select()}/></label>}
     <section className="lab-saved" aria-labelledby="saved-title">
-      <div className="lab-saved-heading"><h2 id="saved-title">Saved feedback <span>{reviews.length}</span></h2><div className="lab-actions"><button type="button" disabled={!reviews.length} onClick={copyAll}>Copy all feedback</button><button type="button" disabled={!reviews.length} onClick={exportReviews}>Export JSON</button></div></div>
+      <div className="lab-saved-heading"><h2 id="saved-title">Saved feedback <span>{reviews.length}</span></h2><div className="lab-actions"><button type="button" disabled={!reviews.length} onClick={() => copyFeedback()}>Copy all feedback</button><button type="button" disabled={!reviews.length} onClick={exportReviews}>Export JSON</button></div></div>
       {!reviews.length ? <p className="lab-hint">Your saved notes will appear here. You can return to any reviewed hole.</p> :
-      <div className="lab-review-list">{reviews.map(review => <article key={review.id}><div><strong>{VERDICTS[review.verdict]}</strong><span>{review.summary.shape} · Par {review.summary.par}</span></div><code>{review.address}</code>{review.tags.length > 0 && <p className="lab-review-tags">{review.tags.join(' · ')}</p>}{review.note && <p>{review.note}</p>}<div className="lab-actions"><button type="button" onClick={() => { const parsed = api.current?.settingsFromAddress(review.address); if (parsed) { loadHole(parsed); if (api.current!.holeFingerprint(currentHole.current!) !== review.fingerprint) setNotice('This generator produced different geometry from the saved review. Include that mismatch in your feedback.'); } }}>Replay this hole</button><button type="button" onClick={() => api.current && void copy(api.current.reviewText(review, window.location.origin), 'Feedback copied.')}>Copy feedback</button></div></article>)}</div>}
+      <div className="lab-review-list">{reviews.map(review => <article key={review.id}><div><strong>{VERDICTS[review.verdict]}</strong><span>{review.summary.shape} · Par {review.summary.par}</span></div><code>{review.address}</code>{review.tags.length > 0 && <p className="lab-review-tags">{review.tags.join(' · ')}</p>}{review.note && <p>{review.note}</p>}<div className="lab-actions"><button type="button" onClick={() => { const parsed = api.current?.settingsFromAddress(review.address); if (parsed) { loadHole(parsed); if (api.current!.holeFingerprint(currentHole.current!) !== review.fingerprint) setNotice('This generator produced different geometry from the saved review. Include that mismatch in your feedback.'); } }}>Replay this hole</button><button type="button" onClick={() => copyFeedback(review.id)}>Copy feedback</button></div></article>)}</div>}
     </section>
   </main>;
 }

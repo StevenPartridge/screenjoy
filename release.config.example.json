@@ -2,5 +2,17 @@
   "namespaceOwnershipConfirmed": false,
   "assetRightsConfirmed": false,
   "publicIdentityConfirmed": false,
-  "packages": []
+  "packages": [
+    "@screenjoy/runtime",
+    "@screenjoy/atlas-quest",
+    "@screenjoy/brick-maze",
+    "@screenjoy/code-rain",
+    "@screenjoy/downhill-ski",
+    "@screenjoy/fishtank",
+    "@screenjoy/fractal-generator",
+    "@screenjoy/game-of-life",
+    "@screenjoy/pipes",
+    "@screenjoy/pocket-golf",
+    "@screenjoy/starliner"
+  ]
 }

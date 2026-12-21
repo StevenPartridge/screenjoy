@@ -1,10 +1,20 @@
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import type { GameOfLifeSeedChangeDetail } from "@screenjoy/game-of-life/element";
 import type { PipesSeedChangeDetail } from "@screenjoy/pipes/element";
+import type { HoleSettings } from "@screenjoy/pocket-golf/element";
 
 declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
+      "atlas-quest": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
+        seed?: number | string;
+        speed?: number | string;
+        fps?: number | string;
+        paused?: boolean | string;
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
+      };
       "star-liner": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
         seed?: string | number;
         speed?: string | number;
@@ -18,6 +28,9 @@ declare module "react" {
       "pocket-golf": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
         seed?: string | number;
         "hole-index"?: number | string;
+        version?: HoleSettings["version"];
+        layout?: HoleSettings["layout"];
+        hazards?: HoleSettings["hazards"];
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";

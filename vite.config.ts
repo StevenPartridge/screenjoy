@@ -33,7 +33,7 @@ const localBindingConfig = {
     : [],
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command }) => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= "false";
@@ -43,10 +43,17 @@ export default defineConfig(async () => {
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
+  // The production bundle also runs in Node via vinext start and the SSR tests.
+  // Vinext's optional Workers tracing injects a static cloudflare:workers import.
+  const vinextPlugins = vinext().filter((plugin) => {
+    if (command !== "build" || !plugin || !("name" in plugin)) return true;
+    return plugin.name !== "vinext:cloudflare-framework-tracing";
+  });
+
   return {
     server: { watch: { ignored: ["**/outputs/**", "**/.scratch/**"], ...(isCodexSeatbeltSandbox ? { useFsEvents: false, usePolling: true } : {}) } },
     plugins: [
-      vinext(),
+      vinextPlugins,
       sites(),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },

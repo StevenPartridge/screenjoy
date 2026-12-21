@@ -9,35 +9,37 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("host") ??
     `localhost:${process.env.PORT ?? "3000"}`;
   const protocol =
-    requestHeaders.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") ? "http" : "https");
+    requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const origin = `${protocol}://${host}`;
 
   return {
     metadataBase: new URL(origin),
-    title: "Screenjoy — Game of Life and tiny screensavers",
+    title: "Screenjoy — Live screensavers and games",
     description:
-      "Explore Conway's Game of Life and standalone screensaver web components.",
+      "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
+    icons: { icon: "/screenjoy.svg" },
     openGraph: {
       title: "Screenjoy",
-      description: "Tiny wandering things for the web — now evolving one cell at a time.",
+      description:
+        "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
       url: origin,
       siteName: "Screenjoy",
       type: "website",
       images: [
         {
-          url: `${origin}/og-game-of-life.png`,
-          width: 1536,
-          height: 1024,
-          alt: "Screenjoy Game of Life — simple rules, endless life.",
+          url: `${origin}/screenjoy.png`,
+          width: 1200,
+          height: 630,
+          alt: "Screenjoy with a smiling orange sun and nine colorful scene symbols.",
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
       title: "Screenjoy",
-      description: "Conway's Game of Life and tiny standalone screensaver components.",
-      images: [`${origin}/og-game-of-life.png`],
+      description:
+        "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
+      images: [`${origin}/screenjoy.png`],
     },
   };
 }

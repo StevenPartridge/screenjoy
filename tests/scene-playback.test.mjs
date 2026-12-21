@@ -13,7 +13,8 @@ function element(Type) {
   return instance;
 }
 const scenes = [
-  ['brick-maze', 'brick-maze', 'BrickMazeElement', .9],
+  ['atlas-quest', 'atlas-quest', 'AtlasQuestElement', 1],
+  ['brick-maze', 'brick-maze', 'BrickMazeElement', 1],
   ['code-rain', 'code-rain', 'CodeRainElement', 1],
   ['downhill-ski', 'downhill-ski', 'DownhillSkiElement', 1],
   ['fishtank', 'fish-tank', 'FishTankElement', .8],
@@ -41,6 +42,43 @@ test('every adjustable scene accepts slow, stopped, and fast playback, with fini
       saver.setAttribute('speed', invalid); assert.equal(saver.speed, fallback, pkg);
     }
     saver.speed = null; assert.equal(saver.speed, fallback, pkg);
+  }
+});
+
+test('rounded refresh timestamps keep the requested frame cadence without replaying missed frames', () => {
+  const { document, requestAnimationFrame } = globalThis;
+  let tick;
+  globalThis.document = { createElement: () => ({ setAttribute() {} }), visibilityState: 'visible' };
+  globalThis.requestAnimationFrame = callback => { tick = callback; return 1; };
+  class Probe extends SaverElement {
+    attachShadow() { return { append() {} }; }
+    hasAttribute() { return false; }
+    getAttribute(name) { return name === 'fps' ? String(this.rate) : null; }
+    updateFrame(delta) {
+      assert.ok(delta >= 0 && delta <= .05);
+      this.elapsed += delta;
+    }
+    drawFrame() { this.draws++; }
+  }
+  try {
+    for (const [hz, rate] of [[60, 12], [60, 30], [60, 60], [120, 30], [120, 24], [144, 30]]) {
+      const probe = Object.assign(new Probe(), { active: true, rate, draws: 0, elapsed: 0 });
+      probe.syncAnimation();
+      for (let i = 0; i < hz * 2; i++) {
+        tick(1000 + Math.round(i * 10000 / hz) / 10);
+        if (i === 0) probe.elapsed = 0;
+        if (i === hz) assert.ok(Math.abs(probe.elapsed - 1) < .001, `${rate} fps should advance one second`);
+        assert.equal(probe.draws, 1 + Math.floor(i * rate / hz), `${rate} fps on ${hz} Hz at tick ${i}`);
+      }
+      probe.elapsed = 0;
+      tick(9000);
+      assert.equal(probe.elapsed, .05);
+      tick(9001);
+      assert.equal(probe.draws, rate * 2 + 1);
+    }
+  } finally {
+    globalThis.document = document;
+    globalThis.requestAnimationFrame = requestAnimationFrame;
   }
 });
 

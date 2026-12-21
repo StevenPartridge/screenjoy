@@ -1,8 +1,13 @@
 import { CanvasSaverElement, clamp } from '@screenjoy/runtime';
-import { generateHole, DEFAULT_SETTINGS } from './generator.js';
+import { generateHole, holeAddress, normalizeSettings, settingsFromAddress, DEFAULT_SETTINGS } from './generator.js';
+import { progress, type SavedHole } from './progress.js';
 import { lifetimeScores, holeResult, type GolfTotals } from './scores.js';
 import type { HoleSettings } from './course.js';
-import { COLORS, PRACTICE_HOLE, surfaceAt, aimAt, rangeAt, distance, simulateShot, accuracyAngle, meterPosition, powerAtMeter, meterAtPower, METER_RATE, ACCURACY_CENTER, ACCURACY_HALF_WIDTH, type Point, type Shot, type Hole } from './course.js';
+import { controls, pinIcon, trophyIcon } from './controls.js';
+import { courseView, duckPond, ducks, paintIsland, toWorld } from './island.js';
+import { animateLandmark, islandFor } from './illustration.js';
+import { confetti, golfBall, guide, impact, pin, route, trail } from './playfield.js';
+import { PRACTICE_HOLE, surfaceAt, aimAt, rangeAt, distance, simulateShot, accuracyAngle, meterPosition, powerAtMeter, meterAtPower, METER_RATE, ACCURACY_CENTER, ACCURACY_HALF_WIDTH, type Point, type Shot, type Hole } from './course.js';
 
 export { generateHole, holeAddress, settingsFromAddress, normalizeSettings, DEFAULT_SETTINGS, LAYOUTS, HAZARDS } from './generator.js';
 export type { Hole, HoleSettings, Layout, Hazards } from './course.js';
@@ -10,10 +15,14 @@ export type { Hole, HoleSettings, Layout, Hazards } from './course.js';
 export type HoleSnapshot = { holeId: string; ball: Point; strokes: number; view: 'hole' | 'green'; phase: string; lastShot: { start: Point; target: Point; power: number; angle: number; end: Point; outcome: string } | null };
 
 type Phase = 'aim' | 'power' | 'accuracy' | 'travel' | 'fade' | 'complete';
-const TAU = Math.PI * 2;
+const courseFields = ['seed', 'hole-index', 'version', 'layout', 'hazards'];
+
+function label(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text;
+}
 
 export class PocketGolfElement extends CanvasSaverElement {
-  static observedAttributes = [...CanvasSaverElement.observedAttributes, 'seed', 'hole-index', 'review', 'show-route'];
+  static observedAttributes = [...CanvasSaverElement.observedAttributes, ...courseFields, 'review', 'show-route'];
   private hole: Hole = PRACTICE_HOLE;
   private lastShot: HoleSnapshot['lastShot'] = null;
   private ball: Point = { ...this.hole.tee };
@@ -37,6 +46,8 @@ export class PocketGolfElement extends CanvasSaverElement {
   private nextHole = false;
   private fadeApplied = false;
   private terrain?: HTMLCanvasElement;
+  private building?: Point;
+  private pond?: Point;
   private motionPreference?: MediaQueryList;
   private readonly hud: HTMLDivElement;
   private readonly score: HTMLButtonElement;
@@ -48,8 +59,17 @@ export class PocketGolfElement extends CanvasSaverElement {
   private readonly powerTick: HTMLDivElement;
   private readonly feedback: HTMLDivElement;
   private readonly readout: HTMLDivElement;
-  private previousStatus = '';
+  private readonly nameplate: HTMLDivElement;
+  private readonly details: HTMLDivElement;
+  private readonly scoreText: HTMLSpanElement;
+  private readonly needle: HTMLDivElement;
+  private breeze = 0;
+  private impactAge = 0;
+  private prediction?: Shot;
+  private grip?: Point;
+  private touchStart?: Point;
   private initialized = false;
+  private generated = false;
   private preserveOnConnect = false;
   private connectedAttributes?: string;
   private celebrationTimer?: ReturnType<typeof setInterval>;
@@ -57,32 +77,18 @@ export class PocketGolfElement extends CanvasSaverElement {
   constructor() {
     super();
     const style = document.createElement('style');
-    style.textContent = `
-      :host { position:relative; background:#286945; touch-action:none; user-select:none; }
-      canvas { image-rendering:pixelated; cursor:crosshair; }
-      * { box-sizing:border-box; }
-      button { font:inherit; cursor:pointer; }
-      .score { position:absolute; left:18px; top:16px; background:none; padding:4px; border:0; color:white; font:18px monospace; text-shadow:1px 2px #1c4a32; }
-      .score:focus-visible,.swing:focus-visible { outline:2px solid #f3cb73; outline-offset:4px; }
-      .hud { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); width:min(270px,calc(100% - 120px)); color:white; font:12px monospace; text-align:center; }
-      .status { margin-bottom:9px; text-shadow:1px 1px #174d34; line-height:1.4; }
-      .swing { background:#193f30ed; border:1px solid #b7ce83; border-radius:4px; padding:9px 24px; color:#fff; min-height:38px; }
-      .swing:hover { background:#285a3e; }
-      .swing:disabled { cursor:default; opacity:.55; }
-      .meter { position:relative; height:15px; margin-bottom:9px; background:#183f32e8; border:1px solid #90af70; }
-      .zone { position:absolute; z-index:2; pointer-events:none; left:${(ACCURACY_CENTER - ACCURACY_HALF_WIDTH) * 100}%; top:-2px; height:calc(100% + 4px); width:${ACCURACY_HALF_WIDTH * 200}%; background:#b5e98280; border:2px solid #c7ed96; }
-      .zone::after { content:""; position:absolute; left:50%; top:-4px; bottom:-4px; border-left:2px solid #c7ed96; box-shadow:1px 0 #193f30; }
-      .fill { position:absolute; z-index:1; left:0; top:0; height:100%; background:#edbd60; }
-      .target,.power { position:absolute; z-index:3; top:-4px; height:21px; border-left:2px solid #f3c36a; }
-      .power { border-color:#f8d88b; }
-      .readout { min-height:16px; margin-bottom:5px; font-size:11px; }
-      .feedback { position:absolute; left:12px; right:12px; top:16%; text-align:center; pointer-events:none; color:white; font:14px monospace; text-shadow:1px 2px #184b35; }
-      [hidden] { display:none !important; }
-      @media(max-width:380px) { .hud { width:calc(100% - 104px); bottom:14px; } .score { left:10px; top:10px; font-size:16px; } .swing { padding:8px 10px; } }
-    `;
+    style.textContent = controls;
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = pinIcon;
+    const heading = document.createElement('div');
+    this.nameplate = document.createElement('div'); this.nameplate.className = 'name';
+    this.details = document.createElement('div'); this.details.className = 'details';
+    heading.append(this.nameplate, this.details); card.append(heading);
     this.score = document.createElement('button');
     this.score.type = 'button'; this.score.className = 'score';
     this.score.title = 'Holes played';
+    this.score.innerHTML = trophyIcon;
+    this.scoreText = document.createElement('span'); this.score.append(this.scoreText);
     this.hud = document.createElement('div'); this.hud.className = 'hud';
     this.status = document.createElement('div'); this.status.className = 'status';
     this.status.setAttribute('role', 'status');
@@ -92,22 +98,31 @@ export class PocketGolfElement extends CanvasSaverElement {
     this.fill = document.createElement('div'); this.fill.className = 'fill';
     this.targetTick = document.createElement('div'); this.targetTick.className = 'target';
     this.powerTick = document.createElement('div'); this.powerTick.className = 'power';
-    this.meter.append(zone, this.fill, this.targetTick, this.powerTick);
+    this.needle = document.createElement('div'); this.needle.className = 'needle';
+    this.meter.append(zone, this.fill, this.targetTick, this.powerTick, this.needle);
     this.readout = document.createElement('div'); this.readout.className = 'readout';
     this.swing = document.createElement('button'); this.swing.type = 'button'; this.swing.className = 'swing';
+    this.swing.addEventListener('keydown', event => this.adjustAim(event));
     this.swing.addEventListener('click', () => this.clickSwing());
+    this.swing.title = 'Use arrow keys to aim. Hold Shift for larger steps.';
     this.score.addEventListener('mouseenter', () => { this.hoverScore = true; this.syncUI(); });
     this.score.addEventListener('mouseleave', () => { this.hoverScore = false; this.syncUI(); });
     this.score.addEventListener('focus', () => { this.hoverScore = true; this.syncUI(); });
     this.score.addEventListener('blur', () => { this.hoverScore = false; this.syncUI(); });
     this.feedback = document.createElement('div'); this.feedback.className = 'feedback';
     this.feedback.setAttribute('role', 'status');
-    this.hud.append(this.status, this.meter, this.readout, this.swing);
-    this.shadowRoot!.append(style, this.score, this.hud, this.feedback);
+    const labels = document.createElement('div'); labels.className = 'labels';
+    labels.append(this.status, this.readout);
+    const info = document.createElement('div'); info.className = 'info';
+    info.append(labels, this.meter);
+    this.hud.append(info, this.swing);
+    this.shadowRoot!.append(style, card, this.score, this.hud, this.feedback);
   }
 
-  protected get maxCanvasWidth() { return 800; }
-  protected get maxCanvasHeight() { return 800; }
+  protected get resolutionScale() { return clamp(window.devicePixelRatio || 1, 1, 2); }
+  protected get maxCanvasWidth() { return 1920; }
+  protected get maxCanvasHeight() { return 1440; }
+  protected canvasDidResize() { this.terrain = undefined; }
   private get reducedMotion() { return !!this.motionPreference?.matches && this.getAttribute('motion') !== 'allow'; }
   private get targetPower() { return clamp(distance(this.ball, this.target) / (rangeAt(this.ball, this.hole) || 1), 0.01, 1); }
   private get canInput() { return !this.paused && document.visibilityState !== 'hidden'; }
@@ -117,7 +132,7 @@ export class PocketGolfElement extends CanvasSaverElement {
   set holeIndex(value: number) { this.setAttribute('hole-index', String(value)); }
 
   protected elementDidConnect() {
-    this.preserveOnConnect = this.initialized;
+    this.preserveOnConnect = this.initialized || this.hole !== PRACTICE_HOLE;
     const attributes = this.courseAttributes();
     if (this.initialized && attributes !== this.connectedAttributes) {
       this.preserveOnConnect = false;
@@ -128,7 +143,17 @@ export class PocketGolfElement extends CanvasSaverElement {
       this.initialized = true;
       if (!this.hasAttribute('review')) {
         const totals = lifetimeScores.read(); this.total = totals.score; this.holes = totals.holes;
-        if (this.hole.version === 'practice') this.hole = generateHole(this.attributeSettings());
+        if (this.hole === PRACTICE_HOLE) {
+          const settings = this.attributeSettings();
+          const explicit = courseFields.some(field => this.hasAttribute(field));
+          const saved = progress.read(explicit ? holeAddress(settings) : undefined);
+          this.generated = true;
+          this.hole = saved?.hole ?? generateHole(settings);
+          if (saved) {
+            this.resetScene(saved);
+            this.preserveOnConnect = true;
+          }
+        }
       }
     }
     this.setAttribute('aria-hidden', 'false');
@@ -136,7 +161,7 @@ export class PocketGolfElement extends CanvasSaverElement {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('pointercancel', this.cancelInput);
-    this.canvas.addEventListener('lostpointercapture', this.cancelInput);
+    this.canvas.addEventListener('lostpointercapture', this.onCaptureLost);
     window.addEventListener('blur', this.cancelInput);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -147,17 +172,18 @@ export class PocketGolfElement extends CanvasSaverElement {
   protected elementDidDisconnect() {
     this.clearCelebration();
     this.cancelInput();
+    this.terrain = undefined;
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('pointercancel', this.cancelInput);
-    this.canvas.removeEventListener('lostpointercapture', this.cancelInput);
+    this.canvas.removeEventListener('lostpointercapture', this.onCaptureLost);
     window.removeEventListener('blur', this.cancelInput);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.motionPreference?.removeEventListener('change', this.onMotion);
   }
   protected attributeDidChange(name: string) {
-    if (name === 'seed' || name === 'hole-index') {
+    if (courseFields.includes(name)) {
       this.connectedAttributes = this.courseAttributes();
       this.startCourse(this.attributeSettings());
     }
@@ -165,35 +191,72 @@ export class PocketGolfElement extends CanvasSaverElement {
     if (name === 'motion') this.onMotion();
     this.syncUI();
   }
-  private courseAttributes() { return JSON.stringify([this.getAttribute('seed'), this.getAttribute('hole-index')]); }
-  private attributeSettings(): Partial<HoleSettings> {
-    return { seed: this.getAttribute('seed') ?? DEFAULT_SETTINGS.seed, index: Number(this.getAttribute('hole-index') ?? 0) };
+  private courseAttributes() { return JSON.stringify(courseFields.map(field => this.getAttribute(field))); }
+  private attributeSettings(): HoleSettings {
+    return normalizeSettings({
+      seed: this.getAttribute('seed') ?? DEFAULT_SETTINGS.seed,
+      index: Number(this.getAttribute('hole-index') ?? 0),
+      version: this.getAttribute('version') as HoleSettings['version'],
+      layout: this.getAttribute('layout') as HoleSettings['layout'],
+      hazards: this.getAttribute('hazards') as HoleSettings['hazards'],
+    });
   }
-  protected resetScene() {
+  protected resetScene(saved?: SavedHole) {
     if (this.preserveOnConnect) {
       this.preserveOnConnect = false;
       this.syncUI(); return;
     }
     this.clearCelebration();
-    this.ball = { ...this.hole.tee }; this.target = aimAt(this.ball, this.hole.cup, this.hole);
-    this.strokes = 0; this.green = false; this.phase = 'aim'; this.lastShot = null;
+    this.ball = saved?.ball ?? { ...this.hole.tee }; this.target = aimAt(this.ball, this.hole.cup, this.hole);
+    if (this.green) this.terrain = undefined;
+    this.prediction = undefined; this.breeze = 0; this.impactAge = 0;
+    this.strokes = saved?.strokes ?? 0; this.green = surfaceAt(this.ball, this.hole) === 'green';
+    this.phase = 'aim'; this.lastShot = null;
     this.height = 0; this.shot = undefined; this.result = '';
     this.elapsed = 0; this.nextHole = false; this.fadeApplied = false;
-    this.setAnimationSettled(true); this.syncUI();
+    this.setAnimationSettled(this.reducedMotion); this.syncUI();
   }
   /** Load geometry without changing the approved swing or movement rules. */
   loadHole(hole: Hole) {
+    this.generated = false;
+    this.showHole(structuredClone(hole));
+  }
+  private showHole(hole: Hole, saved?: SavedHole) {
     this.cancelInput();
-    this.hole = structuredClone(hole);
+    this.hole = hole;
     this.terrain = undefined;
-    this.resetScene(); this.requestDraw();
+    this.resetScene(saved);
+    this.requestDraw();
     this.notifyHole();
   }
   /** Begin a replayable sequence. Only completed holes contribute to the score. */
-  startCourse(settings: Partial<HoleSettings> = {}) { this.loadHole(generateHole(settings)); }
+  startCourse(settings: Partial<HoleSettings> = {}) {
+    this.generated = true;
+    this.showHole(generateHole(settings));
+    // Preconfigured browser sources should not replace an active game on mount.
+    if (this.initialized) this.saveProgress();
+  }
+  /** Open an exact link or resume the latest round. A bad link leaves the game untouched. */
+  resumeCourse(fallback: Partial<HoleSettings> = {}, address?: string | null): boolean {
+    const settings = address == null ? fallback : settingsFromAddress(address);
+    if (!settings) return false;
+    const expected = address ? holeAddress(normalizeSettings(settings)) : undefined;
+    const saved = this.hasAttribute('review') ? null : progress.read(expected);
+    this.generated = true;
+    this.showHole(saved?.hole ?? generateHole(settings), saved ?? undefined);
+    if (!saved) this.saveProgress();
+    return true;
+  }
+  private saveProgress(address = this.hole.id, strokes = this.strokes) {
+    if (!this.generated || this.hasAttribute('review')) return;
+    progress.write(address, strokes, this.ball);
+    this.dispatchEvent(new CustomEvent('progresschange', { detail: { address, saved: progress.saved }, bubbles: true, composed: true }));
+  }
+  private nextSettings() { return { ...this.hole.settings, index: (this.hole.settings.index + 1) % 1000000 }; }
   get holeAddress() { return this.hole.id; }
   getTotals(): GolfTotals { return { version: 1, score: this.total, holes: this.holes }; }
   get scoreSaved() { return !this.hasAttribute('review') && lifetimeScores.saved; }
+  get progressSaved() { return !this.hasAttribute('review') && this.generated && progress.saved; }
   private notifyHole() {
     this.dispatchEvent(new CustomEvent('holechange', { detail: { address: this.hole.id, settings: { ...this.hole.settings } }, bubbles: true, composed: true }));
   }
@@ -202,13 +265,17 @@ export class PocketGolfElement extends CanvasSaverElement {
       view: this.green ? 'green' : 'hole', phase: this.phase, lastShot: this.lastShot });
   }
   /** Replay the current hole without clearing completed session totals. */
-  restart() { this.cancelInput(); this.resetScene(); this.requestDraw(); }
+  restart() { this.cancelInput(); this.resetScene(); this.saveProgress(); this.requestDraw(); }
 
   private onVisibility = () => { if (document.visibilityState === 'hidden') this.cancelInput(); };
   private onMotion = () => {
     this.cancelInput();
     if (this.reducedMotion && this.phase === 'travel') this.finishShot();
     if (this.reducedMotion && this.phase === 'fade') this.finishFade();
+    if (this.reducedMotion && this.phase === 'aim') {
+      this.impactAge = 2;
+      this.setAnimationSettled(true);
+    }
     if (this.phase === 'complete') this.setAnimationSettled(this.reducedMotion || this.hasAttribute('review'));
     this.scheduleCelebration();
     this.syncUI(); this.requestDraw();
@@ -226,23 +293,31 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
   private cancelInput = () => {
     const pointer = this.pointer; this.pointer = undefined;
+    this.grip = undefined; this.touchStart = undefined;
     if (pointer !== undefined && this.canvas.hasPointerCapture(pointer)) this.canvas.releasePointerCapture(pointer);
     if (this.phase === 'power' || this.phase === 'accuracy') {
       this.phase = 'aim'; this.setAnimationSettled(true);
     }
     this.syncUI(); this.requestDraw();
   };
-  private camera() {
-    const size = Math.min(this.canvasWidth, this.canvasHeight);
-    const span = this.green ? 100 : 256;
-    return { scale: size / span, x: (this.canvasWidth - size) / 2, y: (this.canvasHeight - size) / 2,
-      left: this.green ? this.hole.cup.x - 50 : 0, top: this.green ? this.hole.cup.y - 43 : 0 };
-  }
+  private camera() { return courseView(this.canvasWidth, this.canvasHeight, this.hole, this.green); }
   private pointerPoint(event: PointerEvent): Point {
     const rect = this.canvas.getBoundingClientRect();
-    const camera = this.camera();
-    return { x: ((event.clientX - rect.left) * this.canvasWidth / rect.width - camera.x) / camera.scale + camera.left,
-      y: ((event.clientY - rect.top) * this.canvasHeight / rect.height - camera.y) / camera.scale + camera.top };
+    return toWorld({
+      x: (event.clientX - rect.left) * this.canvasWidth / rect.width,
+      y: (event.clientY - rect.top) * this.canvasHeight / rect.height,
+    }, this.camera());
+  }
+  private adjustAim(event: KeyboardEvent) {
+    if (!this.canInput) return;
+    if (event.key === 'Escape') { this.cancelInput(); return; }
+    if (this.phase !== 'aim') return;
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (!dx && !dy) return;
+    event.preventDefault();
+    const step = (this.green ? .5 : 1) * (event.shiftKey ? 5 : 1);
+    this.aim({x:this.target.x + dx*step, y:this.target.y + dy*step});
   }
   private onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary || !this.canInput) return;
@@ -250,18 +325,46 @@ export class PocketGolfElement extends CanvasSaverElement {
     if (this.phase === 'power' || this.phase === 'accuracy') { this.clickSwing(); return; }
     if (this.phase !== 'aim') return;
     this.pointer = event.pointerId; this.canvas.setPointerCapture(event.pointerId);
+    const point = this.pointerPoint(event);
+    const radius = 20 * this.canvasWidth / this.canvas.getBoundingClientRect().width / this.camera().scale;
+    // Grab anywhere on the touch handle without snapping its center under a thumb.
+    this.grip = event.pointerType === 'touch' && distance(this.target,point) < radius
+      ? { x: this.target.x-point.x, y: this.target.y-point.y } : undefined;
+    this.touchStart = this.grip ? {x:event.clientX, y:event.clientY} : undefined;
     this.moveTarget(event);
   };
   private onPointerMove = (event: PointerEvent) => { if (this.pointer === event.pointerId) this.moveTarget(event); };
+  private onCaptureLost = (event: PointerEvent) => {
+    // A touchscreen implicitly captures even a tap used to lock power.
+    // Only an interrupted aiming drag should cancel the input.
+    if (this.pointer === event.pointerId) this.cancelInput();
+  };
   private onPointerUp = (event: PointerEvent) => {
     if (this.pointer !== event.pointerId) return;
-    this.moveTarget(event); this.pointer = undefined;
+    if (this.touchStart && distance(this.touchStart,{x:event.clientX,y:event.clientY}) < 4) this.grip = undefined;
+    this.touchStart = undefined;
+    this.pointer = undefined; this.moveTarget(event); this.grip = undefined;
     if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
   };
   private moveTarget(event: PointerEvent) {
     if (!this.canInput || this.phase !== 'aim') return;
-    this.target = aimAt(this.ball, this.pointerPoint(event), this.hole);
+    const p = this.pointerPoint(event);
+    this.aim(this.grip ? { x:p.x+this.grip.x, y:p.y+this.grip.y } : p);
+  }
+  private aim(point: Point) {
+    this.result = ''; this.prediction = undefined;
+    this.target = aimAt(this.ball, point, this.hole);
     this.syncUI(); this.requestDraw();
+  }
+  private preview() {
+    return this.prediction ??= simulateShot(this.ball, this.target, undefined, 0, this.hole);
+  }
+  private aimHint() {
+    const shot = this.preview();
+    const surface = shot.outcome === 'cup' ? 'Cup' : surfaceAt(shot.end, this.hole);
+    if (surface === 'outside') return 'Out of bounds';
+    if (surface === 'water') return 'Water · +1';
+    return `Aim · ${surface[0].toUpperCase() + surface.slice(1)}`;
   }
   private clickSwing() {
     if (!this.canInput) return;
@@ -286,6 +389,7 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
   private launch(power: number, angle: number) {
     this.shot = simulateShot(this.ball, this.target, power, angle, this.hole);
+    this.prediction = undefined;
     this.lastShot = { start: { ...this.ball }, target: { ...this.target }, power, angle, end: { ...this.shot.end }, outcome: this.shot.outcome };
     this.strokes++; this.elapsed = 0; this.sampleIndex = 0; this.phase = 'travel';
     this.result = `${Math.round(power * 100)}% power · ${Math.abs(angle) < 0.001 ? 'Straight' : `${(Math.abs(angle) * 180 / Math.PI).toFixed(1)}° ${angle < 0 ? 'left' : 'right'}`}`;
@@ -294,11 +398,11 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
   private finishShot() {
     const shot = this.shot; if (!shot) return;
-    this.height = 0;
+    this.height = 0; this.impactAge = this.reducedMotion ? 2 : 0;
     if (shot.outcome === 'water' || shot.outcome === 'outside') {
       this.strokes++;
       const start = shot.samples[0]; this.ball = { x: start.x, y: start.y };
-      this.result = shot.outcome === 'water' ? 'Water · +1 penalty · Try again' : 'Out of bounds · +1 penalty · Try again';
+      this.result = shot.outcome === 'water' ? 'Water · +1 penalty' : 'Out of bounds · +1 penalty';
     } else this.ball = { ...shot.end };
     this.shot = undefined;
     if (shot.outcome === 'cup') {
@@ -306,6 +410,8 @@ export class PocketGolfElement extends CanvasSaverElement {
       else {
         const totals = lifetimeScores.complete(this.strokes, this.hole.par);
         this.total = totals.score; this.holes = totals.holes;
+        // Reserve the next tee now, even if the player leaves during the celebration.
+        this.saveProgress(holeAddress(this.nextSettings()), 0);
         this.dispatchEvent(new CustomEvent('scorechange', { detail: { ...totals, saved: this.scoreSaved }, bubbles: true, composed: true }));
       }
       this.phase = 'complete'; this.elapsed = 0;
@@ -313,9 +419,10 @@ export class PocketGolfElement extends CanvasSaverElement {
       this.setAnimationSettled(this.reducedMotion || this.hasAttribute('review'));
       this.scheduleCelebration();
     } else {
+      this.saveProgress();
       const onGreen = surfaceAt(this.ball, this.hole) === 'green';
       if (onGreen !== this.green) this.beginFade(onGreen, false);
-      else { this.phase = 'aim'; this.target = aimAt(this.ball, this.hole.cup, this.hole); this.setAnimationSettled(true); }
+      else { this.phase = 'aim'; this.target = aimAt(this.ball, this.hole.cup, this.hole); this.setAnimationSettled(this.reducedMotion); }
     }
     this.syncUI(); this.requestDraw();
   }
@@ -326,11 +433,13 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
   private applyFade() {
     if (this.fadeApplied) return;
+    this.prediction = undefined; this.terrain = undefined;
     this.fadeApplied = true; this.green = this.nextGreen;
     if (this.nextHole) {
+      this.breeze = 0;
       if (!this.hasAttribute('review') && this.hole.version !== 'practice') {
-        this.hole = generateHole({ ...this.hole.settings, index: (this.hole.settings.index + 1) % 1000000 });
-        this.terrain = undefined;
+        this.hole = generateHole(this.nextSettings());
+        this.generated = true;
       }
       this.ball = { ...this.hole.tee }; this.strokes = 0; this.result = ''; this.lastShot = null;
       this.notifyHole();
@@ -338,16 +447,26 @@ export class PocketGolfElement extends CanvasSaverElement {
     this.target = aimAt(this.ball, this.hole.cup, this.hole);
   }
   private finishFade() {
-    this.applyFade(); this.phase = 'aim'; this.setAnimationSettled(true);
+    this.applyFade();
+    if (this.lastShot?.outcome === 'rest') this.result = '';
+    this.impactAge = this.nextHole ? 0 : 2;
+    this.phase = 'aim'; this.setAnimationSettled(this.reducedMotion || !this.nextHole);
     this.syncUI(); this.requestDraw();
   }
   protected updateFrame(delta: number) {
-    if (this.phase === 'power' || this.phase === 'accuracy') {
+    this.breeze += delta;
+    if (this.phase === 'aim') {
+      this.impactAge += delta;
+      // Let the island come to life briefly, then stop requesting frames.
+      if (this.impactAge >= (this.lastShot ? 1.55 : 3.2)) {
+        this.result = ''; this.syncUI(); this.setAnimationSettled(true);
+      }
+    } else if (this.phase === 'power' || this.phase === 'accuracy') {
       this.meterTime += delta * METER_RATE;
       if (this.phase === 'accuracy' && this.meterTime >= this.accuracyStart + 1) {
         this.result = 'No rush. Try the swing again.'; this.phase = 'aim'; this.setAnimationSettled(true);
-      }
-      this.syncUI();
+        this.syncUI();
+      } else this.updateMeter();
     } else if (this.phase === 'travel' && this.shot) {
       this.elapsed += delta;
       while (this.sampleIndex + 1 < this.shot.samples.length && this.shot.samples[this.sampleIndex + 1].t <= this.elapsed) this.sampleIndex++;
@@ -365,76 +484,97 @@ export class PocketGolfElement extends CanvasSaverElement {
   private syncUI() {
     if (!this.score) return;
     const total = this.total === 0 ? 'E' : this.total > 0 ? `+${this.total}` : String(this.total);
-    this.score.textContent = this.hoverScore ? `${this.holes} ${this.holes === 1 ? 'hole' : 'holes'}` : total;
+    label(this.nameplate, islandFor(this.hole).name);
+    label(this.details, `Hole ${String(this.hole.settings.index+1).padStart(2,'0')} · Par ${this.hole.par}`);
+    label(this.scoreText, this.hoverScore ? `${this.holes} ${this.holes === 1 ? 'hole' : 'holes'}` : total);
     this.score.setAttribute('aria-label', `${this.hasAttribute('review') ? 'Lab' : 'Total'} score ${total}. ${this.holes} holes played.`);
     const active = this.phase === 'power' || this.phase === 'accuracy';
     const rest = this.phase === 'aim';
+    const complete = this.phase === 'complete';
     this.hud.hidden = this.phase === 'travel' || this.phase === 'fade';
-    this.feedback.textContent = this.result;
+    this.hud.setAttribute('data-mode', complete ? 'complete' : active ? 'meter' : 'aim');
+    label(this.feedback, this.result);
     this.feedback.hidden = !this.result || active || this.phase === 'fade';
-    const status = this.phase === 'complete' ? 'In the cup.' : this.paused ? 'Paused' :
-      this.phase === 'power' ? powerAtMeter(meterPosition(this.meterTime)) === 0 ? 'Get ready…' : 'Click at the amber target' : this.phase === 'accuracy' ?
-      (this.meterTime < this.accuracyStart ? 'Power set. Wait for the return…' : 'Click in the green zone') :
-      `${this.green ? 'Putt' : 'Shot'} ${this.strokes + 1} · Par ${this.hole.par} · ${surfaceAt(this.ball, this.hole)}`;
-    if (status !== this.previousStatus) { this.status.textContent = status; this.previousStatus = status; }
-    this.swing.textContent = this.phase === 'complete' ? this.hasAttribute('review') ? 'Replay hole' : 'Next hole' : rest ? this.reducedMotion ? 'Take shot' : this.green ? 'Putt' : 'Swing' : this.phase === 'power' ? 'Set power' : 'Set accuracy';
-    this.swing.disabled = this.paused || (this.phase === 'accuracy' && this.meterTime < this.accuracyStart);
-    this.meter.hidden = this.phase === 'complete' || this.reducedMotion;
-    this.readout.hidden = this.phase === 'complete';
-    this.readout.textContent = rest ? `Target ${Math.round(this.targetPower * 100)}%` : `Power ${Math.round((this.phase === 'power' ? powerAtMeter(meterPosition(this.meterTime)) : this.lockedPower) * 100)}%`;
-    const value = rest ? ACCURACY_CENTER : meterPosition(this.meterTime);
-    this.fill.style.width = `${value * 100}%`; this.fill.style.opacity = rest ? '.35' : '1';
+    this.feedback.toggleAttribute('data-finish', complete);
+    this.feedback.toggleAttribute('data-right', this.hole.cup.x < 128);
+    const lie = surfaceAt(this.ball, this.hole);
+    if (!active) label(this.status, complete ? 'In the cup!' : this.paused ? 'Paused' :
+      rest && this.pointer !== undefined ? this.aimHint() :
+      `${this.green ? 'Putt' : 'Shot'} ${this.strokes + 1} · ${lie[0].toUpperCase() + lie.slice(1)}`);
+    label(this.swing, complete ? this.hasAttribute('review') ? 'Replay hole' : 'Next hole' :
+      rest ? this.reducedMotion ? 'Take shot' : this.green ? 'Putt' : 'Swing' :
+      this.phase === 'power' ? 'Set power' : 'Set accuracy');
+    this.swing.disabled = this.paused;
+    this.meter.hidden = complete || this.reducedMotion;
+    this.readout.hidden = complete;
+    this.fill.style.opacity = rest ? '.32' : '1';
     this.targetTick.hidden = this.phase === 'accuracy';
-    this.targetTick.style.left = `${meterAtPower(this.targetPower) * 100}%`;
-    this.powerTick.hidden = this.phase !== 'accuracy'; this.powerTick.style.left = `${meterAtPower(this.lockedPower) * 100}%`;
+    this.targetTick.style.left = `${meterAtPower(this.targetPower)*100}%`;
+    this.powerTick.hidden = this.phase !== 'accuracy';
+    this.powerTick.style.left = `${meterAtPower(this.lockedPower)*100}%`;
+    this.updateMeter();
   }
-  private makeTerrain() {
-    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
-    const c = canvas.getContext('2d')!;
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const surface = surfaceAt({ x, y }, this.hole);
-      c.fillStyle = COLORS[surface]; c.fillRect(x, y, 1, 1);
-      const noise = ((x * 73 + y * 151) ^ (x * y * 13)) >>> 0;
-      if (surface === 'fairway' && Math.floor((x + y) / 9) % 2 === 0) { c.fillStyle = '#79b752'; c.fillRect(x, y, 1, 1); }
-      if (surface === 'rough' && noise % 19 === 0) { c.fillStyle = '#377a48'; c.fillRect(x, y, 1, 1); }
-      if (surface === 'sand' && noise % 13 === 0) { c.fillStyle = '#cba75f'; c.fillRect(x, y, 1, 1); }
-      if (surface === 'water' && y % 8 === 0 && x % 13 < 5) { c.fillStyle = '#58a4ac'; c.fillRect(x, y, 1, 1); }
-    }
-    this.terrain = canvas;
+
+  private updateMeter() {
+    if (!this.meter) return;
+    const rest = this.phase === 'aim';
+    const value = rest ? ACCURACY_CENTER : meterPosition(this.meterTime);
+    const power = this.phase === 'power' ? powerAtMeter(value) : this.lockedPower;
+    const waiting = this.phase === 'accuracy' && this.meterTime < this.accuracyStart;
+    if (this.phase === 'power') label(this.status, power === 0 ? 'Get ready…' : 'Tap at gold');
+    if (this.phase === 'accuracy') label(this.status, waiting ? 'Wait for return…' : 'Tap in green');
+    // Keep focus across all three presses, even on a late selection.
+    const disabled = String(this.paused || waiting);
+    if (this.swing.getAttribute('aria-disabled') !== disabled) this.swing.setAttribute('aria-disabled',disabled);
+    label(this.readout, rest ? `Target ${Math.round(this.targetPower * 100)}%` : `Power ${Math.round(power * 100)}%`);
+    this.fill.style.width = `${(rest ? meterAtPower(this.targetPower) : value)*100}%`;
+    this.needle.style.left = `${value*100}%`;
   }
+
   protected drawFrame() {
-    if (!this.terrain) this.makeTerrain();
-    const c = this.context; const camera = this.camera();
-    c.fillStyle = COLORS.rough; c.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
-    c.save(); c.translate(camera.x, camera.y); c.scale(camera.scale, camera.scale); c.translate(-camera.left, -camera.top);
-    c.imageSmoothingEnabled = false; c.drawImage(this.terrain!, 0, 0);
-    if (this.hasAttribute('show-route') && !this.green && this.hole.validation.safeRoute.length > 1) {
-      c.strokeStyle = '#99dac5'; c.lineWidth = 1; c.setLineDash([2, 3]);
-      c.beginPath();
-      this.hole.validation.safeRoute.forEach((p, i) => { if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); });
-      c.stroke(); c.setLineDash([]);
-      for (const p of this.hole.validation.safeRoute) { c.beginPath(); c.arc(p.x, p.y, 3, 0, TAU); c.stroke(); }
+    if (!this.isConnected || !this.initialized) return;
+    const c = this.context, camera = this.camera();
+    const w = this.canvasWidth, h = this.canvasHeight;
+    if (!this.terrain) {
+      this.terrain = document.createElement('canvas');
+      this.terrain.width = this.canvas.width; this.terrain.height = this.canvas.height;
+      const background = this.terrain.getContext('2d', {alpha:false})!;
+      background.scale(this.canvas.width/w,this.canvas.height/h);
+      this.building = paintIsland(background,this.hole,camera,w,h);
+      this.pond = duckPond(this.hole);
     }
-    c.fillStyle = '#173e2b'; c.beginPath(); c.ellipse(this.hole.cup.x, this.hole.cup.y, 2.4, 1.8, 0, 0, TAU); c.fill();
-    c.fillStyle = '#ee7657';
-    if (!this.green) { c.fillRect(this.hole.cup.x, this.hole.cup.y - 9, 1, 8); c.fillRect(this.hole.cup.x + 1, this.hole.cup.y - 9, 6, 4); }
+    c.drawImage(this.terrain,0,0,w,h);
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.translate(camera.x,camera.y); c.scale(camera.scale,camera.sy);
+    if (this.building) animateLandmark(c,islandFor(this.hole),this.building,this.breeze);
+    if (this.pond) ducks(c,this.pond,this.breeze);
+    if (this.hasAttribute('show-route') && !this.green) route(c,this.hole);
+    pin(c,this.hole.cup,this.green,this.breeze);
     if (this.phase === 'aim' || this.phase === 'power' || this.phase === 'accuracy') {
-      const prediction = simulateShot(this.ball, this.target, undefined, 0, this.hole);
-      c.strokeStyle = '#eec474'; c.lineWidth = this.green ? 0.5 : 0.75; c.setLineDash(this.green ? [0.5, 2] : [1, 3]);
-      c.beginPath(); c.moveTo(this.ball.x, this.ball.y); c.lineTo(prediction.end.x, prediction.end.y); c.stroke(); c.setLineDash([]);
-      c.strokeStyle = '#f3c36a'; c.lineWidth = this.green ? 0.6 : 1;
-      c.beginPath(); c.arc(this.target.x, this.target.y, this.green ? 2 : 4, 0, TAU); c.stroke();
-      c.beginPath(); c.arc(prediction.end.x, prediction.end.y, this.green ? 0.8 : 1.6, 0, TAU); c.stroke();
-      c.fillStyle = '#f3c36a'; c.fillRect(this.target.x - 0.6, this.target.y - 0.6, 1.2, 1.2);
+      guide(c,this.ball,this.target,this.preview(),this.green,this.pointer !== undefined);
     }
-    c.fillStyle = '#183b3066'; c.beginPath(); c.ellipse(this.ball.x + 0.8, this.ball.y + 1, 2 + this.height, 1.1, 0, 0, TAU); c.fill();
-    if (this.phase !== 'complete') {
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(this.ball.x, this.ball.y - this.height * 4, (this.green ? 1.1 : 1.8) * (1 + this.height * 0.65), 0, TAU); c.fill();
+    let squash = 0;
+    const power = this.lastShot?.power ?? 0;
+    if (this.phase === 'travel' && this.shot && this.lastShot) {
+      trail(c,this.shot,this.sampleIndex,power,this.green);
+      if (!this.green) {
+        impact(c,this.lastShot.start,this.elapsed,'#deff78',false);
+        const sinceLanding = this.elapsed - (.7 + power*.8);
+        impact(c,this.shot.landing,sinceLanding,'#fffbbc',false);
+        if (sinceLanding > 0) squash = .17*Math.sin(sinceLanding*36)*Math.exp(-sinceLanding*12);
+      }
+    } else if (this.phase === 'aim' && this.lastShot && this.impactAge < .6) {
+      const water = this.lastShot.outcome === 'water';
+      impact(c,this.lastShot.end,this.impactAge,water ? '#85faff' : '#fff4af',this.green);
+    }
+    if (this.phase !== 'complete' && !(this.phase === 'fade' && this.nextHole && !this.fadeApplied)) {
+      golfBall(c,this.ball,this.green,this.height,power,squash,camera.scale/camera.sy);
     }
     c.restore();
+    if (this.phase === 'complete' && !this.reducedMotion) confetti(c,w,h,this.elapsed);
     if (this.phase === 'fade') {
-      c.fillStyle = `rgba(17,44,35,${Math.max(0, 1 - Math.abs(this.elapsed - 0.28) / 0.28)})`;
-      c.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
+      const alpha = Math.max(0,1-Math.abs(this.elapsed-.28)/.28);
+      c.fillStyle = `rgba(12,43,61,${alpha})`; c.fillRect(0,0,w,h);
     }
   }
 }

@@ -1,6 +1,7 @@
 # Contributing
 
-Use the Node version in `.node-version`, run `npm ci`, then `npm run dev`.
+Use the Node version in `.node-version`. Run `npm ci` and `npm run build:packages`
+before starting the development server with `npm run dev`.
 Before proposing a change, run lint, typecheck, tests, and the consumer check
 listed in the README. Keep changes focused on one scene or one shared behavior.
 

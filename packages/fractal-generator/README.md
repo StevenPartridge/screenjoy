@@ -1,50 +1,72 @@
 # @screenjoy/fractal-generator
 
-A fluid fractal screensaver packaged as one framework-agnostic custom element.
-It renders Mandelbrot, Julia, and Burning Ship sets in a small WebGL fragment
-shader and inherits Screenjoy's offscreen pausing and reduced-motion behavior.
+A seeded journey through three fractal families in one framework-agnostic
+custom element. The WebGL shader lights the folds of the surface using the
+direction and speed at which neighboring orbits separate.
+
+- **Mandelbrot** follows a chain of spirals through Seahorse Valley. Deep
+  dives begin in double precision so nearby pixels keep their own paths.
+- **Julia** moves between two mirrored spirals. The camera follows a moving
+  fixed point as the islands change shape.
+- **Burning Ship** crosses a skyline of glowing towers, then descends into
+  the smaller structures inside the hull. The horizon stays nearly level.
+
+## Install
 
 ```sh
-npm install @screenjoy/fractal-generator
+npm install @screenjoy/fractal-generator@0.2.0
 ```
 
+Import the package in a client entry point using a bundler such as Vite.
+
 ```js
-// Bundler entry, such as src/main.js
 import "@screenjoy/fractal-generator";
 ```
 
-```html
+Give the element an explicit size.
 
+```html
 <fractal-generator
   seed="314159"
   speed="0.65"
   mode="mandelbrot"
- style="width: 100%; height: 360px;"></fractal-generator>
+  style="width: 100%; height: 360px;"
+></fractal-generator>
 ```
 
-Give the element an explicit size. Change `seed` to choose another focus and
-palette, `speed` to adjust its drift, and `mode` to `mandelbrot`, `julia`, or
-`burning-ship`.
+The ESM package includes TypeScript declarations. For server rendering,
+register on the client after mount. The root entry registers the element.
+Import `registerFractalGenerator` from `@screenjoy/fractal-generator/element`
+for manual registration.
 
-Set the `paused` attribute (or call `pause()`) to freeze the current frame. The
-element pauses automatically when hidden or offscreen.
+## Playback
 
-## Installation notes
+```js
+const scene = document.querySelector("fractal-generator");
+scene.mode = "julia";
+scene.regenerate("amethyst");
+scene.speed = 0.4;
+```
 
-Use a bundler such as Vite to resolve the npm import. The package is ESM and
-ships TypeScript declarations. For server rendering, register on the client
-after mount. Give the element explicit dimensions. The root entry registers
-the custom element; `/element` exposes manual registration.
+Changing `seed` or `mode` starts a new journey. Use `regenerate()` for a
+random seed or pass a string or number to reproduce a starting view.
+Adjusting `speed` preserves the current shot.
 
-`paused` is a boolean HTML attribute: `paused="false"` still pauses. Remove it
-or set the property to `false`. The runtime respects reduced motion and pauses
-when offscreen or the document is hidden. `motion="allow"` explicitly overrides
-reduced motion; leave it unset by default.
+Use `pause()` and `play()` to freeze and resume. The `paused` attribute is
+boolean, so `paused="false"` still pauses. Remove it or set the property
+to `false`. Playback pauses offscreen, in hidden documents, and with reduced
+motion enabled. Set `motion="allow"` only to explicitly override reduced motion.
+
+The live shader uses up to 180 iterations. Fullscreen playback targets at most
+12 fps and 1920 × 1080 pixels in total. If drawing consistently falls behind,
+the renderer lowers its internal resolution until the next resize. When WebGL
+is unavailable, the component draws a still of the selected fractal. A lost
+WebGL context resumes from the same shot once restored.
+
+## Browser playback
+
+Version 0.2.0 and hosted browser sources accept speeds from `0` (stop)
+through `8`, plus the boolean attributes `keepalive` and `fullscreen`. See the
+[browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md) for OBS settings.
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
-
-## Current source / hosted playback
-
-The source branch and hosted browser sources accept `speed="0"` (stop) through
-`speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. These additions
-are not included in npm 0.1.0. See the [browser-source guide](../../docs/browser-source.md).

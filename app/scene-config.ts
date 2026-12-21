@@ -1,6 +1,8 @@
 /** One configuration contract for the hosted scene, URL builder, and docs. */
 export type SceneField = { name: string; label: string; type: 'number' | 'text' | 'boolean' | 'select'; default: string; min?: number; max?: number; step?: number; integer?: boolean; options?: readonly string[]; hint?: string };
 export type SceneDefinition = { slug: string; gallery: string; tag: string; title: string; fields: SceneField[]; load: () => Promise<void> };
+// Keep the original mode values in embeds and saved seat links.
+export const flightLabel = (mode: string) => mode === 'ftl' ? 'Warp' : 'Orbit';
 const seed = (value: string): SceneField => ({ name: 'seed', label: 'Seed', type: 'text', default: value });
 const speed = (value: string, reverse = false): SceneField => ({ name: 'speed', label: 'Speed', type: 'number', default: value, min: reverse ? -8 : 0, max: 8, step: 0.01, hint: reverse ? 'Negative looks back along the route. Zero stops motion.' : '0 stops motion · 1 is normal · up to 8×.' });
 const choice = (name: string, label: string, value: string, options: string[]): SceneField => ({ name, label, type: 'select', default: value, options });
@@ -9,10 +11,11 @@ const common: SceneField[] = [
   { name: 'paused', label: 'Start paused', type: 'boolean', default: 'false' },
   choice('motion', 'Reduced motion', 'auto', ['auto', 'allow']),
   { name: 'keepalive', label: 'Keep running when hidden', type: 'boolean', default: 'true', hint: 'Overrides Screenjoy visibility pausing, not browser throttling or OBS unloading.' },
-  { name: 'fullscreen', label: 'Fill the source; hide page controls', type: 'boolean', default: 'true' },
+  { name: 'fullscreen', label: 'Fill the source and hide page controls', type: 'boolean', default: 'true' },
 ];
 const definitions: SceneDefinition[] = [
-  { slug: 'brick-maze', gallery: 'maze', tag: 'brick-maze', title: 'Brick Maze', fields: [seed('1995'), speed('0.9', true)], load: async () => { (await import('@screenjoy/brick-maze/element')).registerBrickMaze(); } },
+  { slug: 'atlas-quest', gallery: 'quest', tag: 'atlas-quest', title: 'Atlas Quest', fields: [seed('1996'), { ...speed('1'), label: 'Walking speed', hint: 'Set to 0 to visit gates without walking. Puzzles have no time limit.' }], load: async () => { (await import('@screenjoy/atlas-quest/element')).registerAtlasQuest(); } },
+  { slug: 'brick-maze', gallery: 'maze', tag: 'brick-maze', title: 'Brick Maze', fields: [seed('1995'), speed('1', true)], load: async () => { (await import('@screenjoy/brick-maze/element')).registerBrickMaze(); } },
   { slug: 'code-rain', gallery: 'rain', tag: 'code-rain', title: 'Code Rain', fields: [seed('10101'), speed('1'), { name: 'density', label: 'Density', type: 'number', default: '1', min: 0.45, max: 1.6, step: 0.05 }], load: async () => { (await import('@screenjoy/code-rain/element')).registerCodeRain(); } },
   { slug: 'downhill-ski', gallery: 'ski', tag: 'downhill-ski', title: 'Downhill Ski', fields: [seed('1991'), speed('1'), choice('mode', 'Run', 'free-ride', ['free-ride', 'slalom', 'freestyle', 'tree-slalom'])], load: async () => { (await import('@screenjoy/downhill-ski/element')).registerDownhillSki(); } },
   { slug: 'fishtank', gallery: 'tank', tag: 'fish-tank', title: 'Fishtank', fields: [seed('728'), speed('0.8'), { name: 'population', label: 'Fish', type: 'number', default: '11', min: 4, max: 18, step: 1, integer: true }], load: async () => { (await import('@screenjoy/fishtank/element')).registerFishTank(); } },

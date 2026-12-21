@@ -1,7 +1,7 @@
 {
   "name": "@screenjoy/pocket-golf",
-  "version": "0.1.0",
-  "description": "A mouse-only pocket golf Screenjoy.",
+  "version": "0.2.0",
+  "description": "A self-contained miniature golf game with replayable island courses for Screenjoy.",
   "type": "module",
   "files": [
     "dist",
@@ -27,7 +27,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.1.0"
+    "@screenjoy/runtime": "0.2.0"
   },
   "license": "MIT",
   "publishConfig": {

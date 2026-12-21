@@ -7,19 +7,22 @@ or Vue.
 
 [Source and issues](https://github.com/StevenPartridge/screenjoy) · [MIT license](LICENSE)
 
-Version 0.1.0 is the initial release. See [CHANGELOG](CHANGELOG.md).
+This checkout targets **0.2.0** across all ten scenes and the shared runtime.
+Until the packages are published, use the local gallery or build the workspace.
+See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 
 | Package | Element | Rendering |
 | --- | --- | --- |
-| `@screenjoy/starliner` | `<star-liner>` | Canvas 2D starfield and cabin |
-| `@screenjoy/game-of-life` | `<game-of-life>` | Canvas 2D cellular automaton |
-| `@screenjoy/downhill-ski` | `<downhill-ski>` | Canvas 2D skiing game |
-| `@screenjoy/code-rain` | `<code-rain>` | Canvas 2D glyphs |
-| `@screenjoy/brick-maze` | `<brick-maze>` | Canvas 2D maze |
-| `@screenjoy/fractal-generator` | `<fractal-generator>` | WebGL fractals |
-| `@screenjoy/pipes` | `<pipes-saver>` | Three.js pipes |
-| `@screenjoy/fishtank` | `<fish-tank>` | Three.js aquarium and GLB models |
-| `@screenjoy/pocket-golf` | `<pocket-golf>` | Canvas 2D golf game |
+| `@screenjoy/game-of-life` | `<game-of-life>` | Canvas 2D colonies with inherited colors |
+| `@screenjoy/fishtank` | `<fish-tank>` | Three.js reef with seven animated fish models |
+| `@screenjoy/starliner` | `<star-liner>` | Canvas 2D cabin with orbital and warp views |
+| `@screenjoy/pipes` | `<pipes-saver>` | Three.js kinetic pipe sculpture |
+| `@screenjoy/downhill-ski` | `<downhill-ski>` | Canvas 2D alpine chase camera |
+| `@screenjoy/code-rain` | `<code-rain>` | Canvas 2D glyphs and water reflections |
+| `@screenjoy/fractal-generator` | `<fractal-generator>` | WebGL flights through three fractal families |
+| `@screenjoy/brick-maze` | `<brick-maze>` | Canvas 2D rooftop labyrinth at sunset |
+| `@screenjoy/pocket-golf` | `<pocket-golf>` | Canvas 2D island golf courses |
+| `@screenjoy/atlas-quest` | `<atlas-quest>` | First-person archive with untimed puzzles and trivia |
 
 All depend on `@screenjoy/runtime`, which manages resizing, frame pacing,
 reduced motion, visibility, and disconnect cleanup. Three.js is a runtime
@@ -30,7 +33,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner
+npm install @screenjoy/starliner@0.2.0
 ```
 
 ```js
@@ -66,9 +69,22 @@ See [framework examples](docs/integration.md). Registration is idempotent; the
 `/element` entry exposes a manual registration function. Do not instantiate an
 element on a server without a DOM.
 
+## Keep the gallery running locally
+
+With Docker Desktop running, use `npm run site:up` from this checkout and
+bookmark [Screenjoy](http://127.0.0.1:3002/). The command builds and checks
+the static gallery in Docker, then starts it in the background on this
+computer only. You can close the terminal. Run the same command again to
+pick up source changes.
+
+The gallery restarts when Docker starts unless you explicitly stopped it
+with `npm run site:stop`. Check its health with `npm run site:status`.
+These commands select the Screenjoy Compose file and project explicitly,
+even if your shell sets `COMPOSE_FILE` for another service.
+
 ## Development
 
-Use Node 22.14 or later. CI uses Node 24 and npm 11.17.0.
+Use Node 22.19 or later. CI uses the version in `.node-version` and npm 11.17.0.
 
 ```sh
 npm ci
@@ -76,27 +92,48 @@ npm run build:packages
 npm run dev
 ```
 
-The demo defaults to port 3001; set `PORT` to choose another. Its chooser links
-to all nine scenes with `?saver=starliner`, `life`, `ski`, `rain`, `fractal`,
-`tank`, `pipes`, `maze`, or `golf`. Golf also has `/golf` and an authoring lab.
-The window supports titlebar dragging on desktop, keyboard movement, reset,
-pause, and fullscreen. On smaller screens it stays fitted to the page.
+The Vinext demo defaults to port 3001. Set `PORT` to choose another. For the
+gallery with all ten browser source routes, run `npm run site:dev` after
+building the packages and open [the local gallery](http://127.0.0.1:3002/).
+If Docker is serving that address, use `npm run site:dev -- --port 3003`
+for a separate live-reloading preview.
+
+Choose a scene in the index, press **1–9** or **0** in the table order
+above, or use **←** and **→** to browse. **Space** pauses playback and **F** toggles
+fullscreen. When a game has focus, its own controls take priority.
+Open **Customize** to tune a scene and **Share scene** to copy a link.
+
+In Starliner, choose **Enter orbit** or **Jump to warp** under the player
+to switch views from the same seat. Saved links use `mode=cruise` for orbit
+and `mode=ftl` for warp. Brick Maze now takes two seconds per tile at 1×.
+Direct links accept `?saver=life`, `tank`, `starliner`, `pipes`, `ski`, `rain`,
+`fractal`, `maze`, `golf`, or `quest`. Golf also has a standalone player at `/golf`
+and an authoring lab at `/golf/lab`.
+
+Open [Atlas Quest](http://127.0.0.1:3002/?saver=quest) or press **0**.
+The walk runs automatically and stops at each gate. Take as long as you like
+to answer. Each correct answer saves your progress in this browser and
+opens the gate. Every ten gates, you enter the next of six districts.
+A circuit includes 600 written questions and 400 puzzles from 24 generators.
+Use the thumb buttons to rate questions and **Export** to download your ratings.
+Use **Customize** to change the seed or adjust walking speed.
+See the [package guide](packages/atlas-quest/README.md) for embedding and controls.
 
 ```sh
 npm run lint
-npm run typecheck
 npm test
-npm run test:consumer
-npm run release:export
-npm run release:check
+npm run typecheck
+npm run test:consumer -- --skip-build
+npm run site:build
+npm run site:check
 ```
 
-The consumer check installs real tarballs into a temporary directory, without
-workspace links, and checks types, imports, assets, and production bundling.
-`release:check` verifies the local release configuration and package metadata.
-`release:export` creates an inspected snapshot with no Git history, personal
-planning, credentials, or live Sites project identifier. Neither command
-publishes anything. See [release procedure](docs/releasing.md).
+`npm test` rebuilds the packages and the Vinext demo. The consumer check uses
+those builds to install real tarballs in a temporary directory and checks types,
+imports, assets, and production bundling. Omit `--skip-build` when running it
+on its own. The site checks cover the static pages, assets, and scene URLs.
+See the [release procedure](docs/releasing.md) for separate export and
+publication checks.
 
 ## Limits and privacy
 
@@ -104,11 +141,22 @@ Test browser support before relying on a scene in production. Canvas 2D scenes
 need modern custom elements, Shadow DOM, ResizeObserver and IntersectionObserver.
 WebGL scenes also need an available GPU context. Reduced motion may produce a
 static scene. Interactive scenes need visible instructions and accessible host
-controls. Pocket Golf currently targets pointer input; do not describe it as a
-fully keyboard-accessible game.
+controls. Pocket Golf supports pointer and touch input. With Swing or Putt
+focused, use the arrow keys to aim and Enter or Space to play. The course
+and timing meter rely on visual cues.
 
-Ski best scores and Golf totals use localStorage on the host site's origin.
-They are not sent to a Screenjoy service. Fishtank fetches packaged GLB assets
+Your browser stores Ski records, Golf totals, the latest round, Golf lab notes
+and Quest bookmarks and ratings in local storage for the host site.
+Screenjoy does not upload this data. Choose **About → Clear saved data** in
+the gallery to remove these records on that origin. Open Screenjoy games
+reset when their saved data is removed. The Lab refreshes saved notes while
+keeping unsaved drafts in the tab. Close other tabs first if they are running
+an older version. Other sites, browser profiles and downloads are unaffected.
+Feedback exports include seeds and timestamps. Golf exports can include
+free-text notes. Review files before sharing them. Shared scene URLs include
+the seed or hole address, so avoid putting private information in seeds.
+
+Fishtank fetches packaged GLB assets
 from the serving origin. The demo has no analytics code or sign-in requirement;
 the hosting provider may still keep request logs. See [asset notes](docs/assets.md).
 
@@ -125,6 +173,6 @@ See [Cloudflare deployment](docs/cloudflare-deployment.md) for account setup, th
 
 ## Browser sources
 
-Use any scene in OBS without installing a package. The website includes a shared
-URL builder below the npm instructions. See the [browser-source guide](docs/browser-source.md)
+Use any scene in OBS without installing a package. Open **Use scene** and
+choose **OBS browser source**. See the [browser-source guide](docs/browser-source.md)
 for parameters, reverse Maze travel, and OBS setup.

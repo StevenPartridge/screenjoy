@@ -1,0 +1,156 @@
+name: Screenjoy release
+run-name: Screenjoy ${{ inputs.tag }} · ${{ inputs.release && 'release' || 'rehearsal' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Reviewed tag on the current main commit (e.g. v0.2.0)
+        required: true
+        type: string
+      release:
+        description: Request protected npm staging and gallery deployment
+        type: boolean
+        default: false
+
+concurrency:
+  group: screenjoy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  build:
+    if: github.repository == 'StevenPartridge/screenjoy' && !github.event.repository.fork && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      manifest: ${{ steps.bundle.outputs.manifest }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Require passing main CI and protected environments before release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/workflow.mjs guard
+      - &npm
+        run: npm install --global npm@11.17.0 --ignore-scripts --no-audit --no-fund
+      - run: npm ci
+      - run: npm audit
+      - run: npm audit --omit=dev --workspaces --include-workspace-root=false
+      - run: npm run lint
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run test:consumer -- --skip-build
+      - run: npm run cloudflare:check
+      - run: npm run release:export
+      - id: bundle
+        run: node scripts/release/workflow.mjs build
+      - name: Rehearse the upload with the isolated static configuration
+        run: node_modules/.bin/wrangler deploy --dry-run --config scripts/release/wrangler.jsonc
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: outputs/candidate/
+          if-no-files-found: error
+          retention-days: 30
+
+  stage:
+    needs: build
+    if: inputs.release
+    environment: npm-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env: &verified
+      MANIFEST_SHA256: ${{ needs.build.outputs.manifest }}
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - &download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: outputs/candidate
+      - name: Verify and stage exact tarballs with OIDC
+        run: node scripts/release/workflow.mjs stage
+
+  registry:
+    needs: [build, stage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env: *verified
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - *download
+      - run: node scripts/release/workflow.mjs verify
+      - name: Wait for MFA approvals and test clean registry installs
+        run: node scripts/release/verify-release.mjs registry
+
+  gallery:
+    needs: [build, registry]
+    environment:
+      name: cloudflare-production
+      url: https://screenjoy.didish.art
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: *verified
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - *download
+      - run: node scripts/release/workflow.mjs verify
+      - name: Record prior versions and upload only verified static files
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing environment secret}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing environment variable}"
+          config=scripts/release/wrangler.jsonc
+          node_modules/.bin/wrangler deployments list --config "$config" --json |
+            jq -er 'sort_by(.created_on) | last | .versions[] | "Previous version: \(.version_id) (\(.percentage)%)"' >> "$GITHUB_STEP_SUMMARY"
+          node_modules/.bin/wrangler deploy --config "$config"
+
+  live:
+    needs: [build, gallery]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: *verified
+    steps:
+      - *checkout
+      - *node
+      - *download
+      - name: Check live release, every route, 404, licenses and asset hashes
+        run: node scripts/release/verify-release.mjs site

@@ -1,11 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { PocketGolfElement } from '@screenjoy/pocket-golf/element';
-import './prototype.css';
+import { syncProgress } from './progress';
+import { returnToGallery, watchGameReset } from '../saved-data';
 
 type GolfAPI = typeof import('@screenjoy/pocket-golf/element');
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
 
 export function GolfPlayer() {
+  useEffect(() => watchGameReset(window, returnToGallery), []);
   const frame = useRef<HTMLDivElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const element = useRef<PocketGolfElement | null>(null);
@@ -26,32 +29,27 @@ export function GolfPlayer() {
     const syncHole = () => {
       if (!game) return;
       setAddress(game.holeAddress); setCopyFallback(''); setNotice('');
-      const url = new URL(window.location.href);
-      url.searchParams.set('hole', game.holeAddress);
-      window.history.replaceState(null, '', url);
     };
-    const syncStorage = () => setStorageNotice(game?.scoreSaved ? '' : 'Browser storage is unavailable. Your score lasts for this session.');
+    const syncStorage = (event?: Event) => { if (game) syncProgress(game, setStorageNotice, event); };
     import('@screenjoy/pocket-golf/element').then(service => {
       if (disposed) return;
       api.current = service; service.registerPocketGolf();
       const imported = new URL(window.location.href).searchParams.get('hole');
-      const settings = imported ? service.settingsFromAddress(imported) : { seed: crypto.randomUUID().slice(0, 8) };
-      if (!settings) {
+      game = document.createElement('pocket-golf') as PocketGolfElement;
+      if (!game.resumeCourse({ seed: randomSeed() }, imported)) {
         setError('That hole address is invalid or uses an unsupported version. Enter a seed or start a new course.');
         setReady(true); return;
       }
-      game = document.createElement('pocket-golf') as PocketGolfElement;
       game.setAttribute('aria-label', 'Pocket golf');
-      game.startCourse(settings);
       game.addEventListener('holechange', syncHole);
-      game.addEventListener('scorechange', syncStorage);
+      game.addEventListener('progresschange', syncStorage);
       element.current = game; mount.current?.append(game);
       setSeed(game.seed); setReady(true); syncStorage();
     }).catch(() => { if (!disposed) setError('Golf could not load. Refresh to try again.'); });
     const sync = () => setFullscreen(document.fullscreenElement === frame.current);
     document.addEventListener('fullscreenchange', sync);
     return () => {
-      disposed = true; game?.removeEventListener('holechange', syncHole); game?.removeEventListener('scorechange', syncStorage);
+      disposed = true; game?.removeEventListener('holechange', syncHole); game?.removeEventListener('progresschange', syncStorage);
       game?.remove(); element.current = null; document.removeEventListener('fullscreenchange', sync);
     };
   }, []);
@@ -94,13 +92,13 @@ export function GolfPlayer() {
         <button type="button" disabled={!address} onClick={() => { const next = !paused; if (element.current) element.current.paused = next; setPaused(next); }} aria-pressed={paused}>{paused ? 'Resume' : 'Pause'}</button>
         <button type="button" disabled={!address} onClick={() => element.current?.restart()}>Replay hole</button>
         <button type="button" disabled={!address} onClick={() => void copyHole()}>Copy hole link</button>
-        <button type="button" disabled={!ready} onClick={() => startCourse(crypto.randomUUID().slice(0, 8))}>New course</button>
+        <button type="button" disabled={!ready} onClick={() => startCourse(randomSeed())}>New course</button>
       </div>
       <form onSubmit={event => { event.preventDefault(); startCourse(seed); }}>
         <label htmlFor="golf-seed">Seed or hole address</label>
         <div className="golf-seed-row"><input id="golf-seed" value={seed} maxLength={300} onChange={event => setSeed(event.target.value)} autoComplete="off" spellCheck={false}/><button disabled={!ready} type="submit">Play</button></div>
       </form>
-      <p className="golf-caption">Completed holes count toward your saved score. Hover over the score to see holes played.</p>
+      <p className="golf-caption">Your browser remembers where the ball stopped. Completed holes count toward your saved score. Hover over the score to see holes played.</p>
       {storageNotice && <p role="status" className="golf-notice">{storageNotice}</p>}
       {notice && <p role="status" className="golf-notice">{notice}</p>}
       {copyFallback && <input className="golf-copy-link" aria-label="Hole link to copy" value={copyFallback} readOnly onFocus={event => event.target.select()}/>}

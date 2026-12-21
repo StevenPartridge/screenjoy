@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createScene, projectStar, toCamera, fromCamera } from '../packages/starliner/dist/scene.js';
 import { buildExterior, exteriorPose, drawExterior } from '../packages/starliner/dist/exterior.js';
+import { drawOrbit, orbitLayout } from '../packages/starliner/dist/orbit.js';
+import { drawFlight } from '../packages/starliner/dist/flight.js';
+import { flightPhase } from '../packages/starliner/dist/warp.js';
 import { StarlinerElement } from '../packages/starliner/dist/starliner.js';
 
 function element(seed = '2026', mode = 'ftl') {
@@ -162,6 +165,10 @@ test('exteriors draw bounded finite geometry at desktop and portrait sizes', () 
   let paths = 0;
   const context = new Proxy({}, {
     get: (_, key) => (...args) => {
+      if (key === 'createLinearGradient') {
+        assert.ok(args.every(Number.isFinite));
+        return { addColorStop() {} };
+      }
       if (key === 'moveTo' || key === 'lineTo') {
         assert.ok(args.every(Number.isFinite));
         assert.ok(args.every(n => Math.abs(n) < 10000));
@@ -178,4 +185,178 @@ test('exteriors draw bounded finite geometry at desktop and portrait sizes', () 
     }
   }
   assert.ok(paths > 1000);
+});
+
+test('saved seats keep their cabin and world through portrait and fullscreen reframing', () => {
+  for (const [seed, shape, material, kind, ocean] of [
+    ['2026', 'oval', 'Brushed titanium', 'nacelle', false],
+    ['42', 'chamfered', 'Porcelain', 'convoy', true],
+  ]) {
+    const scene = createScene(seed);
+    assert.deepEqual([scene.shape, scene.material.name, scene.exterior.kind], [shape, material, kind]);
+    const reference = orbitLayout(scene, 640, 440);
+    for (const [w, h] of [[320, 240], [390, 844], [1920, 1080]]) {
+      const layout = orbitLayout(scene, w, h);
+      assert.equal(layout.ocean, ocean);
+      assert.equal(layout.tilt, reference.tilt);
+      assert.equal(layout.opening, reference.opening);
+      assert.ok(layout.radius > Math.min(w, h) * 0.22);
+      assert.ok(layout.radius <= Math.min(w, h) * 0.5);
+      assert.ok((layout.x / w - 0.5) * scene.exterior.side < 0);
+      assert.ok(layout.y > 0 && layout.y < h);
+    }
+  }
+});
+
+function captureDraw() {
+  const images = [], rays = [], positions = [];
+  const ctx = new Proxy({}, {
+    get: (_, key) => (...args) => {
+      assert.ok(args.filter(a => typeof a === 'number').every(Number.isFinite));
+      if (key === 'drawImage') { images.push(args[0]); positions.push(args.slice(1)); }
+      if (key === 'transform') rays.push(args);
+      if (key === 'createRadialGradient' || key === 'createLinearGradient') return { addColorStop() {} };
+    },
+    set: () => true,
+  });
+  return { ctx, images, rays, positions };
+}
+
+test('moons change occlusion order and reflected sunlight fades during eclipse', () => {
+  const layout = orbitLayout(createScene('2026'), 960, 540);
+  const orbit = { layout, planet: { image: { width: 640, height: 256 }, r: 128 }, moon: {} };
+  const initial = captureDraw(), eclipse = captureDraw(), later = captureDraw();
+  assert.equal(drawOrbit(initial.ctx, orbit, 0), 1);
+  assert.equal(initial.images[0], orbit.planet.image);
+  assert.equal(drawOrbit(eclipse.ctx, orbit, 65), 0);
+  assert.equal(eclipse.images.at(-1), orbit.planet.image);
+  assert.equal(drawOrbit(later.ctx, orbit, 105), 1);
+});
+
+test('FTL trails vary in length along the same heading', () => {
+  const scene = {
+    ...createScene('2026'),
+    camera: { yaw: 0, pitch: 0, roll: 0 },
+    stars: [{ x: 0.5, y: 0.25, depth: 0.8, size: 1, tint: 0, phase: 0 }],
+  };
+  const lights = { star: {}, trails: [{}], ray: {} };
+  const entry = captureDraw(), wave = captureDraw();
+  drawFlight(entry.ctx, scene, lights, 720, 495, 0, 1, 0);
+  drawFlight(wave.ctx, scene, lights, 720, 495, 0, 1, 3);
+  const [[dx, dy]] = entry.rays, [[wx, wy]] = wave.rays;
+  assert.ok(Math.hypot(wx, wy) > Math.hypot(dx, dy));
+  assert.ok(dx * wx + dy * wy > 0);
+  assert.ok(Math.abs(dx * wy - dy * wx) < 1e-9);
+});
+
+test('speed scales orbital motion and resize invalidates artwork without resetting the flight', () => {
+  const fast = element(), normal = element();
+  fast.speed = 2;
+  fast.updateFrame(0.025);
+  normal.updateFrame(0.05);
+  assert.equal(fast.elapsed, normal.elapsed);
+  assert.equal(fast.distance, normal.distance);
+  const lights = {};
+  Object.assign(fast, { orbit: {}, sky: {}, wake: {}, cabin: {}, lights });
+  fast.canvasDidResize();
+  assert.equal(fast.elapsed, normal.elapsed);
+  assert.equal(fast.orbit, undefined);
+  assert.equal(fast.sky, undefined);
+  assert.equal(fast.wake, undefined);
+  assert.equal(fast.cabin, undefined);
+  assert.equal(fast.lights, lights);
+  fast.elementDidDisconnect();
+  assert.equal(fast.lights, undefined);
+});
+
+// Reuse cached layers to inspect the actual frame compositor without a DOM.
+function windowSeat(mode) {
+  const saver = element('11', mode);
+  Object.defineProperties(saver, { canvasWidth: { value: 720 }, canvasHeight: { value: 495 } });
+  saver.cabin = {};
+  saver.sky = {};
+  saver.lights = { star: {}, trails: [{}, {}, {}, {}], ray: {} };
+  saver.wake = { image: {}, marginX: 80, marginY: 60, dx: 35, dy: 10, zoom: 0.03 };
+  saver.orbit = {
+    layout: orbitLayout(saver.scene, 720, 495),
+    planet: { image: { width: 640, height: 256 }, r: 128 },
+    moon: {},
+  };
+  const frame = () => {
+    const { ctx, images, rays, positions } = captureDraw();
+    saver.context = ctx;
+    saver.drawFrame();
+    return {
+      planet: images.includes(saver.orbit.planet.image),
+      moon: images.includes(saver.orbit.moon),
+      wake: images.includes(saver.wake.image),
+      sky: positions[images.indexOf(saver.sky)],
+      trails: rays.length > 0,
+    };
+  };
+  return { saver, frame };
+}
+
+test('quiet orbit has a fixed star background and warp has no local celestial bodies', () => {
+  const orbit = windowSeat('cruise'), warp = windowSeat('ftl');
+  for (const time of [0, 2.5, 9, 65, 1000]) {
+    orbit.saver.updateFrame(time);
+    warp.saver.updateFrame(time);
+    assert.deepEqual(orbit.frame(), { planet: true, moon: true, wake: false, sky: [0, 0, 720, 495], trails: false });
+    assert.deepEqual(warp.frame(), { planet: false, moon: false, wake: true, sky: undefined, trails: true });
+  }
+});
+
+test('departures and arrivals separate the orbital pass from high-speed streaks', () => {
+  const { saver, frame } = windowSeat('cruise');
+  for (const mode of ['ftl', 'cruise']) {
+    saver.mode = mode;
+    saver.attributeDidChange('mode');
+    const first = frame();
+    assert.equal(first.planet, mode === 'ftl');
+    let receding = false, accelerating = false;
+    for (let step = 0; step < 85; step++) {
+      saver.updateFrame(0.05);
+      const { departure, stream } = flightPhase(saver.warp);
+      receding ||= departure > 0 && departure < 1;
+      accelerating ||= stream > 0 && stream < 1;
+      const current = frame();
+      assert.equal(current.planet, current.moon);
+      assert.ok(!current.planet || !current.trails);
+    }
+    assert.ok(receding && accelerating);
+    assert.equal(frame().trails, mode === 'ftl');
+    assert.equal(frame().planet, mode === 'cruise');
+  }
+});
+
+test('stopped and reduced-motion seats show the selected mode on the very next paint', () => {
+  const original = globalThis.window;
+  try {
+    for (const reason of ['paused', 'speed', 'reduced']) {
+      globalThis.window = { matchMedia: () => ({ matches: reason === 'reduced' }) };
+      const { saver, frame } = windowSeat('ftl');
+      saver.updateFrame(3);
+      const { elapsed, distance } = saver;
+      if (reason === 'paused') saver.setAttribute('paused', '');
+      if (reason === 'speed') saver.speed = 0;
+      for (const mode of ['cruise', 'ftl']) {
+        saver.mode = mode;
+        saver.attributeDidChange('mode');
+        assert.equal(frame().trails, mode === 'ftl', reason);
+        assert.equal(frame().planet, mode === 'cruise', reason);
+        assert.equal(saver.elapsed, elapsed);
+        assert.equal(saver.distance, distance);
+      }
+    }
+    const { saver } = windowSeat('ftl');
+    saver.setAttribute('motion', 'allow');
+    saver.mode = 'cruise';
+    saver.attributeDidChange('mode');
+    saver.updateFrame(0.05);
+    assert.ok(saver.warp > 0 && saver.warp < 1);
+  } finally {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  }
 });

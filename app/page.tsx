@@ -1,12 +1,14 @@
-import { ScreensaverDemo, type SaverName } from "./screensaver-demo";
+import { ScreensaverDemo } from "./screensaver-demo";
+import { gallerySelection } from "./gallery";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ saver?: string; seed?: string; mode?: string; speed?: string }> }) {
-  const { saver, seed, mode, speed } = await searchParams;
-  const flightSeed = typeof seed === "string" && /^\d{1,6}$/.test(seed) ? Number(seed) : 2026;
-  const flightSpeed = typeof speed === "string" && speed.trim() && Number.isFinite(Number(speed))
-    ? Math.min(8, Math.max(0, Number(speed))) : 1;
-  return <ScreensaverDemo
-    initialSaver={(["starliner", "golf", "life", "rain", "fractal", "ski", "tank", "pipes", "maze"].includes(saver ?? "") ? saver : "life") as SaverName}
-    initialFlight={{ seed: flightSeed, mode: mode === "cruise" ? "cruise" : "ftl", speed: flightSpeed }}
-  />;
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (typeof value === "string") params.set(key, value);
+  }
+  return <ScreensaverDemo initial={gallerySelection(params)} />;
 }

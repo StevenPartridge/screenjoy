@@ -202,7 +202,7 @@ test("Code Rain is an independent deterministic canvas saver", async () => {
   );
 
   assert.deepEqual(packageJson.dependencies, {
-    "@screenjoy/runtime": "0.1.0",
+    "@screenjoy/runtime": packageJson.version,
   });
   assert.match(implementation, /CanvasSaverElement/);
   assert.match(implementation, /katakana|[ア-ン]/i);
@@ -230,7 +230,7 @@ test("the Fractal Generator is an independent WebGL saver", async () => {
   );
 
   assert.deepEqual(packageJson.dependencies, {
-    "@screenjoy/runtime": "0.1.0",
+    "@screenjoy/runtime": packageJson.version,
   });
   assert.match(implementation, /getContext\("webgl"/);
   assert.match(implementation, /mandelbrot/);
@@ -254,7 +254,7 @@ test("Downhill Ski is an independent, fully playable canvas package", async () =
   );
 
   assert.deepEqual(packageJson.dependencies, {
-    "@screenjoy/runtime": "0.1.0",
+    "@screenjoy/runtime": packageJson.version,
   });
   assert.match(implementation, /2000/);
   assert.match(implementation, /free-ride/);
@@ -363,7 +363,7 @@ test("the Fishtank package is an independent Three.js saver", async () => {
   ]);
 
   assert.deepEqual(packageJson.dependencies, {
-    "@screenjoy/runtime": "0.1.0",
+    "@screenjoy/runtime": packageJson.version,
     three: "^0.185.1",
   });
   assert.match(implementation, /new WebGLRenderer/);
@@ -492,7 +492,7 @@ test("the Pipes package depends on the runtime, not another saver", async () => 
   );
 
   assert.deepEqual(packageJson.dependencies, {
-    "@screenjoy/runtime": "0.1.0",
+    "@screenjoy/runtime": packageJson.version,
     three: "^0.185.1",
   });
   assert.doesNotMatch(implementation, /brick-maze|@screenjoy\/brick-maze/i);
@@ -576,7 +576,7 @@ test("maze movement carries smoothly across a straight tile boundary", async () 
     "../packages/brick-maze/dist/brick-maze.js"
   );
   const maze = createInspectableElement(BrickMazeElement);
-  maze.speed = 1;
+  maze.speed = 2;
   maze.grid = Array.from({ length: 5 }, () => Array(5).fill(1));
   maze.grid[1][1] = 0;
   maze.grid[1][2] = 0;
@@ -619,7 +619,7 @@ test("maze floor seams stay close to the surrounding tile brightness", async () 
   assert.ok(Math.min(...redValues) >= 60);
 });
 
-test("dense Pipes scenes update only the active GPU instance", async () => {
+test("dense single Pipes scenes update only the active GPU instance", async () => {
   const { PipesSaverElement } = await import(
     "../packages/pipes/dist/pipes-saver.js"
   );
@@ -631,6 +631,7 @@ test("dense Pipes scenes update only the active GPU instance", async () => {
     progress: 0.5,
   };
   let matrixUpdates = 0;
+  pipes.mode = "single";
 
   pipes.segments = [
     ...Array.from({ length: 119 }, (_, index) => {
@@ -696,38 +697,23 @@ test("Pipes wayfinding avoids a locally trapped next step", async () => {
   assert.deepEqual(pipes.activeSegment.to, { x: 0, y: 1, z: 0 });
 });
 
-test("Pipes transitions to cleanup at its bounded segment limit", async () => {
+test("Classic Pipes transitions to cleanup at its bounded segment limit", async () => {
   const { PipesSaverElement } = await import(
     "../packages/pipes/dist/pipes-saver.js"
   );
   const pipes = createInspectableElement(PipesSaverElement);
-  const activeSegment = {
-    from: { x: 0, y: 0, z: 0 },
-    to: { x: 1, y: 0, z: 0 },
-    color: 0,
-    progress: 0.99,
-  };
-
   pipes.setAttribute("seed", "95");
   pipes.density = 1;
   pipes.canvas = { style: { opacity: "1" } };
-  pipes.segments = Array.from({ length: pipes.segmentLimit }, () => ({
-    ...activeSegment,
-  }));
-  pipes.activeSegment = activeSegment;
-  pipes.currentPosition = { x: 0, y: 0, z: 0 };
-  pipes.currentPipeLength = 1;
-  pipes.targetPipeLength = 20;
-  pipes.occupied = new Set();
-  pipes.resetCountdown = -1;
+  pipes.resetScene();
+  pipes.updateFrame(100);
 
-  pipes.updateFrame(0.1);
-
-  assert.equal(pipes.resetCountdown, 1.25);
   assert.equal(pipes.segmentLimit, 400);
-  assert.ok(pipes.segments.length <= pipes.segmentLimit);
+  assert.equal(pipes.segments.length, pipes.segmentLimit);
+  assert.equal(pipes.resetCountdown, 6);
+  assert.ok(pipes.segments.every((segment) => segment.progress === 1));
 
-  for (let frame = 0; frame < 200; frame += 1) {
+  for (let frame = 0; frame < 350; frame += 1) {
     pipes.updateFrame(0.02);
   }
 
@@ -755,8 +741,6 @@ test("single Pipes mode celebrates its final frame, then advances", async () => 
   }));
   pipes.activeSegment = activeSegment;
   pipes.currentPosition = { x: 0, y: 0, z: 0 };
-  pipes.currentPipeLength = pipes.segmentLimit - 1;
-  pipes.targetPipeLength = pipes.segmentLimit;
   pipes.occupied = new Set();
   pipes.resetCountdown = -1;
 
@@ -855,7 +839,6 @@ test("single Pipes mode grows one continuous pipe", async () => {
 
   assert.ok(pipes.segments.length > 19);
   assert.equal(pipes.segments.length, pipes.segmentLimit);
-  assert.equal(pipes.targetPipeLength, pipes.segmentLimit);
   assert.deepEqual(
     new Set(pipes.segments.map((segment) => segment.color)),
     new Set([initialColor]),
@@ -936,18 +919,22 @@ test("detached Pipes elements release scene and GPU resources", async () => {
 test('ski best scores tolerate denied storage and reject invalid saved scores', async () => {
   const { DownhillSkiElement } = await import('../packages/downhill-ski/dist/downhill-ski.js');
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const ski = createInspectableElement(DownhillSkiElement);
+  const createSki = () => Object.assign(createInspectableElement(DownhillSkiElement), { keys: new Set() });
+  const ski = createSki();
   try {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('Storage denied'); } });
-    assert.doesNotThrow(() => ski.loadBest());
+    assert.doesNotThrow(() => ski.resetScene());
     assert.equal(ski.best, 0);
     ski.score = 42;
     assert.doesNotThrow(() => ski.saveBest());
     assert.equal(ski.best, 42);
     for (const value of ['NaN', 'Infinity', '-12']) {
       Object.defineProperty(globalThis, 'localStorage', {configurable:true, value:{ getItem: () => value }});
-      ski.loadBest();
-      assert.equal(ski.best, 0);
+      const fresh = createSki();
+      fresh.resetScene();
+      assert.equal(fresh.best, 0);
+      ski.resetScene();
+      assert.equal(ski.best, 42);
     }
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
