@@ -63,4 +63,4 @@ bookmark on the current browser and origin. A shared URL gives another
 player the same route with their own progress.
 
 For embedded scenes, `keepalive`, `fullscreen` and the expanded speed
-range require the 0.2.0 packages.
+range require package version 0.2.0 or later.

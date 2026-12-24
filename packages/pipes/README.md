@@ -8,7 +8,7 @@ form one continuous loop. A final pulse travels around the whole loop.
 At the default speed, the first two ends meet four seconds in.
 
 ```sh
-npm install @screenjoy/pipes@0.2.0
+npm install @screenjoy/pipes@0.2.1
 ```
 
 ```js
@@ -61,5 +61,5 @@ Licensed under MIT. Copyright 2026 Steven Partridge.
 
 ## Browser playback
 
-Version 0.2.0 and hosted browser sources accept `speed="0"` (stop) through
+Version 0.2.0+ and hosted browser sources accept `speed="0"` (stop) through
 `speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).

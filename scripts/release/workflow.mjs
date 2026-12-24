@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assemble, candidate, releaseIdentity, verifiedCandidate } from './candidate.mjs';
+import { published, indexed } from './verify-release.mjs';
 import { registryStatus } from './readiness.mjs';
 
 export function checkRef(env, resolve) {
@@ -37,10 +38,53 @@ export function checkCI({ workflow_runs: runs }, sha) {
   'Wait for the GitHub Actions CI workflow on this main commit to pass before releasing.');
 }
 
-export async function stagePlan(packages, request) {
-  // Resolve the entire list before the first write. A new package has no OIDC binding yet.
-  const statuses = await Promise.all(packages.map(pkg => registryStatus(pkg, request)));
-  return packages.map((pkg, index) => ({ ...pkg, manual: statuses[index] === 'new package' }));
+export const environment = 'cloudflare-production';
+
+export async function publicationPlan(packages, retry, request = fetch) {
+  assert.equal(packages[0]?.name, '@screenjoy/runtime');
+  // Resolve every package before writing anything. On a failed-job retry,
+  // skip only already-published versions with the same bytes and latest tag.
+  return Promise.all(packages.map(async pkg => {
+    if (retry && await published(pkg, request)) {
+      assert(await indexed(pkg, request), 'Published version is not current in both npm indexes: ' + pkg.name);
+      return { pkg, skip: true };
+    }
+    await registryStatus(pkg, request);
+    return { pkg, skip: false };
+  }));
+}
+
+export async function publishPackages(plan, publish, check) {
+  const [runtime, ...scenes] = plan;
+  assert.equal(runtime.pkg.name, '@screenjoy/runtime');
+  if (!runtime.skip) await publish(runtime.pkg);
+  await check('runtime');
+  for (const { pkg, skip } of scenes) {
+    if (!skip) await publish(pkg);
+  }
+  await check('registry');
+}
+
+export function checkPublisher(env) {
+  assert.equal(env.GITHUB_JOB, 'production');
+  assert.equal(env.GITHUB_WORKFLOW_REF,
+    'StevenPartridge/screenjoy/.github/workflows/release.yml@refs/heads/main');
+  assert.match(env.GITHUB_RUN_ATTEMPT, /^[1-9]\d*$/);
+  assert(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'GitHub OIDC required');
+  assert(!env.NPM_TOKEN && !env.NODE_AUTH_TOKEN && !env.NPM_ID_TOKEN && !env.CLOUDFLARE_API_TOKEN,
+    'Use GitHub OIDC only');
+}
+
+function guard(env) {
+  const get = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + env.GITHUB_REPOSITORY + path]));
+  for (const ref of ['heads/main', 'tags/' + env.RELEASE_TAG]) {
+    const { object } = get('/git/ref/' + ref);
+    assert.equal(object.type, 'commit', 'Use a lightweight release tag');
+    assert.equal(object.sha, env.GITHUB_SHA, 'Unexpected remote ref ' + ref);
+  }
+  checkCI(get('/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1&head_sha=' + env.GITHUB_SHA), env.GITHUB_SHA);
+  const endpoint = '/environments/' + environment;
+  checkEnvironment(get(endpoint), get(endpoint + '/deployment-branch-policies'));
 }
 
 async function main(command) {
@@ -48,43 +92,28 @@ async function main(command) {
   checkRef(env, ref => execFileSync('git', ['rev-parse', '--verify', ref], { encoding: 'utf8' }).trim());
   const identity = await releaseIdentity(env.RELEASE_TAG, env.GITHUB_SHA);
   switch (command) {
-    case 'guard': {
-      const get = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + env.GITHUB_REPOSITORY + path]));
-      checkCI(get('/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1&head_sha=' + env.GITHUB_SHA), env.GITHUB_SHA);
-      for (const name of ['npm-production', 'cloudflare-production']) {
-        const endpoint = '/environments/' + name;
-        checkEnvironment(get(endpoint), get(endpoint + '/deployment-branch-policies'));
-      }
+    case 'guard':
+      guard(env);
       break;
-    }
     case 'build': {
       const report = JSON.parse(await readFile('outputs/release/consumer-report.json'));
       const digest = await assemble(candidate, identity, report, 'dist/site');
-      const packages = await stagePlan(report.packages);
+      await publicationPlan(report.packages, false);
       await appendFile(env.GITHUB_OUTPUT, 'manifest=' + digest + '\n');
       await appendFile(env.GITHUB_STEP_SUMMARY, [
         '## ' + env.RELEASE_TAG + ' at ' + identity.commit, '', 'Manifest SHA-256 `' + digest + '`', '',
-        ...packages.map(pkg => '- ' + pkg.name + (pkg.manual ? ' (owner stages first release)' : '') + ' `' + pkg.integrity + '`'), '',
+        ...report.packages.map(pkg => '- ' + pkg.name + ' `' + pkg.integrity + '`'), '',
       ].join('\n'));
       break;
     }
-    case 'stage': {
-      assert.equal(env.GITHUB_JOB, 'stage');
+    case 'publish': {
+      checkPublisher(env);
       const { packages } = await verifiedCandidate();
-      if (env.GITHUB_RUN_ATTEMPT !== '1') {
-        console.log('No automatic restaging on retries. Reconcile outstanding packages manually before registry verification.');
-        break;
-      }
-      assert(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'GitHub OIDC required');
-      assert(!env.NPM_TOKEN && !env.NODE_AUTH_TOKEN && !env.NPM_ID_TOKEN, 'Use GitHub OIDC only');
-      for (const pkg of await stagePlan(packages)) {
-        if (pkg.manual) {
-          console.log('First release requires owner staging of ' + pkg.filename);
-          continue;
-        }
-        execFileSync('npm', ['stage', 'publish', join(candidate, 'npm', pkg.filename),
-          '--registry=https://registry.npmjs.org/', '--access=public', '--ignore-scripts'], { stdio: 'inherit' });
-      }
+      const plan = await publicationPlan(packages, env.GITHUB_RUN_ATTEMPT !== '1');
+      await publishPackages(plan, pkg => {
+        execFileSync('npm', ['publish', join(candidate, 'npm', pkg.filename), '--ignore-scripts',
+          '--access=public', '--registry=https://registry.npmjs.org/'], { stdio: 'inherit' });
+      }, phase => execFileSync('bash', ['scripts/release/check-installed.sh', phase], { stdio: 'inherit' }));
       break;
     }
     case 'verify':

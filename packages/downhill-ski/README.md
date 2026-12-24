@@ -8,7 +8,7 @@ The only dependency is `@screenjoy/runtime`.
 ## Install
 
 ```bash
-npm install @screenjoy/downhill-ski@0.2.0
+npm install @screenjoy/downhill-ski@0.2.1
 ```
 
 ```js
@@ -81,7 +81,7 @@ the lip within half a second of takeoff. Keep steering throughout the jump.
   explicit override. Offscreen and hidden scenes normally pause.
 - Call `restart(seed?)`, `play()` or `pause()` on the element to control a run.
 
-Version 0.2.0 and hosted browser sources support `speed="0"` (stop) through
+Version 0.2.0+ and hosted browser sources support `speed="0"` (stop) through
 `speed="8"`, `keepalive` for background playback, and `fullscreen` for higher
 rendering resolution. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).
 

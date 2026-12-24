@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,8 +7,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { load } from 'js-yaml';
 import { assemble, releaseIdentity, verify } from '../scripts/release/candidate.mjs';
-import { checkCI, checkEnvironment, checkRef, stagePlan } from '../scripts/release/workflow.mjs';
-import { published, verifySite } from '../scripts/release/verify-release.mjs';
+import { checkCI, checkEnvironment, checkRef, checkPublisher, environment, publicationPlan, publishPackages } from '../scripts/release/workflow.mjs';
+import { published, verifySite, waitForRegistry } from '../scripts/release/verify-release.mjs';
 import { root } from '../scripts/release/packages.mjs';
 
 const read = file => readFile(join(root, file), 'utf8');
@@ -21,23 +22,29 @@ test('release is manual, read-only by default and has no credentialed build or a
   assert.equal(workflow.on.workflow_dispatch.inputs.release.default, false);
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(workflow.permissions, { contents: 'read' });
-  const { build, stage, registry, gallery, live } = workflow.jobs;
+  const { build, production, live } = workflow.jobs;
   assert.match(build.if, /!github.event.repository.fork/);
   assert.match(build.if, /github.ref_protected/);
-  assert.equal(stage.if, 'inputs.release');
-  assert.equal(stage.environment, 'npm-production');
-  assert.deepEqual(stage.permissions, { contents: 'read', 'id-token': 'write' });
-  assert.equal(stage.needs, 'build');
-  assert.deepEqual(registry.needs, ['build', 'stage']);
-  assert.deepEqual(gallery.needs, ['build', 'registry']);
-  assert.deepEqual(live.needs, ['build', 'gallery']);
-  assert.equal(gallery.environment.name, 'cloudflare-production');
+  assert.equal(production.if, 'inputs.release');
+  assert.equal(environment, 'cloudflare-production');
+  assert.equal(production.environment.name, environment);
+  assert.equal(production.needs, 'build');
+  assert.deepEqual(live.needs, ['build', 'production']);
+  assert.deepEqual(production.permissions, { actions: 'read', contents: 'read', 'id-token': 'write' });
   const source = JSON.stringify(workflow);
-  assert.doesNotMatch(source, /npm publish|NPM_TOKEN|NODE_AUTH_TOKEN|pull_request_target/);
+  assert.doesNotMatch(source, /npm stage|NPM_TOKEN|NODE_AUTH_TOKEN|pull_request_target/);
   assert.equal(source.match(/secrets\./g)?.length, 1);
-  assert.match(gallery.steps.at(-1).env.CLOUDFLARE_API_TOKEN, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(production.steps.at(-1).env.CLOUDFLARE_API_TOKEN, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.deepEqual(production.steps.slice(-5).map(step => step.run), [
+    'node scripts/release/workflow.mjs guard', 'node scripts/release/workflow.mjs publish',
+    'node scripts/release/workflow.mjs guard', 'node scripts/release/workflow.mjs verify',
+    'bash scripts/release/deploy.sh',
+  ]);
   for (const job of Object.values(workflow.jobs)) {
-    if (job !== stage) assert(!job.permissions?.['id-token']);
+    if (job !== production) {
+      assert(!job.permissions?.['id-token']);
+      assert(!job.environment);
+    }
     assert.equal(job.steps[0].with['persist-credentials'], false);
     for (const step of job.steps) {
       if (step.uses) assert.match(step.uses, /^actions\/[a-z-]+@[0-9a-f]{40}$/);
@@ -55,10 +62,11 @@ test('the upload configuration matches the local site without build hooks or bin
   const config = JSON.parse(await read('wrangler.jsonc'));
   delete config.$schema;
   delete config.build;
+  delete config.routes;
   config.assets.directory = '../../outputs/candidate/site';
   const upload = JSON.parse(await read('scripts/release/wrangler.jsonc'));
   assert.deepEqual(upload, config);
-  assert.deepEqual(Object.keys(upload).sort(), ['assets','compatibility_date','name','preview_urls','routes','workers_dev']);
+  assert.deepEqual(Object.keys(upload).sort(), ['assets','compatibility_date','name','preview_urls','workers_dev']);
   assert.equal(upload.name, 'screenjoy');
 });
 
@@ -109,7 +117,7 @@ test('manifest binds all package bytes, site assets, release identity and file i
     integrity: 'sha512-' + createHash('sha512').update(name).digest('base64'),
   }));
   for (const pkg of packages) await writeFile(join(temp, pkg.filename), pkg.name);
-  for (const file of ['index.html', '404.html', 'licenses.txt', '_headers', 'golf/index.html', 'golf/lab/index.html',
+  for (const file of ['index.html', '404.html', 'licenses.txt', 'robots.txt', '_headers', 'golf/index.html', 'golf/lab/index.html',
     ...packages.slice(1).map(pkg => 'scene/' + pkg.name.split('/')[1] + '/index.html')]) {
     await mkdir(join(site, file, '..'), { recursive: true });
     await writeFile(join(site, file), file);
@@ -132,13 +140,10 @@ test('manifest binds all package bytes, site assets, release identity and file i
   await assert.rejects(verify(directory, identity, digest), /regular files/);
 });
 
-test('only first-time Atlas Quest requires owner staging, registry verification rejects altered bytes', async () => {
-  const [runtime, quest] = identity.names.map(name => ({ name, version: identity.version }));
+test('registry verification rejects missing packages and altered bytes', async () => {
+  const runtime = { name: identity.names[0], version: '0.2.0' };
   const missing = () => Response.json({ error: 'Not found' }, { status: 404 });
-  const existing = () => Response.json({ name: runtime.name, 'dist-tags': {latest:'0.1.0'}, versions: {'0.1.0':{version:'0.1.0'}} });
-  const list = await stagePlan([runtime, quest], async url => url.endsWith('runtime') ? existing() : missing());
-  assert.deepEqual(list.map(pkg => pkg.manual), [false, true]);
-  await assert.rejects(stagePlan([runtime], missing));
+  await assert.rejects(publicationPlan([runtime], false, missing), /HTTP 404/);
   const pkg = { ...runtime, filename: 'screenjoy-runtime-0.2.0.tgz', integrity: 'sha512-example' };
   const dist = { integrity: pkg.integrity, tarball:'https://registry.npmjs.org/@screenjoy/runtime/-/runtime-0.2.0.tgz' };
   assert.equal(await published(pkg, missing), false);
@@ -179,4 +184,124 @@ test('live verification requires one cache lifetime per response even when the b
   await verifySite({ 'assets/site-123.css': digest }, async () => new Response('body', {
     headers: { 'Cache-Control': 'IMMUTABLE,public, max-age=31536000' },
   }));
+});
+
+test('direct publishing is restricted to the production job with GitHub OIDC', () => {
+  const env = {
+    GITHUB_JOB: 'production', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_WORKFLOW_REF: 'StevenPartridge/screenjoy/.github/workflows/release.yml@refs/heads/main',
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'example', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'example',
+  };
+  checkPublisher(env);
+  for (const key of Object.keys(env)) assert.throws(() => checkPublisher({ ...env, [key]: '' }));
+  for (const key of ['NPM_TOKEN', 'NODE_AUTH_TOKEN', 'NPM_ID_TOKEN', 'CLOUDFLARE_API_TOKEN']) {
+    assert.throws(() => checkPublisher({ ...env, [key]: 'unexpected' }));
+  }
+});
+
+const packages = identity.names.map(name => ({
+  name, version: '0.2.0', filename: name.replace('@screenjoy/', 'screenjoy-') + '-0.2.0.tgz',
+  integrity: 'sha512-' + name,
+}));
+
+function fakeRegistry(publishedNames) {
+  return async url => {
+    const pkg = packages.find(p => url.includes(p.name.replace('/', '%2f')));
+    const { name, version, filename, integrity } = pkg;
+    const dist = { integrity, tarball: 'https://registry.npmjs.org/' + name + '/-/' + filename.slice(10) };
+    const present = publishedNames.includes(name);
+    if (url.endsWith('/' + version)) {
+      return present ? Response.json({ name, version, dist }) : new Response(null, { status: 404 });
+    }
+    const latest = present ? version : '0.1.0';
+    return Response.json({ name, 'dist-tags': { latest }, versions: { [latest]: { version: latest, dist } } });
+  };
+}
+
+test('runtime install gates all ten scenes, including Atlas Quest, before registry checks', async () => {
+  const plan = await publicationPlan(packages, false, fakeRegistry([]));
+  const events = [];
+  const publish = pkg => events.push(pkg.name);
+  await publishPackages(plan, publish, phase => events.push(phase));
+  assert.deepEqual(events, [identity.names[0], 'runtime', ...identity.names.slice(1), 'registry']);
+  events.length = 0;
+  await assert.rejects(publishPackages(plan, publish, () => { throw new Error('bad runtime'); }), /bad runtime/);
+  assert.deepEqual(events, [identity.names[0]]);
+  await assert.rejects(publicationPlan(packages, false, fakeRegistry([identity.names.at(-1)])), /already published/);
+});
+
+test('retry verifies published bytes and skips exactly the existing versions', async () => {
+  const request = fakeRegistry(identity.names.slice(0, 3));
+  const plan = await publicationPlan(packages, true, request);
+  const events = [];
+  await publishPackages(plan, pkg => events.push(pkg.name), phase => events.push(phase));
+  assert.deepEqual(events, ['runtime', ...identity.names.slice(3), 'registry']);
+  await assert.rejects(publicationPlan([{ ...packages[0], integrity: 'wrong' }], true, request), /bytes/);
+});
+
+test('wait for both npm indexes after the version endpoint becomes visible', async () => {
+  const request = fakeRegistry(identity.names);
+  let pauses = 0;
+  await waitForRegistry([packages[0]], (url, opts) => {
+    if (!pauses && opts.headers?.accept === 'application/vnd.npm.install-v1+json') return fakeRegistry([])(url);
+    return request(url);
+  }, () => { pauses++; });
+  assert.equal(pauses, 1);
+  await assert.rejects(waitForRegistry([packages[0]], async (url, opts) => {
+    const data = await (await request(url)).json();
+    if (opts.headers) data.versions['0.2.0'].dist.integrity = 'different';
+    return Response.json(data);
+  }), /index bytes/);
+});
+
+test('only a single Cloudflare-managed robots prefix may precede the exact reviewed bytes', async () => {
+  const original = 'User-agent: *\nAllow: /\n';
+  const digest = createHash('sha256').update(original).digest('hex');
+  const prefix = '# Policy\n\n# BEGIN Cloudflare Managed content\n\nUser-agent: *\nContent-Signal: ai-train=no\n' +
+    'Disallow: /private\n# END Cloudflare Managed Content\n\n';
+  const check = (body, file = 'robots.txt') => verifySite({ [file]: digest },
+    () => new Response(body, { headers: { 'Cache-Control': revalidate } }));
+  await check(original);
+  await check(prefix + original);
+  await check(prefix.replaceAll('\n', '\r\n') + original);
+  for (const body of [prefix, prefix + original.trim(), prefix + original + 'x', prefix + prefix + original,
+    'User-agent: *\n' + prefix + original, prefix.replace('BEGIN', 'OTHER') + original,
+    prefix.replace('END', 'OTHER') + original, prefix + 'Disallow: /\n' + original]) {
+    await assert.rejects(check(body), /robots.txt/);
+  }
+  await assert.rejects(check(prefix + original, 'licenses.txt'), /licenses.txt/);
+});
+
+test('Cloudflare deploys exactly the uploaded Worker version and never applies triggers', async t => {
+  const cwd = await mkdtemp(join(tmpdir(), 'screenjoy-rollout-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const bin = join(cwd, 'node_modules/.bin');
+  await mkdir(bin, { recursive: true });
+  const id = '12345678-abcd-4321-abcd-1234567890ab';
+  await writeFile(join(bin, 'wrangler'), `#!/bin/sh
+set -eu
+echo "$*" >> commands
+case "$1 $2" in
+  "deployments list") echo '[{"versions":[{"version_id":"previous","percentage":100}]}]' ;;
+  "versions upload") echo "$RECEIPT" > "$WRANGLER_OUTPUT_FILE_PATH" ;;
+  "versions deploy") test "$3" = "$EXPECTED@100%" ;;
+  *) exit 3 ;;
+esac
+`, { mode: 0o755 });
+  const deploy = receipt => execFileSync('bash', [join(root, 'scripts/release/deploy.sh')], {
+    cwd, stdio: 'pipe',
+    env: {
+      PATH: process.env.PATH, TMPDIR: cwd, RELEASE_TAG: tag, GITHUB_SHA: commit, GITHUB_STEP_SUMMARY: 'summary',
+      CLOUDFLARE_API_TOKEN: 'stub', CLOUDFLARE_ACCOUNT_ID: 'stub', RECEIPT: receipt, EXPECTED: id,
+    },
+  });
+  const receipt = JSON.stringify({ type: 'version-upload', version: 1, worker_name: 'screenjoy', version_id: id });
+  deploy(receipt);
+  for (const bad of ['', receipt.replace('screenjoy', 'other'), receipt.replace(id, 'invalid'), receipt + '\n' + receipt]) {
+    assert.throws(() => deploy(bad));
+  }
+  const log = await readFile(join(cwd, 'commands'), 'utf8');
+  assert.equal(log.split('\n').filter(line => line.startsWith('versions deploy')).length, 1);
+  assert.doesNotMatch(log, /triggers/);
+  assert.match(await readFile(join(cwd, 'summary'), 'utf8'), /Previous version: previous/);
 });

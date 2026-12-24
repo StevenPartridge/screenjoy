@@ -3,7 +3,7 @@
 A window seat in your quarters aboard a starliner. Put a hot drink beside your journals and watch the ship cross interstellar space or settle into a quiet orbit.
 
 ```sh
-npm install @screenjoy/starliner@0.2.0
+npm install @screenjoy/starliner@0.2.1
 ```
 
 ```js
@@ -44,7 +44,7 @@ Attached structures stay fixed while companions drift slowly within a bounded ar
 | --- | --- | --- |
 | `seed` | `2026` | String or number selecting a reproducible seat |
 | `mode` | `ftl` | `cruise` or `ftl`, with a gradual transition during animation |
-| `speed` | `1` | Multiplier from 0 to 8 in 0.2.0 |
+| `speed` | `1` | Multiplier from 0 to 8 since 0.2.0 |
 | `fps` | `30` | Shared runtime frame limit, from 12 to 60 |
 | `paused` | absent | Boolean attribute that freezes the view |
 | `motion` | absent | Set to `allow` to override reduced-motion preferences |
@@ -72,6 +72,6 @@ Licensed under MIT. Copyright 2026 Steven Partridge.
 
 ## Browser playback
 
-Version 0.2.0 and hosted browser sources accept `speed="0"` (stop) through
+Version 0.2.0+ and hosted browser sources accept `speed="0"` (stop) through
 `speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. The latter requests
 a higher pixel budget without entering browser fullscreen. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).

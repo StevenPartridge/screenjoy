@@ -12,7 +12,7 @@ Only the live cells count toward survival and cycle detection.
 ## Install
 
 ```sh
-npm install @screenjoy/game-of-life@0.2.0
+npm install @screenjoy/game-of-life@0.2.1
 ```
 
 ```js
@@ -76,7 +76,7 @@ override reduced motion.
 
 ## Browser playback
 
-Version 0.2.0 includes the fluorescent renderer and direct editing.
+Version 0.2.0+ includes the fluorescent renderer and direct editing.
 It supports `speed="0"` (stop) through `speed="8"`, plus the `keepalive` and
 `fullscreen` boolean attributes.
 See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).

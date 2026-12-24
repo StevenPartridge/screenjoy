@@ -7,8 +7,8 @@ or Vue.
 
 [Source and issues](https://github.com/StevenPartridge/screenjoy) · [MIT license](LICENSE)
 
-This checkout targets **0.2.0** across all ten scenes and the shared runtime.
-Until the packages are published, use the local gallery or build the workspace.
+This checkout targets **0.2.1** across all ten scenes and the shared runtime.
+To try it before publication, use the local gallery or build the workspace.
 See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 
 | Package | Element | Rendering |
@@ -33,7 +33,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.2.0
+npm install @screenjoy/starliner@0.2.1
 ```
 
 ```js

@@ -17,7 +17,7 @@ assert.deepEqual(packageBlockers(plan), []);
 const { all, workspace } = plan;
 const registry = process.argv.includes('--registry');
 if (!registry && !process.argv.includes('--skip-build')) run('npm', ['run', 'build:packages']);
-const output = resolve(root, 'outputs/release');
+const output = registry ? await mkdtemp(join(tmpdir(), 'screenjoy-report-')) : resolve(root, 'outputs/release');
 await mkdir(output, {recursive:true});
 const consumer = await mkdtemp(join(tmpdir(), 'screenjoy-consumer-'));
 async function pack() {
@@ -44,7 +44,7 @@ async function pack() {
 const report = registry ? (await verifiedCandidate()).packages : await pack();
 const dependencies = Object.fromEntries(report.map(p=>[p.name, registry ? p.version : `file:./${p.filename}`]));
 await writeFile(join(consumer,'package.json'), JSON.stringify({name:'screenjoy-installed-consumer',private:true,type:'module',dependencies,devDependencies:{vite:workspace.devDependencies.vite,typescript:workspace.devDependencies.typescript,vue:'3.5.42','@vitejs/plugin-vue':'6.0.8',react:workspace.dependencies.react,'react-dom':workspace.dependencies['react-dom'],'@types/react':workspace.devDependencies['@types/react'],'@types/react-dom':workspace.devDependencies['@types/react-dom']}},null,2));
-run('npm',['install','--ignore-scripts','--no-audit','--no-fund','--package-lock','--registry=https://registry.npmjs.org/'],consumer);
+run('npm',['install','--prefer-online','--ignore-scripts','--no-audit','--no-fund','--package-lock','--registry=https://registry.npmjs.org/'],consumer);
 const installedLock = JSON.parse(await readFile(join(consumer, 'package-lock.json'), 'utf8'));
 const license = await readFile(join(root, 'LICENSE'), 'utf8');
 for (const { name, version, integrity } of report) {
@@ -93,4 +93,4 @@ await writeFile(join(consumer,'package.test.mjs'),testSource);
 run('node',['--test','package.test.mjs'],consumer);
 const reportName = registry ? 'registry-consumer-report.json' : 'consumer-report.json';
 await writeFile(join(output,reportName),JSON.stringify({checkedAt:new Date().toISOString(),consumer,checks:['tarball contents and integrity','matching MIT notices','no workspace symlinks','exact runtime pins and shared runtime instance','Node import without DOM','strict consumer TypeScript', 'Vue SFC and React TSX integration','Vite production build','seven emitted GLBs','installed Golf lifecycle tests'],packages:report},null,2)+'\n');
-console.log(`Passed: ${report.length} installed tarballs at ${workspace.version}, shared runtime, strict types, SSR imports, Vite build, seven GLBs, and Golf lifecycle.\nConsumer: ${consumer}\nReport: outputs/release/${reportName}`);
+console.log(`Passed: ${report.length} installed tarballs at ${workspace.version}, shared runtime, strict types, SSR imports, Vite build, seven GLBs, and Golf lifecycle.\nConsumer: ${consumer}\nReport: ${join(output,reportName)}`);

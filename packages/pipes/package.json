@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/pipes",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A lightweight 3D Pipes screensaver web component.",
   "type": "module",
   "files": [
@@ -27,7 +27,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.2.0",
+    "@screenjoy/runtime": "0.2.1",
     "three": "^0.185.1"
   },
   "license": "MIT",

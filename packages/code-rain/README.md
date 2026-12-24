@@ -9,7 +9,7 @@ Code Rain draws its own katakana, Latin letters, digits and symbols in Canvas
 and density reproduce the same opening frame.
 
 ```sh
-npm install @screenjoy/code-rain@0.2.0
+npm install @screenjoy/code-rain@0.2.1
 ```
 
 ```js
@@ -44,7 +44,7 @@ that preference. Use `motion="allow"` for an explicit override.
 
 ## Browser playback
 
-Version 0.2.0 and hosted browser sources accept `speed="0"` (stop) through
+Version 0.2.0+ and hosted browser sources accept `speed="0"` (stop) through
 `speed="8"`, plus `keepalive` and `fullscreen` boolean attributes. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).
 
 Licensed under MIT. Copyright 2026 Steven Partridge.

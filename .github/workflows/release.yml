@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       release:
-        description: Request protected npm staging and gallery deployment
+        description: Approve direct npm publication and gallery deployment after build review
         type: boolean
         default: false
 
@@ -47,7 +47,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Require passing main CI and protected environments before release
+      - name: Require passing main CI and the protected production environment
         if: inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +66,7 @@ jobs:
       - id: bundle
         run: node scripts/release/workflow.mjs build
       - name: Rehearse the upload with the isolated static configuration
-        run: node_modules/.bin/wrangler deploy --dry-run --config scripts/release/wrangler.jsonc
+        run: node_modules/.bin/wrangler versions upload --dry-run --config scripts/release/wrangler.jsonc
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -75,13 +75,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  stage:
+  production:
+    name: Publish npm packages and deploy the gallery
     needs: build
     if: inputs.release
-    environment: npm-production
+    environment:
+      name: cloudflare-production
+      url: https://screenjoy.didish.art
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
+      actions: read
       contents: read
       id-token: write
     env: &verified
@@ -97,54 +101,25 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
           path: outputs/candidate
-      - name: Verify and stage exact tarballs with OIDC
-        run: node scripts/release/workflow.mjs stage
-
-  registry:
-    needs: [build, stage]
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
-    env: *verified
-    steps:
-      - *checkout
-      - *node
-      - *npm
-      - *download
+      - name: Install the locked Wrangler without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - &recheck
+        name: Recheck main, tag, CI and approval policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/workflow.mjs guard
+      - name: Publish with OIDC, testing runtime before scenes and all installs before deployment
+        run: node scripts/release/workflow.mjs publish
+      - *recheck
       - run: node scripts/release/workflow.mjs verify
-      - name: Wait for MFA approvals and test clean registry installs
-        run: node scripts/release/verify-release.mjs registry
-
-  gallery:
-    needs: [build, registry]
-    environment:
-      name: cloudflare-production
-      url: https://screenjoy.didish.art
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env: *verified
-    steps:
-      - *checkout
-      - *node
-      - *npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - *download
-      - run: node scripts/release/workflow.mjs verify
-      - name: Record prior versions and upload only verified static files
+      - name: Roll out verified assets without changing triggers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          : "${CLOUDFLARE_API_TOKEN:?Missing environment secret}"
-          : "${CLOUDFLARE_ACCOUNT_ID:?Missing environment variable}"
-          config=scripts/release/wrangler.jsonc
-          node_modules/.bin/wrangler deployments list --config "$config" --json |
-            jq -er 'sort_by(.created_on) | last | .versions[] | "Previous version: \(.version_id) (\(.percentage)%)"' >> "$GITHUB_STEP_SUMMARY"
-          node_modules/.bin/wrangler deploy --config "$config"
+        run: bash scripts/release/deploy.sh
 
   live:
-    needs: [build, gallery]
+    needs: [build, production]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env: *verified
