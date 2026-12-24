@@ -7,7 +7,7 @@ Look for the revolving sails at Honeyhill, falling blossoms at Petal Falls, chal
 ## Install and embed
 
 ```sh
-npm install @screenjoy/pocket-golf@0.2.1
+npm install @screenjoy/pocket-golf@0.2.2
 ```
 
 ```js

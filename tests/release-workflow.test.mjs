@@ -201,15 +201,16 @@ test('direct publishing is restricted to the production job with GitHub OIDC', (
 
 const packages = identity.names.map(name => ({
   name, version: '0.2.0', filename: name.replace('@screenjoy/', 'screenjoy-') + '-0.2.0.tgz',
-  integrity: 'sha512-' + name,
+  integrity: 'sha512-' + createHash('sha512').update(name).digest('base64'),
 }));
 
 function fakeRegistry(publishedNames) {
   return async url => {
-    const pkg = packages.find(p => url.includes(p.name.replace('/', '%2f')));
+    const pkg = packages.find(p => decodeURIComponent(url).includes(p.name));
     const { name, version, filename, integrity } = pkg;
     const dist = { integrity, tarball: 'https://registry.npmjs.org/' + name + '/-/' + filename.slice(10) };
     const present = publishedNames.includes(name);
+    if (url === dist.tarball) return present ? new Response(name) : new Response(null, { status: 404 });
     if (url.endsWith('/' + version)) {
       return present ? Response.json({ name, version, dist }) : new Response(null, { status: 404 });
     }
@@ -252,6 +253,76 @@ test('wait for both npm indexes after the version endpoint becomes visible', asy
     if (opts.headers) data.versions['0.2.0'].dist.integrity = 'different';
     return Response.json(data);
   }), /index bytes/);
+});
+
+test('a seven-minute tarball delay stays inside the same approval for runtime and scenes', async () => {
+  const request = fakeRegistry(identity.names);
+  const plan = await publicationPlan(packages, false, fakeRegistry([]));
+  const writes = [];
+  const downloads = [];
+  await publishPackages(plan, pkg => writes.push(pkg.name), async phase => {
+    const runtime = phase === 'runtime';
+    const delayed = runtime ? 'runtime' : 'atlas-quest';
+    let elapsed = 0;
+    await waitForRegistry(runtime ? packages.slice(0, 1) : packages, (url, opts) => {
+      if (url.endsWith('.tgz')) {
+        assert.equal(opts.redirect, 'error');
+        assert.equal(opts.cache, 'no-store');
+        assert(opts.signal instanceof AbortSignal);
+        if (url.endsWith('/' + delayed + '-0.2.0.tgz') && elapsed < 420_000) {
+          assert.equal(writes.length, runtime ? 1 : packages.length);
+          return new Response(null, { status: 404 });
+        }
+        downloads.push(url);
+      }
+      return request(url);
+    }, ms => { elapsed += ms; });
+    assert(elapsed >= 420_000);
+  });
+  assert.deepEqual(writes, identity.names);
+  assert.equal(downloads.length, packages.length + 1);
+  assert.equal(new Set(downloads).size, packages.length);
+});
+
+test('an unavailable tarball times out and identifies the blocked package', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const request = fakeRegistry(identity.names);
+  const missing = url => url.endsWith('.tgz') ? new Response(null, { status: 404 }) : request(url);
+  await assert.rejects(waitForRegistry([packages[0]], missing, ms => t.mock.timers.tick(ms)),
+    /timed out.*@screenjoy\/runtime.*tarball/);
+  assert.equal(Date.now(), 12 * 60_000);
+});
+
+test('unexpected tarball bytes, redirects and denied requests fail without retries', async () => {
+  const request = fakeRegistry(identity.names);
+  for (const [status, message] of [[200, /tarball integrity/], [302, /302/], [403, /403/]]) {
+    await assert.rejects(waitForRegistry([packages[0]], url => url.endsWith('.tgz')
+      ? new Response('unexpected', { status }) : request(url), () => assert.fail('unexpected retry')), message);
+  }
+});
+
+test('npm install can see a different cache, but only an exact release tarball 404 is retried', async () => {
+  const request = fakeRegistry(identity.names);
+  const tarball = 'https://registry.npmjs.org/@screenjoy/runtime/-/runtime-0.2.0.tgz';
+  const failure = (url, code = 'E404') => Object.assign(new Error('install failed'), {
+    stderr: 'npm error code ' + code + '\nnpm error 404 Not Found - GET ' + url + ' - Not found',
+  });
+  let attempts = 0;
+  let pauses = 0;
+  await waitForRegistry(packages, request, () => { pauses++; }, () => {
+    if (++attempts === 1) throw failure(tarball);
+    if (attempts === 2) {
+      const noDetail = failure(tarball);
+      noDetail.stderr = noDetail.stderr.replace(' - Not found', '\r\n');
+      throw noDetail;
+    }
+  });
+  assert.equal(attempts, 3);
+  assert.equal(pauses, 2);
+  for (const error of [failure(tarball + '.other'), failure(tarball, 'EINTEGRITY'), failure('https://example.org/file.tgz')]) {
+    await assert.rejects(waitForRegistry(packages, request, () => assert.fail('unexpected retry'),
+      () => { throw error; }), error);
+  }
 });
 
 test('only a single Cloudflare-managed robots prefix may precede the exact reviewed bytes', async () => {

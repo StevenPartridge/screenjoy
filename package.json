@@ -1,6 +1,6 @@
 {
   "name": "screenjoy-workspace",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "workspaces": [
     "packages/*"
@@ -32,16 +32,16 @@
     "cloudflare:deploy": "WRANGLER_LOG_PATH=.wrangler/logs wrangler deploy --config wrangler.jsonc"
   },
   "dependencies": {
-    "@screenjoy/atlas-quest": "0.2.1",
-    "@screenjoy/brick-maze": "0.2.1",
-    "@screenjoy/code-rain": "0.2.1",
-    "@screenjoy/downhill-ski": "0.2.1",
-    "@screenjoy/fishtank": "0.2.1",
-    "@screenjoy/fractal-generator": "0.2.1",
-    "@screenjoy/game-of-life": "0.2.1",
-    "@screenjoy/pipes": "0.2.1",
-    "@screenjoy/pocket-golf": "0.2.1",
-    "@screenjoy/starliner": "0.2.1",
+    "@screenjoy/atlas-quest": "0.2.2",
+    "@screenjoy/brick-maze": "0.2.2",
+    "@screenjoy/code-rain": "0.2.2",
+    "@screenjoy/downhill-ski": "0.2.2",
+    "@screenjoy/fishtank": "0.2.2",
+    "@screenjoy/fractal-generator": "0.2.2",
+    "@screenjoy/game-of-life": "0.2.2",
+    "@screenjoy/pipes": "0.2.2",
+    "@screenjoy/pocket-golf": "0.2.2",
+    "@screenjoy/starliner": "0.2.2",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

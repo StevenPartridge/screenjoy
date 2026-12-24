@@ -9,7 +9,7 @@ Code Rain draws its own katakana, Latin letters, digits and symbols in Canvas
 and density reproduce the same opening frame.
 
 ```sh
-npm install @screenjoy/code-rain@0.2.1
+npm install @screenjoy/code-rain@0.2.2
 ```
 
 ```js

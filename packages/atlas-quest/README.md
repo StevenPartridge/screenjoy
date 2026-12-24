@@ -8,7 +8,7 @@ reveals an explanation. Choose **Pass through** when you’re ready to walk on.
 Use a bundler such as Vite to resolve the package import.
 
 ```sh
-npm install @screenjoy/atlas-quest@0.2.1
+npm install @screenjoy/atlas-quest@0.2.2
 ```
 
 ```js

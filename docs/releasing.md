@@ -49,8 +49,11 @@ Provision any new package separately before adding it to this workflow.
    Only the snapshot contents belong in the public repository. Never push the
    private checkout's history or upload the reports, which contain local paths.
    Review the diff against public main in a separate clone. Preserve unrelated
-   upstream work and use the chosen public author identity. Rebuild and verify
-   that exact public source before approving public artifacts.
+   upstream work. Set `git config --local user.email` in the public clone to
+   the GitHub no-reply address shown in [email settings](https://github.com/settings/emails).
+   Check both author and committer locally with `git log --format='%h %ae %ce' origin/main..HEAD`
+   before pushing. Rebuild and verify that exact public source before approving
+   public artifacts.
 
 The exporter checks eligible paths against the Git index. Review new files
 before tracking them and resolve any unexpected missing or untracked files.
@@ -69,6 +72,10 @@ chat, source, artifacts, repository-wide secrets or pull request jobs.
 
 ### GitHub
 
+- The person merging the PR must enable [Keep my email addresses private](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)
+  under **Settings → Emails**. This is an account-wide setting. The public
+  clone's Git configuration cannot control GitHub's merge identity. Enable
+  **Block command line pushes that expose my email** for additional protection.
 - Protect `main` with required reviews and the CI `verify` check. Require
   review for workflows, release scripts and lockfile changes. Restrict release
   tag creation to maintainers and block updates and deletion of `v*` tags.
@@ -109,8 +116,12 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
 
 ## Run an approved release
 
-1. Once authorized, merge the sanitized source. Wait for CI on main and
-   create the matching lightweight tag on that commit. Keep main fixed.
+1. Once authorized, confirm the merging account uses GitHub no-reply and
+   merge the sanitized source. Verify the merge author and committer locally
+   after fetching main. Expect a GitHub no-reply author and a no-reply or
+   GitHub web committer. Stop on unexpected addresses and keep them out of
+   public logs. Wait for CI on main and create the matching lightweight tag
+   on that commit. Keep main fixed.
    In **Actions → Screenjoy release → Run workflow** choose **main** and
    enter that tag. Leave the release checkbox off for rehearsal. The build
    tests packages, checks npm version availability, dry-runs the static
@@ -124,8 +135,9 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
    authority for the gallery. No npm passkey is needed during a routine run.
 4. The job rechecks policy, verifies every file, checks the full package
    list for collisions and directly publishes the runtime tarball. It waits
-   for both npm index formats and the version endpoint, then installs and
-   tests the runtime before publishing the scenes. The full clean consumer
+   for the version endpoint, both npm index formats and a successful download
+   with the reviewed SHA-512 digest. It installs and tests the runtime before
+   publishing the scenes, then checks all eleven downloads. The full clean consumer
    test checks the registry versions, integrities, types, SSR, bundling and
    shared runtime. Install tests run in disposable containers with read-only
    inputs and no release credentials.
@@ -136,6 +148,11 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
 
 ## Recovery
 
+- Each install phase retries pending downloads every 15 seconds with a shared
+  12-minute wait budget. An install-time 404 for the exact release tarball also
+  returns to the download check. These retries stay in the approved job and
+  never repeat a publish. If the wait expires, check the named packages before
+  retrying the job.
 - Stop on any conflicting npm version or unexpected integrity. Never
   overwrite a published version. If needed, deprecate the bad release and
   prepare a corrected version.

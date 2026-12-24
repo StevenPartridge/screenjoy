@@ -149,7 +149,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
     );
   const size = name === "golf" ? "aspect-ratio: 1;" : name === "quest" ? "height: 480px;" : "height: 360px;";
   const snippet = [
-    `npm install ${pkg}@0.2.1`,
+    `npm install ${pkg}@0.2.2`,
     "",
     `import "${pkg}";`,
     "",
