@@ -14,7 +14,7 @@ direction and speed at which neighboring orbits separate.
 ## Install
 
 ```sh
-npm install @screenjoy/fractal-generator@0.2.0
+npm install @screenjoy/fractal-generator@0.2.1
 ```
 
 Import the package in a client entry point using a bundler such as Vite.
@@ -65,7 +65,7 @@ WebGL context resumes from the same shot once restored.
 
 ## Browser playback
 
-Version 0.2.0 and hosted browser sources accept speeds from `0` (stop)
+Version 0.2.0+ and hosted browser sources accept speeds from `0` (stop)
 through `8`, plus the boolean attributes `keepalive` and `fullscreen`. See the
 [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md) for OBS settings.
 

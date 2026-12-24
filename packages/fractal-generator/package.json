@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/fractal-generator",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A fluid, deterministic fractal screensaver web component.",
   "type": "module",
   "files": [
@@ -27,7 +27,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.2.0"
+    "@screenjoy/runtime": "0.2.1"
   },
   "license": "MIT",
   "publishConfig": {

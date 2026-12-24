@@ -87,10 +87,10 @@ test('public npm preflight distinguishes free, used, withdrawn and outdated vers
   await assert.rejects(registryStatus(candidate, async () => Response.json(registry('0.10.0'))), /newer than/);
 });
 
-test('only a public npm package-not-found response for new Atlas Quest is accepted', async () => {
+test('all packages including Atlas Quest must already exist on npm', async () => {
   const absent = async () => Response.json({ error: 'Not found' }, { status: 404 });
-  const firstRelease = { ...candidate, name: quest };
-  assert.equal(await registryStatus(firstRelease, absent), 'new package');
+  const atlas = { ...candidate, name: quest };
+  await assert.rejects(registryStatus(atlas, absent), /HTTP 404/);
   await assert.rejects(registryStatus(candidate, absent), /HTTP 404/);
   for (const request of [
     async () => Response.json({ error: 'unknown' }, { status: 404 }),
@@ -99,6 +99,6 @@ test('only a public npm package-not-found response for new Atlas Quest is accept
     async () => Response.json(registry('0.1.0')),
     async () => { throw new Error('timeout'); },
   ]) {
-    await assert.rejects(registryStatus(firstRelease, request));
+    await assert.rejects(registryStatus(atlas, request));
   }
 });

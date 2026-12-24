@@ -6,7 +6,7 @@ stained glass, tiled stars and sundials. Look back to see the moon rise
 over the other side of the maze.
 
 ```sh
-npm install @screenjoy/brick-maze@0.2.0
+npm install @screenjoy/brick-maze@0.2.1
 ```
 
 ```js
@@ -45,7 +45,7 @@ walk. Remove the attribute or set the property to `false` to resume.
 
 ## Browser playback
 
-Version 0.2.0 and hosted browser scenes support `speed` from −8 to 8
+Version 0.2.0+ and hosted browser scenes support `speed` from −8 to 8
 with a default of 1. At 1×, the camera travels one cell every two seconds
 on a straight path. A negative speed looks back along the same route.
 Zero freezes the current view. Use the boolean `keepalive` and

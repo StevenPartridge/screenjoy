@@ -3,7 +3,6 @@
   "compatibility_date": "2026-09-16",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "screenjoy.didish.art", "custom_domain": true }],
   "assets": {
     "directory": "../../outputs/candidate/site",
     "html_handling": "drop-trailing-slash",

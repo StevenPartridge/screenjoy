@@ -169,7 +169,7 @@ test("every gallery selection has a stable server-rendered URL and usable window
     assert.match(html, /Customize/);
     assert.match(html, /Copy source URL/);
     const slug = packageByTag[tag] ?? tag;
-    assert.ok(html.includes(`npm install @screenjoy/${slug}@0.2.0`));
+    assert.ok(html.includes(`npm install @screenjoy/${slug}@0.2.1`));
     assert.ok(html.includes(`import &quot;@screenjoy/${slug}&quot;`));
     const navigation = html.match(/<nav [^>]*aria-label="Choose a scene"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
     assert.equal(navigation.match(/href="\/\?saver=\w+#demo"/g)?.length, 10);
@@ -188,7 +188,7 @@ test("shared gallery links update the live scene, installation example, and sour
   assert.match(quest, /<atlas-quest[^>]*seed="872"[^>]*speed="0.50"/);
   assert.match(quest, /scene\/atlas-quest\?seed=872&amp;speed=0.5/);
   assert.match(quest, /No time limit/);
-  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.2\.0/);
+  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.2\.1/);
   const defaultMaze = await (await render("/?saver=maze")).text();
   assert.match(defaultMaze, /<brick-maze[^>]*seed="1995"[^>]*speed="1.00"/);
   assert.match(defaultMaze, /scene\/brick-maze\?seed=1995&amp;speed=1&amp;/);

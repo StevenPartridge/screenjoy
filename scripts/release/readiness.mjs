@@ -71,9 +71,6 @@ export function configBlockers(config, all) {
 export async function registryStatus({ name, version }, request = fetch) {
   const url = 'https://registry.npmjs.org/' + name.replace('/', '%2f');
   const response = await request(url, { signal: AbortSignal.timeout(10_000), redirect: 'error' });
-  if (response.status === 404 && name === '@screenjoy/atlas-quest' && (await response.json())?.error === 'Not found') {
-    return 'new package';
-  }
   if (response.status !== 200) throw new Error(`npm registry returned HTTP ${response.status}`);
   const data = await response.json();
   const latest = data?.['dist-tags']?.latest;

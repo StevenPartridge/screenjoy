@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.2.1 — 2026-12-24
+
+- All ten scenes pin runtime 0.2.1. Scene behavior and public APIs are unchanged.
+- After one protected approval, the release workflow publishes directly to npm
+  via trusted publishing, verifies the packages, then rolls out the gallery.
+
+## 0.2.0 — 2026-12-24
 
 - All ten scenes pin the matching 0.2.0 runtime. Upgrade them together.
   The new speed controls use `normalizeSpeed`, which is absent in runtime 0.1.0.

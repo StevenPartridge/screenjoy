@@ -13,7 +13,7 @@ motion. The channel narrows on phones and
 widens in panoramic windows while the fish keep their proportions.
 
 ```sh
-npm install @screenjoy/fishtank@0.2.0
+npm install @screenjoy/fishtank@0.2.1
 ```
 
 ```js
@@ -140,5 +140,5 @@ Licensed under MIT. Copyright 2026 Steven Partridge.
 
 ## Browser playback
 
-The expanded speed range, `keepalive` and `fullscreen` apply to version 0.2.0
+The expanded speed range, `keepalive` and `fullscreen` apply to version 0.2.0+
 and hosted playback. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).

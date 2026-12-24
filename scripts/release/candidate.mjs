@@ -59,7 +59,7 @@ async function inventory(directory, { version, commit, names }) {
     assert.match(asset, /(?:^_headers$|\.(?:html|js|css|glb|png|svg|ico|txt|woff2)$)/);
     site[asset] = hash(await readFile(join(directory, path)));
   }
-  for (const file of ['index.html', '404.html', '_headers', 'licenses.txt', 'release.txt', 'golf/index.html',
+  for (const file of ['index.html', '404.html', '_headers', 'licenses.txt', 'robots.txt', 'release.txt', 'golf/index.html',
     'golf/lab/index.html', ...names.slice(1).map(name => 'scene/' + name.split('/')[1] + '/index.html')]) {
     assert(site[file], 'Missing ' + file);
   }

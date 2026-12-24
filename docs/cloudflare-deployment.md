@@ -1,6 +1,6 @@
 # Screenjoy on Cloudflare
 
-Production hostname: **[screenjoy.didish.art](https://screenjoy.didish.art)**. The custom domain is managed in `wrangler.jsonc`.
+Production hostname: **[screenjoy.didish.art](https://screenjoy.didish.art)**. The root `wrangler.jsonc` provisions the custom domain. Routine releases leave it in place.
 
 The gallery uses **Workers Static Assets**. Cloudflare serves static HTML, JavaScript and local assets. The deployment has no server-side rendering, database bindings or client-side credentials.
 
@@ -29,17 +29,30 @@ Verify the home page, every scene via `/?saver=…`, Starliner seed/mode/speed l
 
 1. Sign in to your own account with `npx wrangler login`. If using a scoped Cloudflare API token instead, supply it through your environment or the hosting provider's secret settings, never this repository. `NPM_TOKEN` is not used for site deployments; all packages are public or built from the workspace.
 2. Run `npx wrangler whoami` and confirm the intended account. If you belong to multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` locally to choose the right one.
-3. Run `npm run cloudflare:deploy`. The stable Worker name is `screenjoy`. This builds and verifies the site before upload. It attaches `screenjoy.didish.art` as a Custom Domain. Both `workers.dev` and preview URLs are disabled.
+3. For explicit domain provisioning only, run `npm run cloudflare:deploy` with the required zone permissions. The stable Worker name is `screenjoy`. This builds and verifies the site before upload. It attaches `screenjoy.didish.art` as a Custom Domain. Both `workers.dev` and preview URLs are disabled.
 4. Wrangler provisions the Custom Domain automatically in the active `didish.art` zone. Cloudflare manages its DNS and TLS. If a different service already owns the hostname, stop and review that conflict before replacing it.
 5. Check the new HTTPS URL, switching scenes, dragging/expanding the demo, copying an install example, and opening shared Starliner/Golf links in a fresh tab. Try a narrow mobile screen and reduced motion. Check `/missing-page` returns 404 and Fishtank loads its seven bundled models without cross-origin requests.
 
-The config declares the single `screenjoy.didish.art` Custom Domain so future deployments preserve the intended hostname. Keep the Worker name stable. The public hostname also appears in canonical and social-image URLs; account identifiers and credentials stay outside the source and browser bundle. If changing domains, update both the Wrangler route and the metadata in `site/index.html` and `scripts/site/build.mjs`.
+The config declares the single `screenjoy.didish.art` Custom Domain for initial provisioning. Keep the Worker name stable. The public hostname also appears in canonical and social-image URLs; account identifiers and credentials stay outside the source and browser bundle. If changing domains, update both the Wrangler route and the metadata in `site/index.html` and `scripts/site/build.mjs`.
 
 ## Later deployments and CI
 
 GitHub CI checks the static build and Wrangler dry run without Cloudflare credentials. For a release use the [protected GitHub Actions workflow](releasing.md#github-actions-owner-setup). Disable other production triggers to avoid bypassing approval.
 
-The release job uses [the upload configuration](../scripts/release/wrangler.jsonc) with the same Worker, domain and routing as the local config. Its only input is the verified candidate site. It has no build command. The job records the previous version IDs before uploading. A separate job checks every served file against the release manifest, including the version and commit in `/release.txt`. Disable HTML rewriting and script injection for this site so that those hashes remain meaningful.
+A single **cloudflare-production** review covers npm and Cloudflare. After
+registry verification, the job uses [the upload configuration](../scripts/release/wrangler.jsonc)
+with the verified candidate site, no build command and no routes. It records
+prior versions, runs `wrangler versions upload`, reads the exact Worker version
+ID from Wrangler’s structured receipt, and runs `wrangler versions deploy`
+at 100% for that ID. The workflow leaves triggers, the custom domain and DNS
+alone. See [version deployments](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/).
+
+The live job checks every served file against the release manifest, including
+the version and commit in `/release.txt`. Keep HTML rewriting and script
+injection disabled. Only `robots.txt` may have a single leading
+[Cloudflare-managed policy](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/).
+The verifier recognizes the delimited policy and comment preamble and
+requires the original bytes after it to match the release hash exactly.
 
 The release verifier checks that each response has a single cache lifetime. Hashed JavaScript, CSS, and models under `/assets/` may be cached for a year. All other files, including HTML and `/release.txt`, require revalidation on every request. There is no service worker to pin users to an old release, no analytics integration, and no third-party font or image service. Verify `/licenses.txt` and **About → Clear saved data** in a temporary browser profile.
 
