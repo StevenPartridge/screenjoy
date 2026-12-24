@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { verifiedCandidate } from './candidate.mjs';
+import { installFromRegistry } from './verify-release.mjs';
 import { root } from './packages.mjs';
 import { packageBlockers, releasePlan } from './readiness.mjs';
 
@@ -44,7 +45,8 @@ async function pack() {
 const report = registry ? (await verifiedCandidate()).packages : await pack();
 const dependencies = Object.fromEntries(report.map(p=>[p.name, registry ? p.version : `file:./${p.filename}`]));
 await writeFile(join(consumer,'package.json'), JSON.stringify({name:'screenjoy-installed-consumer',private:true,type:'module',dependencies,devDependencies:{vite:workspace.devDependencies.vite,typescript:workspace.devDependencies.typescript,vue:'3.5.42','@vitejs/plugin-vue':'6.0.8',react:workspace.dependencies.react,'react-dom':workspace.dependencies['react-dom'],'@types/react':workspace.devDependencies['@types/react'],'@types/react-dom':workspace.devDependencies['@types/react-dom']}},null,2));
-run('npm',['install','--prefer-online','--ignore-scripts','--no-audit','--no-fund','--package-lock','--registry=https://registry.npmjs.org/'],consumer);
+if (registry) await installFromRegistry(report, consumer);
+else run('npm',['install','--prefer-online','--ignore-scripts','--no-audit','--no-fund','--package-lock','--registry=https://registry.npmjs.org/'],consumer);
 const installedLock = JSON.parse(await readFile(join(consumer, 'package-lock.json'), 'utf8'));
 const license = await readFile(join(root, 'LICENSE'), 'utf8');
 for (const { name, version, integrity } of report) {

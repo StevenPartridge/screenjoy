@@ -9,6 +9,7 @@ import { verifiedCandidate } from './candidate.mjs';
 
 const registry = 'https://registry.npmjs.org/';
 const options = () => ({ signal: AbortSignal.timeout(15_000), redirect: 'error', cache: 'no-store' });
+const tarballURL = pkg => registry + pkg.name + '/-/' + pkg.filename.replace(/^screenjoy-/, '');
 
 export async function published(pkg, request = fetch) {
   const response = await request(registry + pkg.name.replace('/', '%2f') + '/' + pkg.version, options());
@@ -18,7 +19,7 @@ export async function published(pkg, request = fetch) {
   assert.equal(data.name, pkg.name);
   assert.equal(data.version, pkg.version);
   assert.equal(data.dist?.integrity, pkg.integrity, 'Unexpected registry bytes for ' + pkg.name);
-  assert.equal(data.dist.tarball, registry + pkg.name + '/-/' + pkg.filename.replace(/^screenjoy-/, ''));
+  assert.equal(data.dist.tarball, tarballURL(pkg));
   return true;
 }
 
@@ -35,29 +36,71 @@ export async function indexed(pkg, request = fetch) {
     if (!entry) return false;
     assert.equal(entry.version, pkg.version);
     assert.equal(entry.dist?.integrity, pkg.integrity, 'Unexpected registry index bytes for ' + pkg.name);
+    assert.equal(entry.dist.tarball, tarballURL(pkg));
     if (data['dist-tags']?.latest !== pkg.version) return false;
   }
   return true;
 }
 
-export async function waitForRegistry(packages, request = fetch, pause = delay) {
-  const waiting = new Set(packages);
-  for (let attempt = 0; attempt < 30; attempt++) {
-    for (const pkg of waiting) {
-      if (await published(pkg, request) && await indexed(pkg, request)) waiting.delete(pkg);
-    }
-    if (!waiting.size) return;
-    console.log('Waiting for npm indexes: ' + [...waiting].map(pkg => pkg.name).join(', '));
-    await pause(10000);
+// A version can be current in both indexes while its tarball still returns 404.
+async function pendingDownload(pkg, request) {
+  if (!await published(pkg, request)) return 'version';
+  if (!await indexed(pkg, request)) return 'indexes';
+  const response = await request(tarballURL(pkg), options());
+  if ([404, 408, 429, 500, 502, 503, 504].includes(response.status)) {
+    await response.body?.cancel();
+    return 'tarball HTTP ' + response.status;
   }
-  throw new Error('npm propagation timed out. Check the registry before retrying failed jobs.');
+  assert.equal(response.status, 200, pkg.name + ' tarball HTTP ' + response.status);
+  const hash = createHash('sha512');
+  for await (const chunk of response.body) hash.update(chunk);
+  assert.equal('sha512-' + hash.digest('base64'), pkg.integrity, 'Unexpected tarball integrity for ' + pkg.name);
+}
+
+export async function waitForRegistry(packages, request = fetch, pause = delay, install) {
+  // One shared budget per install phase, leaving time for rollout in the 45-minute job.
+  const deadline = Date.now() + 12 * 60_000;
+  const waiting = new Map(packages.map(pkg => [pkg, 'version']));
+  while (waiting.size) {
+    await Promise.all([...waiting.keys()].map(async pkg => {
+      const reason = await pendingDownload(pkg, request);
+      if (reason) waiting.set(pkg, reason);
+      else waiting.delete(pkg);
+    }));
+    if (!waiting.size) {
+      // npm can hit a different cache from fetch. Only retry a 404 for an exact
+      // candidate URL. Never retry unrelated dependencies or verification errors.
+      try {
+        return await install?.();
+      } catch (error) {
+        const stderr = error.stderr ?? '';
+        if (!stderr.includes('npm error code E404')) throw error;
+        // npm omits the trailing detail when the registry returns an empty 404.
+        const url = stderr.match(/404 Not Found - GET (\S+)(?: -|$)/m)?.[1];
+        const missing = packages.find(pkg => tarballURL(pkg) === url);
+        if (!missing) throw error;
+        waiting.set(missing, 'tarball HTTP 404 during install');
+      }
+    }
+    const pending = [...waiting].map(([pkg, reason]) => pkg.name + ' (' + reason + ')').join(', ');
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('npm propagation timed out for ' + pending + '. Check the registry before retrying failed jobs.');
+    console.log('Waiting for npm: ' + pending);
+    await pause(Math.min(15_000, remaining));
+  }
+}
+
+export async function installFromRegistry(packages, cwd, specs = []) {
+  await waitForRegistry(packages, fetch, delay, () => execFileSync('npm', [
+    'install', '--prefer-online', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--package-lock', '--registry=' + registry, ...specs,
+  ], { cwd, encoding: 'utf8', stdio: ['ignore', 'inherit', 'pipe'] }));
 }
 
 async function verifyRuntime(runtime) {
   const cwd = await mkdtemp(join(tmpdir(), 'screenjoy-runtime-'));
   await writeFile(join(cwd, 'package.json'), '{"private":true}');
-  execFileSync('npm', ['install', '--prefer-online', '--ignore-scripts', '--no-audit', '--no-fund',
-    '--registry=' + registry, runtime.name + '@' + runtime.version], { cwd, stdio: 'inherit' });
+  await installFromRegistry([runtime], cwd, [runtime.name + '@' + runtime.version]);
   const lock = JSON.parse(await readFile(join(cwd, 'package-lock.json')));
   assert.equal(lock.packages['node_modules/' + runtime.name].integrity, runtime.integrity);
   execFileSync('node', ['--input-type=module', '-e', `
@@ -108,10 +151,8 @@ export async function verifySite(site, request = fetch) {
 if (process.argv[1] === import.meta.filename) {
   const { packages, site } = await verifiedCandidate();
   if (process.argv[2] === 'runtime') {
-    await waitForRegistry([packages[0]]);
     await verifyRuntime(packages[0]);
   } else if (process.argv[2] === 'registry') {
-    await waitForRegistry(packages);
     execFileSync('node', ['scripts/release/consumer.mjs', '--registry'], { stdio: 'inherit' });
   } else if (process.argv[2] === 'site') {
     for (let attempt = 1; ; attempt++) {

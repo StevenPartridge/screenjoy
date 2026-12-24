@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-24
+
+- All ten scenes pin runtime 0.2.2. Scene behavior and public APIs are unchanged.
+- The release workflow checks npm tarball integrity before installation and
+  retries delayed downloads within the approved job without republishing.
+- The release guide now covers GitHub email privacy for commits and merges.
+
 ## 0.2.1 — 2026-12-24
 
 - All ten scenes pin runtime 0.2.1. Scene behavior and public APIs are unchanged.

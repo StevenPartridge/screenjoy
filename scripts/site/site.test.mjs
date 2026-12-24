@@ -174,7 +174,7 @@ test('the gallery serves local artwork and type and links to each live component
     assert.ok(html.includes(`href="/?saver=${scene.gallery}#demo"`));
     const selected = render(`/?saver=${scene.gallery}`);
     assert.ok(selected.includes(`import &quot;@screenjoy/${scene.slug}&quot;`));
-    assert.ok(selected.includes(`npm install @screenjoy/${scene.slug}@0.2.1`), scene.slug);
+    assert.ok(selected.includes(`npm install @screenjoy/${scene.slug}@0.2.2`), scene.slug);
     assert.ok(selected.includes(`/scene/${scene.slug}?`));
     assert.ok(selected.includes('aria-label="Share scene"'));
   }
