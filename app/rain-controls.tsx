@@ -1,28 +1,10 @@
-import { choices, palettes, type RainSettings } from "@screenjoy/code-rain/settings";
+import { shuffleRain, choices, palettes, type RainSettings } from "@screenjoy/code-rain/settings";
 import type { CodeRainElement } from "@screenjoy/code-rain/element";
 import type { Settings } from "./gallery";
 import { Icon } from "./icons";
 import { rainGroups } from "./scene-config";
 
 export type RainGroup = keyof typeof rainGroups;
-
-// Keep the user's playback rate, brightness and hidden messages intact.
-// Store the actual settings so the result is editable and shareable.
-function shuffle() {
-  const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)];
-  return {
-    seed: String(Math.floor(Math.random() * 1000000)),
-    mode: pick(choices.mode),
-    palette: pick(choices.palette),
-    glyphs: pick(choices.glyphs),
-    flow: pick(choices.flow),
-    size: pick(["0.75", "0.9", "1", "1.15", "1.35", "1.5"]),
-    density: pick(["0.55", "0.7", "0.85", "1", "1.15"]),
-    trail: pick(["0.45", "0.75", "1", "1.25", "1.65"]),
-    glow: pick(["0", "0.5", "0.85", "1", "1.3", "1.6"]),
-    mutation: pick(["0", "0.5", "1", "1.5", "2", "3"]),
-  };
-}
 
 export function RainGroups({ group, select, update }: {
   group: RainGroup;
@@ -39,12 +21,12 @@ export function RainGroups({ group, select, update }: {
         ))}
       </div>
       {group === "Look" && (
-        <button type="button" className="secondary-button shuffle-look" onClick={() => update(shuffle())}>
+        <button type="button" className="secondary-button shuffle-look" onClick={() => update(shuffleRain())}>
           <Icon name="dice" /> Shuffle look
         </button>
       )}
       {group === "Signals" && (
-        <p>Look for shapes between the streams.</p>
+        <p>Signals vary in size, position and contrast. Each fades in and out over 3–10 seconds.</p>
       )}
     </>
   );

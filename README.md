@@ -12,11 +12,12 @@ source and installation instructions for published packages. Downloads use
 default settings. Shares and browser sources include your chosen settings.
 The numbered packages run their original code and matching runtime. Each
 older game gets its own save slot. Pocket Golf uses `release` for the player
-and `version` for the course generator. Code Rain’s redesign is a preview.
+and `version` for the course generator.
 
-The workspace targets **0.3.0**. The two Poker editions are available through
-the gallery and source checkout. Their numbers identify the table design.
-Neither is on npm yet.
+The workspace targets **0.4.0**. The Poker picker identifies the original
+Train table as 0.3.0 and The Crooked Crown as 0.4.0. The
+`@screenjoy/night-train-poker` package contains the Train game. The Tavern
+edition is available through the gallery and as a standalone HTML file.
 See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 
 | Package | Element | Rendering |
@@ -42,7 +43,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.3.0
+npm install @screenjoy/starliner@0.4.0
 ```
 
 ```js
@@ -77,6 +78,19 @@ For server-rendered applications, register elements on the client after mount.
 See [framework examples](docs/integration.md). Registration is idempotent; the
 `/element` entry exposes a manual registration function. Do not instantiate an
 element on a server without a DOM.
+
+### Random settings
+
+Use the boolean `randomize` attribute to fill missing settings once. For
+example, this background always moves slowly and hides its readout.
+
+```html
+<game-of-life randomize speed="0.6" stats="off" style="height:360px"></game-of-life>
+```
+
+All eleven workspace components support this option. The published 0.3.0
+packages predate it. See [random settings](docs/integration.md#random-settings)
+for the choices available to each scene.
 
 ## Keep the gallery running locally
 
@@ -119,9 +133,16 @@ Direct links accept `?saver=life`, `tank`, `starliner`, `pipes`, `ski`, `rain`,
 `fractal`, `maze`, `golf`, `quest`, or `poker`. Golf also has a standalone player at `/golf`
 and an authoring lab at `/golf/lab`.
 
+Open [Game of Life](http://127.0.0.1:3002/?saver=life) or press **1**.
+**Shuffle** changes how the colony looks and grows. **Customize → New seed**
+keeps the current look. Pause and **Step** through a HighLife replicator,
+or try [a living circuit](http://127.0.0.1:3002/?saver=life&lens=circuit&rule=maze&palette=polar&pattern=islands&density=0.16).
+See the [Life guide](packages/game-of-life/README.md).
+
 Open [Code Rain](http://127.0.0.1:3002/?saver=rain) or press **6**.
-Try **Customize → Look → Shuffle look** for a new combination of glyphs,
-colors and motion. **Reveal signal** previews a shape or message in the
+**Shuffle** changes the look, motion and signals. **Undo** brings the
+previous setup back. **Customize → Look → New seed** keeps your settings
+and changes the pattern. **Reveal signal** previews a shape or message in the
 streams. Fine-tune its contrast under **Signals**. For a quiet background,
 choose Ambient and turn automatic reveals off. See the [Code Rain guide](packages/code-rain/README.md).
 

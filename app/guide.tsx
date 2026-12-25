@@ -164,7 +164,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
     );
   const size = name === "golf" ? "aspect-ratio: 1;" : name === "poker" ? "height: 600px;" : name === "quest" ? "height: 480px;" : "height: 360px;";
   const snippet = [
-    `npm install ${pkg}@${scene.release}`,
+    `npm install ${pkg}@${scene.release ?? edition?.version}`,
     "",
     `import "${pkg}";`,
     "",
@@ -185,7 +185,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
           <p>{local ? "This embed points to your local preview server. " : ""}{download && "The offline copy starts with this release’s default settings."}</p>
         </>
       )}
-      {edition || preview ? (
+      {(edition && edition.tag !== scene.tag) || preview ? (
         <pre tabIndex={0} aria-label={title + " embed example"}><code>{embed}</code></pre>
       ) : <>
       <p>

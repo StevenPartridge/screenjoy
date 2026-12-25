@@ -1,7 +1,11 @@
 import catalog from "./release-catalog.json";
 import type { SceneDefinition, SceneField } from "./scene-config";
 
-export const currentRelease = "0.3.0";
+import { currentRelease, previewSlugs } from "./release-players.mjs";
+export { currentRelease };
+export const hasAdvancedControls = (version?: string) => version === "preview" || version === "0.4.0";
+export const supportsTour = (version?: string) => version === "0.3.0" || version === "0.4.0";
+
 const releases = Object.entries(catalog).reverse();
 const speeds: Record<string,[number,number]> = {
   maze:[.15,2.5], rain:[.2,2.5], ski:[.8,2.2], tank:[.2,3], fractal:[.1,2.5],
@@ -13,11 +17,14 @@ export function releaseLabel(value: string) {
 
 function fieldsFor(scene: SceneDefinition, version: string) {
   let fields = scene.fields;
-  if (scene.gallery === "rain" && version !== "preview") {
+  if (scene.gallery === "life" && !hasAdvancedControls(version)) {
+    fields = fields.filter(f => ["seed","speed","density","fps","paused","motion","keepalive","fullscreen"].includes(f.name));
+  }
+  if (scene.gallery === "rain" && !hasAdvancedControls(version)) {
     fields = fields.filter(f => ["seed","speed","fps","paused","motion","keepalive","fullscreen"].includes(f.name));
     fields = [...fields, {name:"density",label:"Density",type:"number",min:.45,max:1.6,step:.01,default:"1"}];
   }
-  if (scene.gallery === "golf" && version !== currentRelease) {
+  if (scene.gallery === "golf" && !supportsTour(version)) {
     fields = fields.map(field => field.name === "version"
       ? {...field, default:"g3",options:["g1","g2","g3"]} : field);
   }
@@ -32,14 +39,17 @@ function fieldsFor(scene: SceneDefinition, version: string) {
 }
 
 export function releaseDefinitions(scene: SceneDefinition) {
+  // Poker uses its own Train and Tavern edition picker.
+  if (scene.versions) return [scene];
   const versions = releases.filter(([,slugs]) => slugs.includes(scene.slug)).map(([version]) => version);
   if (!versions.length) return [scene];
-  if (scene.gallery==="rain") versions.unshift("preview");
+  const preview = previewSlugs.has(scene.slug);
+  if (preview) versions.unshift("preview");
   return versions.map((version):SceneDefinition => {
     const field:SceneField = {name:"release",label:"Release",type:"select",options:versions,default:version};
     const fields = [field,...fieldsFor(scene,version)];
     const canonicalTag = scene.tag;
-    const native = scene.gallery==="rain" ? version==="preview" : version===currentRelease;
+    const native = preview ? version==="preview" : version===currentRelease;
     const tag = native ? canonicalTag : canonicalTag+"-v"+version.replaceAll(".","-");
     // The URL comes only from the verified catalogue. Query values never
     // become import paths. Each older release registers in its own namespace.

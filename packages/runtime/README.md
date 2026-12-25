@@ -12,6 +12,11 @@ disconnect cleanup. Fullscreen raises the backing resolution within a 1080p
 pixel budget while preserving logical layout. Individual savers can opt out or
 lower their fullscreen frame rate.
 
+The upcoming `randomize` boolean fills omitted scene settings once at
+connection. Set fixed attributes first. Chosen settings appear on the
+element and survive reconnection. See [random settings](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#random-settings)
+for each component's options.
+
 ## Requirements
 
 Use an ESM bundler and a browser with custom elements, Shadow DOM,

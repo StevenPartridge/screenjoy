@@ -6,8 +6,8 @@ import {
 } from "@screenjoy/runtime";
 import { createKatakanaAtlas, type Atlas } from "./glyphs.js";
 import { makeStreams, drawRain, type Stream } from "./rain.js";
-import { signalAt, type Reveal } from "./signals.js";
-import { choices, messageLimit, modeColors, palettes, ranges, type RainSettings } from "./settings.js";
+import { signalAt, signalWindow, type Preview, type Reveal } from "./signals.js";
+import { shuffleRainScene, choices, messageLimit, modeColors, palettes, ranges, type RainSettings } from "./settings.js";
 
 type Input = number | string | null | undefined;
 
@@ -28,7 +28,7 @@ export class CodeRainElement extends CanvasSaverElement {
   private haze?: CanvasRenderingContext2D;
   private elapsed = 0;
   private patternSeed = 0;
-  private preview?: { start: number; index: number; kind?: Reveal };
+  private preview?: Preview;
 
   constructor() {
     super();
@@ -45,11 +45,14 @@ export class CodeRainElement extends CanvasSaverElement {
   reveal(kind?: Reveal) {
     const still = this.speed === 0 || this.paused ||
       (this.getAttribute("motion") !== "allow" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    this.preview = {
-      start: this.elapsed - (still ? 3.5 : 0),
-      index: (this.preview?.index ?? -1) + 1, kind,
-    };
+    // Previews get their own sequence without consuming automatic signals.
+    const event = signalWindow(~this.patternSeed, (this.preview?.index ?? -1) + 1, this.interval);
+    this.preview = { ...event, kind, start: this.elapsed - (still ? event.duration / 2 : 0) };
     if (this.isConnected) this.requestDraw();
+  }
+
+  protected randomSettings() {
+    return shuffleRainScene();
   }
 
   get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }

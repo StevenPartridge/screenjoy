@@ -1,3 +1,4 @@
+import { currentRelease } from "../../app/release-players.mjs";
 import { build } from "esbuild";
 import { readFile, writeFile, mkdir, readdir, copyFile } from "node:fs/promises";
 import { resolve, basename, dirname } from "node:path";
@@ -13,7 +14,9 @@ const modules = {
 
 // npm aliases install immutable, integrity-checked releases alongside workspace
 // packages. Resolve the runtime explicitly even if npm hoists a matching copy.
-const archive = (root, slug, version) => resolve(root, "node_modules", "archive-"+slug+"-"+version);
+const player = (root, slug, version) => version === currentRelease
+  ? resolve(root, "packages", slug)
+  : resolve(root, "node_modules", "archive-"+slug+"-"+version);
 export async function buildReleases(root, output, scenes) {
   const read = path => readFile(path,"utf8");
   const releases=JSON.parse(await read(resolve(root,"app/release-catalog.json")));
@@ -26,10 +29,11 @@ export async function buildReleases(root, output, scenes) {
   for(const [version,slugs] of Object.entries(releases)){
     const folder=resolve(output,"releases",version);
     await mkdir(folder,{recursive:true});
-    const runtime = resolve(archive(root,"runtime",version),"dist/index.js");
+    const runtime = resolve(player(root,"runtime",version),"dist/index.js");
     for(const slug of slugs){
       const scene=scenes.find(s=>s.slug===slug);
-      const pkg=archive(root,slug,version);
+      if (scene.versions) continue; // offlinePoker handles both editions.
+      const pkg=player(root,slug,version);
       const manifest=JSON.parse(await read(resolve(pkg,"package.json")));
       assert.equal(manifest.name, "@screenjoy/"+slug);
       assert.equal(manifest.version, version);
@@ -78,7 +82,7 @@ export async function buildReleases(root, output, scenes) {
         ${code}
         customElements.define(tag,archive.Element);
       }`;
-      if(version!=="0.3.0" || slug==="code-rain")await writeFile(resolve(folder,slug+".js"),"export "+factory);
+      if(scene.release !== version)await writeFile(resolve(folder,slug+".js"),"export "+factory);
       const tag=scene.tag;
       let body=factory;
       for(const [url,data] of inlineModels)body=body.replaceAll(url,data);
@@ -90,15 +94,6 @@ export async function buildReleases(root, output, scenes) {
         <script>${body.replaceAll("</script>","<\\/script>")}
         register("${tag}","screenjoy.archive.${version}:");</script><!--${credits}--></body></html>`;
       await writeFile(resolve(downloads,slug+"-"+version+".html"),html);
-    }
-  }
-  // The 0.3.0 native gallery path keeps the original element names and save slots.
-  // Fail the build before any package update can silently replace these releases.
-  for(const slug of ["runtime",...releases["0.3.0"].filter(s=>s!=="code-rain")]){
-    const published=resolve(archive(root,slug,"0.3.0"),"dist");
-    for(const file of await readdir(published,{recursive:true}))if(/\.(js|glb)$/.test(file)){
-      const current=await readFile(resolve(root,"packages",slug,"dist",file));
-      assert.equal(digest(current),digest(await readFile(resolve(published,file))),"Archive 0.3.0 before changing "+slug+"/"+file);
     }
   }
 }

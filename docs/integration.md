@@ -19,7 +19,7 @@ MIT notice with the bundle. These examples show independent options.
 | `import '@screenjoy/night-train-poker'` | `<night-train-poker seed="1944" style="display:block;height:600px"></night-train-poker>` |
 | `import '@screenjoy/atlas-quest'` | `<atlas-quest seed="1996" speed="1"></atlas-quest>` |
 
-Use matching 0.3.0 packages. Before publication, run `npm ci` and
+Use matching 0.4.0 packages. Before publication, run `npm ci` and
 `npm run build:packages` in the workspace root. Atlas Quest needs
 room for the question and answer buttons. Start with
 `width: 100%` and `height: 480px` on the element.
@@ -28,6 +28,38 @@ Set the element's width and height in CSS, for example `width: 100%` and
 `height: 360px`. Leave `keepalive` and `motion` unset for automatic visibility
 and reduced-motion handling. Use `pause()` and `play()` for a host control.
 Removing the element disconnects observers and stops animation.
+
+## Random settings
+
+In 0.4.0, add `randomize` to an element before connecting it. Explicit
+attributes win, even `seed="0"`, `speed="0"` or an empty string.
+
+```html
+<game-of-life randomize palette="orchid" stats="off" style="height:360px"></game-of-life>
+<star-liner randomize mode="cruise" style="height:240px"></star-liner>
+```
+
+In JavaScript set the desired attributes first, then set
+`scene.randomize = true`. The result is written to ordinary attributes once.
+Read them to reproduce a favorite combination or replace them to customize it.
+Pausing, resizing and reconnecting the same element keep those choices.
+Removing the flag leaves the chosen settings in place. HTML flags are true
+when present, so omit the attribute to opt out.
+
+| Component | Eligible settings |
+| --- | --- |
+| Game of Life | Seed, speed, rule, lens, palette, pattern, cell size, density and trails |
+| Code Rain | Seed, speed, mode, palette, alphabet, direction, density, size, trail, mutation, glow, brightness, signals, contrast and interval |
+| Starliner, Downhill Ski, Fractal Generator | Seed, speed and mode |
+| Fishtank | Seed, speed and fish count |
+| Pipes | Seed, speed, mode and density |
+| Brick Maze | Seed and speed |
+| Pocket Golf | Course seed, layout and hazards |
+| Atlas Quest and Night Train Poker | Speed only, keeping the same bookmark or table |
+
+These are starting settings. Life and Pipes still advance their seeds during
+automatic restarts. Playback flags, motion preferences, frame rate, text,
+version and saved-game controls are never chosen at random.
 
 ## React 19
 

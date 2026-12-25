@@ -164,12 +164,13 @@ export function drawRain(
   ctx: CanvasRenderingContext2D, haze: CanvasRenderingContext2D, atlas: Atlas,
   streams: Stream[], elapsed: number, width: number, height: number, settings: RainSettings, signal?: Signal,
 ) {
-  const { mode, glyphs, flow, trail, mutation, glow, contrast } = settings;
+  const { mode, glyphs, flow, trail, mutation, glow } = settings;
+  const contrast = settings.contrast * (signal?.peak ?? 0);
   const brightness = settings.brightness * (mode === "ambient" ? 0.43 : 1);
   const rate = mode === "ambient" ? 0.38 : mode === "anime" ? 1.42 : 1;
   const time = elapsed * rate;
   const field = signal && contrast && signal.kind !== "message"
-    ? lightField(signal.kind, signal.seed, width, height) : undefined;
+    ? lightField(signal.kind, signal, width, height) : undefined;
   const frame: Frame = {
     mode, flow, trail, mutation, glow, time, width, height,
     brightness, field, contrast: contrast * (signal?.strength ?? 0),

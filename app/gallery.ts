@@ -1,4 +1,5 @@
-import { rainFields, sceneForGallery } from "./scene-config";
+import { hasAdvancedControls } from "./releases";
+import { lifeFields, rainFields, sceneForGallery } from "./scene-config";
 
 export const order = [
   "life",
@@ -34,7 +35,8 @@ export const descriptions: Record<SaverName, string> = {
 
 export function galleryFields(name: SaverName, release?:string|null) {
   const scene = sceneForGallery(name,release);
-  if (name === "rain" && scene.release==="preview") return rainFields;
+  if (name === "life" && hasAdvancedControls(scene.release)) return lifeFields;
+  if (name === "rain" && hasAdvancedControls(scene.release)) return rainFields;
   return scene.fields.filter((field) =>
     (scene.versions && field.name === "version") ||
     ["seed", "speed", "density", "population", "mode"].includes(field.name),

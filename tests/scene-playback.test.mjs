@@ -140,3 +140,50 @@ test('reverse maze travel preserves the route and reverses the view-space motion
     }
   }
 });
+
+test('randomize fills only omitted scene settings and keeps the chosen values on reconnect', async () => {
+  const options = {
+    'atlas-quest': ['speed'],
+    'night-train-poker': ['speed'],
+    'brick-maze': ['seed', 'speed'],
+    'code-rain': ['seed', 'speed', 'mode', 'palette', 'glyphs', 'flow', 'density', 'size', 'trail', 'mutation', 'glow', 'brightness', 'signals', 'contrast', 'interval'],
+    'downhill-ski': ['seed', 'speed', 'mode'],
+    'fishtank': ['seed', 'speed', 'population'],
+    'fractal-generator': ['seed', 'speed', 'mode'],
+    'game-of-life': ['seed', 'speed', 'rule', 'palette', 'lens', 'pattern', 'scale', 'trails', 'density'],
+    'pipes': ['seed', 'speed', 'mode', 'density'],
+    'starliner': ['seed', 'speed', 'mode'],
+    'pocket-golf': ['seed', 'layout', 'hazards'],
+  };
+  for (const [pkg, file, name] of [...scenes, ['pocket-golf', 'pocket-golf', 'PocketGolfElement']]) {
+    const Type = (await import(`../packages/${pkg}/dist/${file}.js`))[name];
+    const saver = element(Type);
+    assert.equal(saver.randomize, false);
+    saver.randomize = 'false';
+    assert.equal(saver.randomize, false);
+    saver.randomize = true;
+    assert.equal(saver.randomize, true);
+    // Stop at the first scene hook, before the runtime requires a browser.
+    const connected = new Error('reached scene initialization');
+    saver.elementDidConnect = () => { throw connected; };
+    assert.throws(() => saver.connectedCallback(), connected);
+    const values = options[pkg].map(key => saver.getAttribute(key));
+    assert.ok(values.every(value => value !== null), pkg);
+    if (pkg !== 'pocket-golf') assert.ok(saver.speed > 0);
+    if (pkg === 'atlas-quest' || pkg === 'night-train-poker') assert.equal(saver.getAttribute('seed'), null);
+    for (const key of ['motion', 'keepalive', 'paused', 'fullscreen', 'fps', 'review', 'message', 'hole-index']) {
+      assert.equal(saver.getAttribute(key), null, pkg + '.' + key);
+    }
+    saver.active = false;
+    assert.throws(() => saver.connectedCallback(), connected);
+    assert.deepEqual(options[pkg].map(key => saver.getAttribute(key)), values);
+
+    const pinned = element(Type);
+    const fixed = { seed: 'keeper', speed: '0', paused: '', fps: '12', motion: 'auto', palette: 'neon', rule: 'maze', mode: 'classic', message: 'hello', layout: 'bend' };
+    for (const [key, value] of Object.entries(fixed)) pinned.setAttribute(key, value);
+    pinned.active = true;
+    pinned.randomize = true;
+    for (const [key, value] of Object.entries(fixed)) assert.equal(pinned.getAttribute(key), value, pkg + '.' + key);
+    if (pkg === 'game-of-life') assert.ok(pinned.density < 0.2, 'use the fixed rule to pick density');
+  }
+});

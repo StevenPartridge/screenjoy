@@ -33,6 +33,15 @@ export function createRandom(seed: number) {
   };
 }
 
+/** Choose setup values once, outside the seeded simulation. */
+export function pickRandom<T>(options: readonly T[]): T {
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+export function randomSeed() {
+  return String(Math.floor(Math.random() * 1_000_000));
+}
+
 export type CanvasSizeOptions = {
   width: number;
   height: number;
@@ -102,6 +111,7 @@ export abstract class SaverElement extends HTMLElementBase {
   private lastFrame = 0;
   private nextPaint = 0;
   private active = false;
+  private randomized = false;
   private visible = true;
   private animationSettled = false;
   private layoutCanvasWidth = 320;
@@ -136,6 +146,8 @@ export abstract class SaverElement extends HTMLElementBase {
 
   connectedCallback() {
     if (this.active) return;
+    // Resolve setup before any drawing, save lookup or seeded initialization.
+    if (this.randomize) this.fillMissingSettings();
     this.active = true;
     if (!this.hasAttribute("aria-hidden")) this.setAttribute("aria-hidden", "true");
 
@@ -192,6 +204,25 @@ export abstract class SaverElement extends HTMLElementBase {
     this.attributeDidChange(name, previousValue, nextValue);
     this.drawNow();
     this.syncAnimation();
+  }
+
+  /** A setup option. The chosen attributes remain readable and editable. */
+  get randomize(): boolean { return this.hasAttribute("randomize"); }
+  set randomize(value: boolean | string | null | undefined) {
+    this.toggleAttribute("randomize", value !== false && value != null && value !== "false");
+    if (this.active && this.randomize) this.fillMissingSettings();
+  }
+
+  protected randomSettings(): Record<string, string | number> {
+    return {};
+  }
+
+  private fillMissingSettings() {
+    if (this.randomized) return;
+    this.randomized = true;
+    for (const [name, value] of Object.entries(this.randomSettings())) {
+      if (!this.hasAttribute(name)) this.setAttribute(name, String(value));
+    }
   }
 
   get fps(): number {

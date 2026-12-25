@@ -5,6 +5,7 @@ export const TRACE_LENGTH = 96;
 
 /** Fluorescent stains follow the colony, never feed back into the Life grid. */
 export class Lineage {
+  private readonly votes = new Uint8Array(4);
   readonly dye: Uint8Array;
   readonly trails: Uint8Array;
   readonly trace: number[];
@@ -62,21 +63,29 @@ export class Lineage {
   private inherit(index: number, previous: Uint8Array) {
     const x = index % this.columns;
     const y = Math.floor(index / this.columns);
-    let first = -1;
-    let second = -1;
+    let parents = 0;
+    let sum = 0;
+    let most = 0;
+    this.votes.fill(0);
     for (let dy = -1; dy <= 1; dy += 1) {
       const row = ((y + dy + this.rows) % this.rows) * this.columns;
       for (let dx = -1; dx <= 1; dx += 1) {
         const parent = row + ((x + dx + this.columns) % this.columns);
         if (!previous[parent]) continue;
         const dye = this.dye[parent];
-        if (dye === first || dye === second) return dye;
-        if (first < 0) first = dye;
-        else if (second < 0) second = dye;
-        // All three are different. The fourth dye completes the set 0…3.
-        else return 6 - first - second - dye;
+        parents++;
+        sum += dye;
+        most = Math.max(most, ++this.votes[dye]);
       }
     }
-    return 0;
+    if (parents === 3 && most === 1) return 6 - sum;
+    // Some rules allow two, six or even eight parents. Rotate tie priority
+    // by position so a tie never systematically favors a single color.
+    const start = Math.imul(index, 0x9e3779b1) >>> 30;
+    for (let offset = 0; offset < 4; offset++) {
+      const candidate = (start + offset) % 4;
+      if (this.votes[candidate] === most) return candidate;
+    }
+    return this.dye[index];
   }
 }

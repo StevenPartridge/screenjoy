@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/brick-maze",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A tiny autonomous brick-maze screensaver web component.",
   "type": "module",
   "files": [
@@ -27,7 +27,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.3.0"
+    "@screenjoy/runtime": "0.4.0"
   },
   "license": "MIT",
   "publishConfig": {

@@ -1,23 +1,29 @@
 # Changelog
 
+## 0.4.0 — 2026-12-25
+
+- Code Rain replaces the pool and splashes with edge-to-edge code. Choose
+  Classic, Dive, Anime or Ambient. Shapes emerge from the moving glyphs
+  and fade away. Each shape and message varies in size, position, contrast
+  and duration. Shuffle changes all 15 settings and keeps your message.
+- Game of Life adds seven rules including Conway, five lenses, ten palettes,
+  five starting patterns, cell size, trails, a readout toggle and `step()`.
+  Shuffle Life changes the rule, lens, palette and starting pattern.
+- Undo restores the previous setup in Code Rain and Game of Life.
+- All eleven scenes pin the shared 0.4.0 runtime. Use `randomize` on any
+  component to fill omitted settings once. Explicit attributes win.
+  Poker and Atlas Quest retain their saved-game seeds.
+- Night Train Poker adds untimed Texas Hold’em, nine illustrated opponents,
+  optional conversations, hand history and per-seed saves. The Train 0.3.0
+  package preserves the original gallery edition. The 0.4.0 package adds
+  randomized playback speed.
+
 ## Gallery update
 
 - Choose a release beside each scene title. Share the version you picked,
   copy its embed or download a standalone HTML file.
 - Poker includes the Train and Tavern editions. The Crooked Crown adds nine
   regulars, a story with 180 replies, keepsakes, coin piles and optional sound.
-- The redesigned Code Rain is available as a preview.
-
-## Unreleased packages
-
-- Code Rain replaces the pool and splashes with edge-to-edge code. Choose
-  Classic, Dive, Anime or Ambient, shuffle a look and share its settings.
-  Optional signals use light and shadow in the streams to suggest shapes.
-  Adjust their contrast or hide a short message in the code.
-
-- Night Train Poker adds untimed Texas Hold’em, nine illustrated opponents,
-  optional conversations, hand history and per-seed saves. Choose Poker in
-  the gallery or press **P**.
 
 ## 0.3.0 — 2026-12-24
 

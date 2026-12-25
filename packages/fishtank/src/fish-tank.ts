@@ -1,4 +1,4 @@
-import { normalizeSpeed, SaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
+import { pickRandom, randomSeed, normalizeSpeed, SaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FISH_ARCHETYPES, FISH_PROFILE, createFishModel, type FishArchetype } from "./fish-models.js";
 import {
@@ -148,6 +148,14 @@ export class FishTankElement extends SaverElement {
   private random = createRandom(728);
   private elapsed = 0;
   private sceneGeneration = 0;
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.5, 0.65, 0.8, 1, 1.15]),
+      population: pickRandom([5, 7, 9, 11, 14, 17]),
+    };
+  }
 
   get speed(): number {
     return normalizeSpeed(this.getAttribute("speed"), 0.8);

@@ -1,4 +1,4 @@
-import { normalizeSpeed, CanvasSaverElement } from "@screenjoy/runtime";
+import { pickRandom, randomSeed, normalizeSpeed, CanvasSaverElement } from "@screenjoy/runtime";
 import { createScene, type FlightMode, type Scene } from "./scene.js";
 import { buildLights, drawFlight } from "./flight.js";
 import { buildOrbit, drawOrbit, type Orbit } from "./orbit.js";
@@ -22,6 +22,14 @@ export class StarlinerElement extends CanvasSaverElement {
   private orbit?: Orbit;
   private lights?: ReturnType<typeof buildLights>;
   private exteriorModel: ExteriorModel = [];
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.5, 0.7, 0.9, 1, 1.25]),
+      mode: pickRandom(["cruise", "ftl"]),
+    };
+  }
 
   get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
   set speed(value: number | string | null | undefined) {

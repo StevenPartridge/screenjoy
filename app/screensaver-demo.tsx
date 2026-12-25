@@ -3,8 +3,12 @@
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HoleSettings } from "@screenjoy/pocket-golf/element";
 import type { CodeRainElement } from "@screenjoy/code-rain/element";
+import { shuffleRainScene } from "@screenjoy/code-rain/settings";
 import type { FishTankElement } from "@screenjoy/fishtank/element";
-import { releaseLabel } from "./releases";
+import type { GameOfLifeElement } from "@screenjoy/game-of-life/element";
+import { shuffleLife, rules, lifeChoice } from "@screenjoy/game-of-life/settings";
+import { LifeCaption } from "./life-controls";
+import { hasAdvancedControls, releaseLabel, supportsTour } from "./releases";
 import { flightLabel, playerSettings, sceneForGallery, selectedVersion, versionLabel } from "./scene-config";
 import {
   descriptions,
@@ -69,6 +73,9 @@ function LiveScene({
   return (
     <>
       {createElement(player.tag, {
+        // Mount a shuffled scene with all its settings in place so it only
+        // draws once. Life changes the rule and Code Rain changes the seed.
+        key: name === "rain" && hasAdvancedControls(scene.release) ? values.seed : values.rule,
         ...playerSettings(scene, values),
         speed: Number(values.speed).toFixed(2),
         paused,
@@ -97,6 +104,8 @@ const firstCourse: HoleSettings = {
 export function ScreensaverDemo({ initial }: { initial: { name: SaverName; settings: Settings } }) {
   const [name, setName] = useState(initial.name);
   const [settings, setSettings] = useState<Record<string, Settings>>({ [initial.name]: initial.settings });
+  const [previousLife, setPreviousLife] = useState<Settings>();
+  const [previousRain, setPreviousRain] = useState<Settings>();
   const [stopped, setStopped] = useState(false);
   const [allowMotion, setAllowMotion] = useState(false);
   const reduceMotion = useSyncExternalStore(
@@ -105,7 +114,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     () => false,
   );
   const [course, setCourse] = useState<HoleSettings>(() => ({
-    ...firstCourse, version: initial.name === "golf" && initial.settings.release !== "0.3.0" ? "g3" : "g4",
+    ...firstCourse, version: initial.name === "golf" && !supportsTour(initial.settings.release) ? "g3" : "g4",
   }));
   const [hole, setHole] = useState({ settings: firstCourse, address: "", scored: false });
   const [golfNotice, setGolfNotice] = useState("");
@@ -118,6 +127,11 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
   const edition = selectedVersion(scene, values);
   const player = edition ?? scene;
   const golf = name === "golf";
+  const life = name === "life" && hasAdvancedControls(values.release);
+  const rain = name === "rain" && hasAdvancedControls(values.release);
+  const description = life && values.rule !== "conway"
+    ? rules[lifeChoice("rule", values.rule)].hint + " Tap to plant a pattern or drag to paint cells."
+    : edition?.description ?? descriptions[name];
   // Turn-based games remain playable when animation is turned off.
   const stillPlayable = golf || name === "quest" || name === "poker";
   useEffect(() => {
@@ -151,6 +165,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
   }
 
   function update(changes: Settings) {
+    if (rain && previousRain) setPreviousRain(undefined);
     // Start a new version on the same seed. When revisiting one, resume the last
     // seed and speed selected for that version in this gallery session.
     const switching = edition && changes.version && changes.version !== edition.version;
@@ -173,7 +188,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     const next = restored ?? gallerySettings(name,params);
     setSettings(all => ({ ...all, [name + "@" + values.release]:previous, [name]:next }));
     if (golf) {
-      const fresh: HoleSettings = {...firstCourse, version:release==="0.3.0" ? "g4" : "g3"};
+      const fresh: HoleSettings = {...firstCourse, version:supportsTour(release) ? "g4" : "g3"};
       setCourse(fresh);
       setHole({settings:fresh,address:"",scored:false});
       setGolfNotice("");
@@ -198,11 +213,23 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
 
   function regenerate() {
     const seed = randomSeed();
-    if (golf) startCourse({ ...firstCourse, version:values.release==="0.3.0"?"g4":"g3",seed });
+    if (golf) startCourse({ ...firstCourse, version:supportsTour(values.release)?"g4":"g3",seed });
     else update({ seed });
   }
 
-  const roll = golf ? "New course" : "Randomize seed";
+  function shuffle() {
+    if (rain) {
+      // Zero speed also pauses the gallery. Keep it paused at the new speed.
+      if (values.speed === "0") setStopped(true);
+      update(shuffleRainScene(values));
+      setPreviousRain(values);
+      return;
+    }
+    setPreviousLife(values);
+    update(shuffleLife(values));
+  }
+
+  const roll = rain ? "Shuffle Code Rain" : life ? "Shuffle Life" : golf ? "New course" : "Randomize seed";
   const feed = () => stage.current?.querySelector<FishTankElement>(scene.tag)?.feed?.();
   const captions = {
     poker: "Tap a portrait to talk · No time limit",
@@ -210,7 +237,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     life: values.release==="0.1.0" ? "Conway’s original grid" : "Tap for a glider. Drag to paint.",
     pipes: values.release==="0.1.0" ? (values.mode==="single" ? "One continuous pipe" : "Classic pipes") : values.mode === "classic" ? "Six colors, one loop" : "One continuous pipe",
     maze: values.release==="0.1.0" ? "Original brick labyrinth" : Number(values.speed) < 0 ? "Looking back" : "Rooftop labyrinth",
-    rain: values.release==="preview" ? "Continuous code" : values.release==="0.1.0" ? "Original falling code" : "Ripples and reflections",
+    rain: hasAdvancedControls(values.release) ? "Continuous code" : values.release==="0.1.0" ? "Original falling code" : "Ripples and reflections",
     fractal:
       values.mode === "burning-ship"
         ? "Burning Ship"
@@ -218,7 +245,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
           ? "Julia set"
           : "Mandelbrot set",
     ski: "Tap to ski · Arrows to steer · Space to jump",
-    golf: golfNotice || (values.release !== "0.3.0" ? "Drag to aim · Swing to shoot" : hole.settings.version === "g4"
+    golf: golfNotice || (!supportsTour(values.release) ? "Drag to aim · Swing to shoot" : hole.settings.version === "g4"
       ? "Drag to aim · Swing to shoot · Scorecard for 9 or 18 holes"
       : "Classic golf · Choose New course for the island tour"),
   };
@@ -245,7 +272,16 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
           name={name}
           paused={paused}
           caption={
-            edition ? (
+            life ? (
+              <LifeCaption
+                values={values}
+                step={paused ? () => stage.current?.querySelector<GameOfLifeElement>(scene.tag)?.step?.() : undefined}
+                undo={previousLife && (() => {
+                  update(previousLife);
+                  setPreviousLife(undefined);
+                })}
+              />
+            ) : edition ? (
               <div role="group" aria-label="Poker version" className="version-picker">
                 {scene.versions?.map(item => (
                   <button
@@ -269,14 +305,23 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
               >
                 {values.mode === "ftl" ? "Enter orbit" : "Jump to warp"} <Icon name="arrow" />
               </button>
-            ) : name === "rain" && values.release==="preview" && values.signals !== "off" ? (
-              <button
-                type="button"
-                className="caption-action"
-                onClick={() => stage.current?.querySelector<CodeRainElement>("code-rain")?.reveal?.()}
-              >
-                Reveal signal <Icon name="arrow" />
-              </button>
+            ) : rain ? (
+              <div className="rain-caption">
+                {values.signals === "off" ? <p>{captions.rain}</p> : (
+                  <button
+                    type="button"
+                    className="caption-action"
+                    onClick={() => stage.current?.querySelector<CodeRainElement>("code-rain")?.reveal?.()}
+                  >
+                    Reveal signal <Icon name="arrow" />
+                  </button>
+                )}
+                {previousRain && (
+                  <button type="button" className="caption-action undo-shuffle" aria-label="Undo shuffle" onClick={() => update(previousRain)}>
+                    Undo
+                  </button>
+                )}
+              </div>
             ) : name === "tank" ? (
               <button type="button" className="caption-action" disabled={paused} onClick={feed}>
                 Feed the fish <Icon name="arrow" />
@@ -295,12 +340,12 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
             <>
               <button
                 type="button"
-                className="icon-button"
+                className={life || rain ? "scene-shuffle" : "icon-button"}
                 title={roll}
                 aria-label={roll}
-                onClick={regenerate}
+                onClick={life || rain ? shuffle : regenerate}
               >
-                <Icon name="dice" />
+                <Icon name="dice" />{(life || rain) && <span>Shuffle</span>}
               </button>
               <button
                 type="button"
@@ -343,7 +388,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
               onSeed={(seed) => update({ seed })}
             />
           )}
-          <span className="sr-only">{edition?.description ?? descriptions[name]}</span>
+          <span className="sr-only">{description}</span>
 
           <SceneSettings
             key={scene.tag + "-settings"}
@@ -352,6 +397,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
             values={values}
             update={update}
             roll={regenerate}
+            shuffleLife={shuffle}
             hole={hole}
             startCourse={startCourse}
             stage={stage}

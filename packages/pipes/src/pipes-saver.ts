@@ -1,4 +1,6 @@
 import {
+  pickRandom,
+  randomSeed,
   normalizeSpeed,
   SaverElement,
   clamp,
@@ -200,6 +202,15 @@ export class PipesSaverElement extends SaverElement {
 
     this.celebration = celebration;
     this.celebrationDetail = detail;
+  }
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.6, 0.85, 1, 1.35, 1.7]),
+      mode: pickRandom(["classic", "single"]),
+      density: pickRandom([0.6, 0.8, 1, 1.2, 1.4]),
+    };
   }
 
   get speed(): number {

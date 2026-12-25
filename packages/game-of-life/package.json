@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/game-of-life",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A deterministic Conway's Game of Life screensaver web component.",
   "type": "module",
   "files": [
@@ -16,6 +16,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./settings": {
+      "types": "./dist/settings.d.ts",
+      "import": "./dist/settings.js"
+    },
     "./element": {
       "types": "./dist/game-of-life.d.ts",
       "import": "./dist/game-of-life.js"
@@ -27,7 +31,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.3.0"
+    "@screenjoy/runtime": "0.4.0"
   },
   "license": "MIT",
   "publishConfig": {

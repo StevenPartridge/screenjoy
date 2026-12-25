@@ -4,6 +4,10 @@ A no-limit Texas Hold’em table for one person and one to three computer
 opponents. Play chips only. The train runs on hands played, with no clock,
 daily reset or penalty for putting a game down.
 
+```sh
+npm install @screenjoy/night-train-poker@0.4.0
+```
+
 ```js
 import "@screenjoy/night-train-poker";
 ```

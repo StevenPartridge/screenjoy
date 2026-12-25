@@ -180,7 +180,7 @@ test('the gallery serves local artwork and type and links to each live component
     if(scene.releases){
       assert.ok(selected.includes(`import &quot;@screenjoy/${scene.slug}&quot;`));
       assert.ok(selected.includes(`npm install @screenjoy/${scene.slug}@0.3.0`), scene.slug);
-    } else assert.ok(!selected.includes("npm install @screenjoy/night-train-poker"));
+    } else assert.ok(selected.includes("npm install @screenjoy/night-train-poker@0.3.0"));
     assert.ok(selected.includes(`/scene/${scene.slug}?`));
     assert.ok(selected.includes('aria-label="Share scene"'));
   }
@@ -229,11 +229,28 @@ test('Code Rain shares custom looks and escaped messages through the gallery and
   }
 });
 
+test("Code Rain offers a full shuffle in 0.4.0 and keeps archived seed controls", async () => {
+  const { shuffleRainScene } = await import("@screenjoy/code-rain/settings");
+  const roll = shuffleRainScene();
+  const html = render("/?saver=rain&" + new URLSearchParams(roll));
+  assert.match(html, /aria-label="Shuffle Code Rain"/);
+  assert.match(html, /New seed/);
+  assert.match(html, /Shuffle look/);
+  const tag = html.match(/<code-rain [^>]*>/)[0];
+  for (const [key, value] of Object.entries(roll)) {
+    const expected = key === "speed" ? Number(value).toFixed(2) : value;
+    assert.ok(tag.includes(key + '="' + expected + '"'), key);
+  }
+  const archived = render("/?saver=rain&release=0.3.0");
+  assert.match(archived, /aria-label="Randomize seed"/);
+  assert.doesNotMatch(archived, /Shuffle Code Rain/);
+});
+
 test("Poker keeps one index entry with selectable versions and pinned shares", async () => {
   const { SCENES, sceneSourceUrl, parseSceneParameters } = await import("../../outputs/site-renderer/prerender.js");
   const scene = SCENES.find(scene => scene.gallery === "poker");
   assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.4.0"]);
-  const train = JSON.parse(await readFile(resolve(root, "packages/night-train-poker/package.json"), "utf8"));
+  const train = JSON.parse(await readFile(resolve(root, "node_modules/archive-night-train-poker-0.3.0/package.json"), "utf8"));
   assert.equal(train.version, scene.versions[0].version, "Preserve a pinned train build before changing the package version");
   assert.match(render("/?saver=poker"), /<night-train-poker/);
   assert.match(render("/?saver=poker&version=other"), /<night-train-poker/);
@@ -245,7 +262,8 @@ test("Poker keeps one index entry with selectable versions and pinned shares", a
     assert.ok(html.includes('<'+tag+' seed="71" speed="2.00"'));
     assert.ok(html.includes(title));
     assert.ok(html.includes('href="/downloads/poker-'+version+'.html"'));
-    assert.equal(html.includes("@screenjoy/night-train-poker@0.4.0"),false);
+    assert.equal(html.includes("npm install @screenjoy/night-train-poker@" + train.version), tag === "night-train-poker");
+    assert.ok(!html.includes("@screenjoy/night-train-poker@0.4.0"));
     const source = new URL(sceneSourceUrl(scene, {version, seed:"71"}));
     assert.equal(source.searchParams.get("version"),version);
     assert.equal(parseSceneParameters(scene, source.searchParams).values.version,version);
@@ -285,10 +303,41 @@ test('the release menu, embeds, package pins and downloads match every shipped s
       assert.match(render('/scene/'+scene.slug+'?'+invalid),/Check this scene URL/);
     }
   }
-  assert.equal(count,49);
+  assert.equal(count,59);
+  for (const slug of ["game-of-life","code-rain"]) {
+    const scene = SCENES.find(item => item.slug === slug);
+    const legacy = parseSceneParameters(scene, new URLSearchParams("release=preview"));
+    assert.deepEqual(legacy.errors, []);
+    assert.equal(legacy.values.release, "0.4.0");
+  }
+  assert.doesNotMatch(render('/scene/pocket-golf?release=0.3.0&version=g4'),/Check this scene URL/);
   assert.match(render('/scene/atlas-quest?release=0.1.0'),/Check this scene URL/);
   assert.match(render('/scene/code-rain?release=0.3.0&palette=crimson'),/Check this scene URL/);
   assert.match(render('/scene/brick-maze?release=0.1.0&speed=-1'),/Check this scene URL/);
   assert.match(render('/scene/pocket-golf?release=0.2.2&version=g4'),/Check this scene URL/);
   assert.doesNotMatch(render('/scene/pocket-golf?release=0.2.2&version=g3'),/Check this scene URL/);
+});
+
+test('Life 0.4.0 keeps each shuffle editable and reproducible without changing archived controls', async () => {
+  const { SCENES, sceneSourceUrl, parseSceneParameters } = await import('../../outputs/site-renderer/prerender.js');
+  const scene = SCENES.find(scene => scene.slug === 'game-of-life');
+  const values = { release: '0.4.0', seed: '211', rule: 'brain', lens: 'garden', palette: 'poppy',
+    pattern: 'islands', scale: 'bold', stats: 'off', trails: 'short', speed: '1.25', density: '0.25' };
+  const html = render('/?saver=life&' + new URLSearchParams(values));
+  const tag = html.match(/<game-of-life [^>]*>/)[0];
+  const source = new URL(sceneSourceUrl(scene, values));
+  const result = parseSceneParameters(scene, source.searchParams);
+  assert.deepEqual(result.errors, []);
+  for (const [key, value] of Object.entries(values)) {
+    assert.equal(result.values[key], value);
+    if (key !== 'release') assert.ok(tag.includes(key + '="' + value + '"'), key);
+  }
+  assert.ok(html.includes('Shuffle Life'));
+  assert.ok(html.includes('New seed'));
+  for (const query of ['lens=invalid', 'rule=bad', 'palette=wrong', 'release=0.3.0&rule=brain']) {
+    assert.ok(parseSceneParameters(scene, new URLSearchParams(query)).errors.length, query);
+  }
+  const archive = render('/?saver=life&release=0.3.0&lens=garden');
+  assert.match(archive, /<game-of-life-v0-3-0 /);
+  assert.doesNotMatch(archive, /Shuffle Life|lens="garden"/);
 });

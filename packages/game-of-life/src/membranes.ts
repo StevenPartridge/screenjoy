@@ -1,27 +1,30 @@
+import { mix, rgb, surface, type Colors } from "./colors.js";
+
 // One tile spans the square between four cell centers. Each corner has
 // five states (empty or one of four dyes), so all possible junctions fit
 // in one 25 x 25 atlas, including diagonal bridges and mixed colors.
 const TILE = 32;
-export const STAINS = [
+const neon = [
   { rim: [49, 255, 227], body: [0, 142, 200], light: "#b9fff2", glow: "#00dfef" },
   { rim: [255, 112, 144], body: [219, 20, 106], light: "#ffe3bd", glow: "#ff205f" },
   { rim: [255, 217, 85], body: [248, 86, 23], light: "#fffdd1", glow: "#ff8c0a" },
   { rim: [182, 153, 255], body: [85, 60, 237], light: "#ffe1ff", glow: "#7641ff" },
 ];
 
-export function surface(width: number, height: number, alpha = true) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { alpha });
-  if (!context) throw new Error("Unable to create the Game of Life drawing surface.");
-  return context;
+export function stains(colors: Colors) {
+  if (colors.dyes[0] === neon[0].glow) return neon;
+  return colors.dyes.map(glow => ({
+    glow,
+    light: mix(glow, "#ffffff", 0.78),
+    rim: rgb(mix(glow, "#ffffff", 0.25)),
+    body: rgb(mix(glow, "#090620", 0.28)),
+  }));
 }
 
 // Render the skin as a level set of overlapping radial fields. Distance
 // to the surface controls its thickness. The gradient catches light from
 // the upper left. This work happens once, never in the animation loop.
-function buildMembranes() {
+function buildMembranes(stains: typeof neon) {
   const side = TILE * 25;
   const context = surface(side, side);
   const image = context.createImageData(side, side);
@@ -69,8 +72,8 @@ function buildMembranes() {
         const shine = light ** 4 * edge * 54;
         const alpha = Math.min(248, (density - 0.1) * 3200);
 
-        for (let i = 0; i < STAINS.length; i += 1) {
-          const { rim: edgeColor, body: tint } = STAINS[i];
+        for (let i = 0; i < stains.length; i += 1) {
+          const { rim: edgeColor, body: tint } = stains[i];
           for (let channel = 0; channel < 3; channel += 1) {
             paint[(i + 1) * 3 + channel] = (edgeColor[channel] * rim + tint[channel] * body) / density;
           }
@@ -91,7 +94,10 @@ function buildMembranes() {
   return context.canvas;
 }
 
-let atlas: HTMLCanvasElement | undefined;
-export function membranes() {
-  return (atlas ??= buildMembranes());
+// Cache only the last full-size atlas. Each viewer keeps its scaled copy.
+let atlas: { key: string; canvas: HTMLCanvasElement } | undefined;
+export function membranes(stains: typeof neon) {
+  const key = stains.map(row => row.glow).join();
+  if (atlas?.key !== key) atlas = { key, canvas: buildMembranes(stains) };
+  return atlas.canvas;
 }
