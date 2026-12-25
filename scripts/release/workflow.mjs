@@ -11,7 +11,10 @@ export function checkRef(env, resolve) {
   assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
   assert.equal(env.GITHUB_REF, 'refs/heads/main');
   assert.equal(env.GITHUB_REF_PROTECTED, 'true');
-  assert.match(env.RELEASE_TAG, /^v\d+\.\d+\.\d+$/);
+  if (env.GALLERY_ONLY === 'true') {
+    assert.equal(env.GITHUB_WORKFLOW_REF, 'StevenPartridge/screenjoy/.github/workflows/gallery.yml@refs/heads/main');
+    assert.match(env.RELEASE_TAG, /^v\d+\.\d+\.\d+-gallery\.[1-9]\d*$/);
+  } else assert.match(env.RELEASE_TAG, /^v\d+\.\d+\.\d+$/);
   for (const ref of ['HEAD', 'refs/remotes/origin/main', 'refs/tags/' + env.RELEASE_TAG + '^{commit}']) {
     assert.equal(resolve(ref), env.GITHUB_SHA, 'Unexpected release commit for ' + ref);
   }
@@ -90,15 +93,15 @@ function guard(env) {
 async function main(command) {
   const env = process.env;
   checkRef(env, ref => execFileSync('git', ['rev-parse', '--verify', ref], { encoding: 'utf8' }).trim());
-  const identity = await releaseIdentity(env.RELEASE_TAG, env.GITHUB_SHA);
+  const identity = await releaseIdentity(env.RELEASE_TAG, env.GITHUB_SHA, env.GALLERY_ONLY === 'true');
   switch (command) {
     case 'guard':
       guard(env);
       break;
     case 'build': {
-      const report = JSON.parse(await readFile('outputs/release/consumer-report.json'));
+      const report = identity.galleryOnly ? { packages: [] } : JSON.parse(await readFile('outputs/release/consumer-report.json'));
       const digest = await assemble(candidate, identity, report, 'dist/site');
-      await publicationPlan(report.packages, false);
+      if (!identity.galleryOnly) await publicationPlan(report.packages, false);
       await appendFile(env.GITHUB_OUTPUT, 'manifest=' + digest + '\n');
       await appendFile(env.GITHUB_STEP_SUMMARY, [
         '## ' + env.RELEASE_TAG + ' at ' + identity.commit, '', 'Manifest SHA-256 `' + digest + '`', '',
@@ -107,6 +110,7 @@ async function main(command) {
       break;
     }
     case 'publish': {
+      assert(!identity.galleryOnly, 'Gallery tags cannot publish packages');
       checkPublisher(env);
       const { packages } = await verifiedCandidate();
       const plan = await publicationPlan(packages, env.GITHUB_RUN_ATTEMPT !== '1');

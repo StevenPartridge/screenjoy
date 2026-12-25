@@ -1,14 +1,22 @@
 # Screenjoy
 
 Small animated scenes and games for ordinary websites. Each Screenjoy is a
-TypeScript custom element with its own npm package and Shadow DOM. Install the
-one you want. The static website uses React and Vite; the elements do not require React
-or Vue.
+TypeScript custom element with its own Shadow DOM. The gallery uses React and
+Vite. The elements also work without a framework.
 
 [Source and issues](https://github.com/StevenPartridge/screenjoy) · [MIT license](LICENSE)
 
-This checkout targets **0.3.0** across all ten scenes and the shared runtime.
-To try it before publication, use the local gallery or build the workspace.
+Use the release picker beside the scene title to play a particular version.
+**Use scene** offers a standalone HTML download, an embed, an OBS browser
+source and installation instructions for published packages. Downloads use
+default settings. Shares and browser sources include your chosen settings.
+The numbered packages run their original code and matching runtime. Each
+older game gets its own save slot. Pocket Golf uses `release` for the player
+and `version` for the course generator. Code Rain’s redesign is a preview.
+
+The workspace targets **0.3.0**. The two Poker editions are available through
+the gallery and source checkout. Their numbers identify the table design.
+Neither is on npm yet.
 See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 
 | Package | Element | Rendering |
@@ -18,11 +26,12 @@ See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 | `@screenjoy/starliner` | `<star-liner>` | Canvas 2D cabin with orbital and warp views |
 | `@screenjoy/pipes` | `<pipes-saver>` | Three.js kinetic pipe sculpture |
 | `@screenjoy/downhill-ski` | `<downhill-ski>` | Canvas 2D alpine chase camera |
-| `@screenjoy/code-rain` | `<code-rain>` | Canvas 2D glyphs and water reflections |
+| `@screenjoy/code-rain` | `<code-rain>` | Layered code, shifting silhouettes and hidden messages |
 | `@screenjoy/fractal-generator` | `<fractal-generator>` | WebGL flights through three fractal families |
 | `@screenjoy/brick-maze` | `<brick-maze>` | Canvas 2D rooftop labyrinth at sunset |
 | `@screenjoy/pocket-golf` | `<pocket-golf>` | Canvas 2D island golf courses |
 | `@screenjoy/atlas-quest` | `<atlas-quest>` | First-person archive with untimed puzzles and trivia |
+| `@screenjoy/night-train-poker` | `<night-train-poker>` | Illustrated, untimed Texas Hold’em with nine regulars |
 
 All depend on `@screenjoy/runtime`, which manages resizing, frame pacing,
 reduced motion, visibility, and disconnect cleanup. Three.js is a runtime
@@ -93,12 +102,12 @@ npm run dev
 ```
 
 The Vinext demo defaults to port 3001. Set `PORT` to choose another. For the
-gallery with all ten browser source routes, run `npm run site:dev` after
+gallery with all eleven browser source routes, run `npm run site:dev` after
 building the packages and open [the local gallery](http://127.0.0.1:3002/).
 If Docker is serving that address, use `npm run site:dev -- --port 3003`
 for a separate live-reloading preview.
 
-Choose a scene in the index, press **1–9** or **0** in the table order
+Choose a scene in the index, press **1–9**, **0** or **P** in the table order
 above, or use **←** and **→** to browse. **Space** pauses playback and **F** toggles
 fullscreen. When a game has focus, its own controls take priority.
 Open **Customize** to tune a scene and **Share scene** to copy a link.
@@ -107,8 +116,26 @@ In Starliner, choose **Enter orbit** or **Jump to warp** under the player
 to switch views from the same seat. Saved links use `mode=cruise` for orbit
 and `mode=ftl` for warp. Brick Maze now takes two seconds per tile at 1×.
 Direct links accept `?saver=life`, `tank`, `starliner`, `pipes`, `ski`, `rain`,
-`fractal`, `maze`, `golf`, or `quest`. Golf also has a standalone player at `/golf`
+`fractal`, `maze`, `golf`, `quest`, or `poker`. Golf also has a standalone player at `/golf`
 and an authoring lab at `/golf/lab`.
+
+Open [Code Rain](http://127.0.0.1:3002/?saver=rain) or press **6**.
+Try **Customize → Look → Shuffle look** for a new combination of glyphs,
+colors and motion. **Reveal signal** previews a shape or message in the
+streams. Fine-tune its contrast under **Signals**. For a quiet background,
+choose Ambient and turn automatic reveals off. See the [Code Rain guide](packages/code-rain/README.md).
+
+Open [Night Train Poker](http://127.0.0.1:3002/?saver=poker) or press **P**.
+Play no-limit Texas Hold’em against one to three fellow passengers. Each
+seed remembers the exact turn, stacks, stats and optional conversations.
+Choose a portrait to talk or open **Passengers** to revisit a story.
+See the [package guide](packages/night-train-poker/README.md) for details.
+
+Select **Tavern · 0.4.0** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.4.0).
+Play for imaginary gold, spend time with nine regulars and collect their
+keepsakes. Choose **Table notes** to see what they remember about your play.
+The [story tour](https://screenjoy.didish.art/poker/tales) opens every
+chapter in its own slot. Train, Tavern and the tour save separately.
 
 Open [Atlas Quest](http://127.0.0.1:3002/?saver=quest) or press **0**.
 The walk runs automatically and stops at each gate. Take as long as you like
@@ -146,7 +173,7 @@ focused, use the arrow keys to aim and Enter or Space to play. Open
 **Scorecard** to play 9 or 18 holes, see your pace against your best, or
 replay a saved course. The course and timing meter rely on visual cues.
 
-Your browser stores Ski records, Golf totals, the latest round, course bests, Golf lab notes
+Your browser stores Poker tables, conversations and stats, Ski records, Golf totals, the latest round, course bests, Golf lab notes
 and Quest bookmarks and ratings in local storage for the host site.
 Screenjoy does not upload this data. Choose **About → Clear saved data** in
 the gallery to remove these records on that origin. Open Screenjoy games

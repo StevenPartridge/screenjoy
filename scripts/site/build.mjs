@@ -1,3 +1,5 @@
+import { buildReleases } from "./releases.mjs";
+import { offlinePoker } from "./offline.mjs";
 import { build } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -14,9 +16,12 @@ await build({ configFile, publicDir: false, build: {
 } });
 const { render, SCENES } = await import(pathToFileURL(resolve(root, 'outputs/site-renderer/prerender.js')).href);
 const output = resolve(root, 'dist/site');
+await offlinePoker(root, output, SCENES.find(scene=>scene.gallery==="poker").versions);
+await buildReleases(root,output,SCENES);
 const template = await readFile(resolve(output, 'index.html'), 'utf8');
 for (const [path, file, title] of [
   ['/', 'index.html', 'Screenjoy — Live screensavers and games'],
+  ['/poker/tales', 'poker/tales/index.html', 'Story tour · The Crooked Crown'],
   ['/golf', 'golf/index.html', 'Pocket Golf · Screenjoy'],
   ['/golf/lab', 'golf/lab/index.html', 'Hole lab · Pocket Golf · Screenjoy'],
   ['/404', '404.html', 'Window not found · Screenjoy'],
@@ -38,6 +43,9 @@ await writeFile(resolve(output, '_headers'), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*
+  Content-Disposition: attachment
 
 /assets/*
   ! Cache-Control

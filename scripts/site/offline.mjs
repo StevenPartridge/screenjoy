@@ -1,0 +1,56 @@
+// Build a portable single file from the same component and local artwork used in the picker.
+import { build } from "esbuild";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+
+const image = async file => "data:image/webp;base64," + (await readFile(file)).toString("base64");
+const read = file => readFile(file, "utf8");
+const inlineArtwork = {
+  name: "poker-artwork",
+  setup(api) {
+    api.onLoad({ filter: /night-train-poker\/dist\/styles\.js$/ }, async ({ path }) => {
+      let contents = await read(path);
+      for (const filename of ["lounge.webp", "passengers.webp"]) {
+        const data = await image(resolve(dirname(path), "../assets", filename));
+        contents = contents.replace(`new URL("../assets/${filename}", import.meta.url).href`, JSON.stringify(data));
+      }
+      return { contents };
+    });
+    api.onLoad({ filter: /tavern\/styles\.ts$/ }, async ({ path }) => {
+      const dir = dirname(path);
+      let css = await read(resolve(dir, "style.css"));
+      for (const name of ["hearth", "regulars"]) {
+        css = css.replaceAll(`@${name}@`, await image(resolve(dir,"assets",name+".webp")));
+      }
+      return { contents: "export const styles = " + JSON.stringify(css) };
+    });
+  },
+};
+
+export async function offlinePoker(root, output, versions) {
+  const folder = resolve(output, "downloads");
+  await mkdir(folder, { recursive:true });
+  for (const { version, tag, title } of versions) {
+    const train = tag === "night-train-poker";
+    const assets = resolve(root, train ? "public/fonts" : "app/tavern/assets");
+    const fonts = train ? [["DM Sans","dm-sans"]] : [["Tavern","jersey-10"],["Crown","jacquard-24"],["Reader","ibm-plex-sans"]];
+    let styles = "";
+    let credits = await read(resolve(root, "packages/night-train-poker/LICENSE"));
+    for (const [family, name] of fonts) {
+      const encoded = (await readFile(resolve(assets, name+".woff2"))).toString("base64");
+      styles += `@font-face{font-family:"${family}";src:url(data:font/woff2;base64,${encoded}) format("woff2");${train?"font-weight:100 1000;":""}}`;
+      credits += "\n" + await read(resolve(assets, name+(train?"-license.txt":"-LICENSE.txt")));
+    }
+    const result = await build({
+      entryPoints: [resolve(root,train ? "packages/night-train-poker/dist/index.js" : "app/tavern/main.ts")],
+      bundle:true, format:"iife", target:"es2022", minify:true, write:false, plugins:[inlineArtwork],
+    });
+    const js = result.outputFiles[0].text.replaceAll("</script>", "<\\/script>");
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${version}</title>
+      <style>${styles}html,body{margin:0;background:#14130e;overflow:hidden}body{display:grid;place-items:center}
+      ${tag}{display:block;width:100%;height:100dvh;max-width:220dvh}</style></head>
+      <body><${tag} seed="1944"></${tag}><script>${js}</script><!--${credits.replaceAll("--","—")}--></body></html>`;
+    await writeFile(resolve(folder, "poker-"+version+".html"), html);
+  }
+}

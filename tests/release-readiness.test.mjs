@@ -10,7 +10,7 @@ const quest = '@screenjoy/atlas-quest';
 
 test('the complete workspace and example release list agree, without granting approvals', () => {
   assert.deepEqual(packageBlockers(plan), []);
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 12);
   assert.equal(example.packages[0], runtime);
   assert(example.packages.includes(quest));
   assert.deepEqual(example.packages, all.map(p => p.manifest.name));

@@ -23,7 +23,7 @@ npm run cloudflare:dev
 
 The upload directory is **`dist/site`**. Do not upload `dist`, the workspace, or the existing Vinext server output. `npm run site:build` also writes a temporary build-time renderer under ignored `outputs/`; that renderer is not deployed.
 
-Verify the home page, every scene via `/?saver=…`, Starliner seed/mode/speed links, `/golf?hole=…`, and `/golf/lab?hole=…`. Verify `/scene/<scene>` for all ten scenes, including URL settings, full-viewport rendering, and the OBS URL builder. Real HTML exists for every browser-source route and both Golf routes, and unknown paths return a real 404 page. The static host does not use an SPA fallback. Query settings are restored in the browser; crawlers and browsers without JavaScript see the default collection content. Scenes need JavaScript to animate.
+Verify the home page, every scene via `/?saver=…`, Starliner seed/mode/speed links, `/golf?hole=…`, and `/golf/lab?hole=…`. Verify `/scene/<scene>` for all eleven scenes, including URL settings, full-viewport rendering, and the OBS URL builder. Real HTML exists for every browser-source route and both Golf routes, and unknown paths return a real 404 page. The static host does not use an SPA fallback. Query settings are restored in the browser; crawlers and browsers without JavaScript see the default collection content. Scenes need JavaScript to animate.
 
 ## Initial provisioning and manual recovery
 

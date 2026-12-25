@@ -9,6 +9,7 @@ Steven Partridge. Dependencies retain their separate terms below.
 | --- | --- | --- |
 | Scene code and procedural art | TypeScript under `packages/*/src` | MIT |
 | Atlas Quest questions and puzzles | [Editorial references](../packages/atlas-quest/REFERENCES.md) and generators under `packages/atlas-quest/src` | Original text and code under MIT. External articles and recordings are not bundled. |
+| Night Train Poker | [Portrait sheet and lounge](../packages/night-train-poker/assets) generated with OpenAI imagegen, encoded as WebP. [Original prompts](../packages/night-train-poker/ART.md). | AI-assisted project artwork for review before public release |
 | Seven fish GLBs | Editable models in `packages/fishtank/models`, generated from the shapes in `fish-models.ts` | MIT, original project assets |
 | Social images | `public/og*.png` | MIT; included in the maintainer's original-work confirmation |
 | Gallery art | Symbols in `app/scene-mark.tsx`, `screenjoy.svg` and `screenjoy.png` in `public/` | MIT, original project assets |

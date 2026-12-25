@@ -1,3 +1,4 @@
+import type { RainSettings } from "@screenjoy/code-rain/settings";
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import type { GameOfLifeSeedChangeDetail } from "@screenjoy/game-of-life/element";
 import type { PipesSeedChangeDetail } from "@screenjoy/pipes/element";
@@ -61,7 +62,20 @@ declare module "react" {
       > & {
         seed?: number | string;
         speed?: number | string;
+        mode?: RainSettings["mode"];
+        palette?: RainSettings["palette"];
+        glyphs?: RainSettings["glyphs"];
+        flow?: RainSettings["flow"];
+        signals?: RainSettings["signals"];
+        contrast?: number | string;
+        message?: string;
+        interval?: number | string;
         density?: number | string;
+        size?: number | string;
+        trail?: number | string;
+        glow?: number | string;
+        brightness?: number | string;
+        mutation?: number | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";

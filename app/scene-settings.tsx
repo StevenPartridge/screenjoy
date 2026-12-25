@@ -1,10 +1,21 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import type { HoleSettings, PocketGolfElement } from "@screenjoy/pocket-golf/element";
 import { createScene, EXTERIOR_LABELS } from "@screenjoy/starliner/scene";
 import { descriptions, galleryFields, gallerySettings, type SaverName, type Settings } from "./gallery";
-import { flightLabel, sceneForGallery } from "./scene-config";
+import { flightLabel, rainGroups, sceneForGallery, selectedVersion, versionLabel, type SceneField } from "./scene-config";
 import { Icon } from "./icons";
+import type { CodeRainElement } from "@screenjoy/code-rain/element";
+import {
+  modeHints, RainAlphabet, RainGroups, RainPalette, SignalPreview, type RainGroup,
+} from "./rain-controls";
 import { SceneMark } from "./scene-mark";
+
+function sliderValue(scene: SaverName, field: string, value: string) {
+  if (field === "interval") return value + " s";
+  if (field === "population") return value;
+  if (field === "contrast" || (scene === "life" && field === "density")) return Math.round(Number(value) * 100) + "%";
+  return Number(value).toFixed(2) + "×";
+}
 
 function Seat({ seed }: { seed: string }) {
   const seat = useMemo(() => createScene(seed), [seed]);
@@ -27,13 +38,18 @@ type Props = {
 };
 
 export function SceneSettings({ dialog, name, values, update, roll, stage, hole, startCourse }: Props) {
-  const title = sceneForGallery(name).title;
+  const scene = sceneForGallery(name,values.release);
+  const edition = selectedVersion(scene, values);
+  const title = (edition ?? scene).title;
+  const [group, setGroup] = useState<RainGroup>("Look");
+  const rain = name === "rain" && values.release==="preview";
+  const fields: SceneField[] = rain ? rainGroups[group] : galleryFields(name,values.release);
   const close = () => dialog.current?.close();
   const address = hole.address ? "?hole=" + encodeURIComponent(hole.address) : "";
   return (
     <dialog
       ref={dialog}
-      className="panel settings"
+      className={rain ? "panel settings rain-settings" : "panel settings"}
       aria-labelledby="settings-title"
       onClick={(event) => {
         if (event.target === dialog.current) close();
@@ -47,7 +63,15 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
           <SceneMark name={name} />
           {title}
         </h2>
-        <p>{descriptions[name]}</p>
+        {scene.release && <p className="release-note">{scene.release==="preview"?"Local preview":"Release "+scene.release}</p>}
+        {(scene.release==="0.2.1" || scene.release==="0.2.2") &&
+          <p>This patch kept the 0.2.0 visuals and controls. It changed how Screenjoy ships updates.</p>}
+        {rain ? <RainGroups group={group} select={(next) => {
+          setGroup(next);
+          dialog.current?.scrollTo(0, 0);
+        }} update={update} /> : <p>{edition?.description ?? (name==="golf" && scene.release!=="0.3.0" ? "Drag to aim, then swing to set power and accuracy. Play the classic courses from this release."
+          : name==="rain" ? "Adjust the speed and density of the falling code."
+          : scene.release==="0.1.0" ? "Try the first release. Its original settings are shown below." : descriptions[name])}</p>}
         {name === "golf" ? (
           <>
             <form
@@ -94,7 +118,7 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                   type="button"
                   className="secondary-button"
                   onClick={() => {
-                    const game = stage.current?.querySelector<PocketGolfElement>("pocket-golf");
+                    const game = stage.current?.querySelector<PocketGolfElement>(scene.tag);
                     close();
                     if (hole.scored) game?.showScorecard();
                     else game?.restart?.();
@@ -109,49 +133,61 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
             </form>
             <p>Completed holes count toward your saved score.</p>
             <div className="links">
-              <a href={"/golf" + address}>Standalone player ↗</a>
+              <a href={values.release==="0.3.0" ? "/golf" + address : "/scene/pocket-golf"+address+"&release="+values.release}>Standalone player ↗</a>
               <a href={"/golf/lab" + address}>Hole lab ↗</a>
             </div>
           </>
         ) : (
           <>
-            <label htmlFor="seed">Seed</label>
-            <div className="seed-row">
-              <input
-                key={values.seed}
-                id="seed"
-                aria-label={title + " seed"}
-                type="number"
-                min={0}
-                max={999999}
-                defaultValue={values.seed}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-                onBlur={(event) => {
-                  const input = event.currentTarget;
-                  if (input.value && input.validity.valid) update({ seed: String(input.valueAsNumber) });
-                  else input.value = values.seed;
-                }}
-              />
-              <button type="button" className="secondary-button" onClick={roll}>
-                <Icon name="dice" />
-                New seed
-              </button>
-            </div>
-            {galleryFields(name).map((field) => {
+            {name === "poker" && <p>Each version saves its own table, stories and stats for each seed. Switch back to resume. Set speed to zero for instant turns.</p>}
+            {(!rain || group === "Look") && (
+              <>
+                <label htmlFor="seed">Seed</label>
+                <div className="seed-row">
+                  <input
+                    key={values.seed}
+                    id="seed"
+                    aria-label={title + " seed"}
+                    type="number"
+                    min={0}
+                    max={999999}
+                    defaultValue={values.seed}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    onBlur={(event) => {
+                      const input = event.currentTarget;
+                      if (input.value && input.validity.valid) update({ seed: String(input.valueAsNumber) });
+                      else input.value = values.seed;
+                    }}
+                  />
+                  <button type="button" className="secondary-button" onClick={roll}>
+                    <Icon name="dice" />
+                    New seed
+                  </button>
+                </div>
+              </>
+            )}
+            {fields.map((field) => {
               const value = values[field.name];
               const change = (next: string) => update({ [field.name]: next });
+              if (field.name === "glyphs") return <RainAlphabet key={field.name} value={value} change={change} />;
+              if (field.name === "palette") return <RainPalette key={field.name} value={value} change={change} />;
+              if (field.name === "message")
+                return (
+                  <label key={field.name} className="rain-message">
+                    {field.label}
+                    <input type="text" value={value} maxLength={field.maxLength} placeholder="Rotating messages"
+                      onChange={(event) => change(event.currentTarget.value)} />
+                    <small>{field.hint}</small>
+                  </label>
+                );
               if (field.type === "number")
                 return (
                   <label className="slider" key={field.name}>
                     {field.label}
                     <span>
-                      {field.name === "population"
-                        ? value
-                        : name === "life" && field.name === "density"
-                          ? Math.round(Number(value) * 100) + "%"
-                          : Number(value).toFixed(2) + "×"}
+                      {sliderValue(name, field.name, value)}
                     </span>
                     <input
                       type="range"
@@ -167,7 +203,7 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                 return (
                   <fieldset key={field.name}>
                     <legend>{field.label}</legend>
-                    <div className="options">
+                    <div className={rain && field.name === "mode" ? "options rain-pairs" : "options"}>
                       {field.options.map((option) => (
                         <button
                           type="button"
@@ -175,19 +211,26 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                           aria-pressed={option === value}
                           onClick={() => change(option)}
                         >
-                          {name === "starliner" ? flightLabel(option) : option.replace("-", " ")}
+                          {field.name === "version" && scene.versions ? versionLabel(scene.versions.find(item => item.version === option)!) : name === "starliner" ? flightLabel(option) : option.replace("-", " ")}
                         </button>
                       ))}
                     </div>
+                    {rain && field.name === "mode" && <small>{modeHints[value as keyof typeof modeHints]}</small>}
                   </fieldset>
                 );
             })}
+            {rain && group === "Signals" && (
+              <SignalPreview reveal={(kind) => {
+                close();
+                stage.current?.querySelector<CodeRainElement>("code-rain")?.reveal?.(kind);
+              }} />
+            )}
             {name === "starliner" && <Seat seed={values.seed} />}
             <div className="actions">
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => update(gallerySettings(name))}
+                onClick={() => update({ ...gallerySettings(name,new URLSearchParams({release:values.release??""})), ...(edition && {version: edition.version}) })}
               >
                 Reset defaults
               </button>

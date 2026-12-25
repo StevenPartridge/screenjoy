@@ -16,12 +16,12 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(origin),
     title: "Screenjoy — Live screensavers and games",
     description:
-      "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
+      "Watch, play and customize eleven live scenes. Share a favorite, embed it on your website or add it to OBS.",
     icons: { icon: "/screenjoy.svg" },
     openGraph: {
       title: "Screenjoy",
       description:
-        "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
+        "Watch, play and customize eleven live scenes. Share a favorite, embed it on your website or add it to OBS.",
       url: origin,
       siteName: "Screenjoy",
       type: "website",
@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: "Screenjoy",
       description:
-        "Watch, play and customize ten live scenes. Share a favorite, embed it on your website or add it to OBS.",
+        "Watch, play and customize eleven live scenes. Share a favorite, embed it on your website or add it to OBS.",
       images: [`${origin}/screenjoy.png`],
     },
   };

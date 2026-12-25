@@ -27,7 +27,7 @@ test('static pages contain readable content and all their entry assets exist', a
 });
 
 test('shared scene URLs keep their selection and validated flight settings', () => {
-  for (const [name, tag] of Object.entries({ quest: 'atlas-quest', starliner: 'star-liner', golf: 'pocket-golf', life: 'game-of-life', rain: 'code-rain', fractal: 'fractal-generator', ski: 'downhill-ski', tank: 'fish-tank', pipes: 'pipes-saver', maze: 'brick-maze' })) {
+  for (const [name, tag] of Object.entries({ poker: 'night-train-poker', quest: 'atlas-quest', starliner: 'star-liner', golf: 'pocket-golf', life: 'game-of-life', rain: 'code-rain', fractal: 'fractal-generator', ski: 'downhill-ski', tank: 'fish-tank', pipes: 'pipes-saver', maze: 'brick-maze' })) {
     assert.ok(render(`/?saver=${name}`).includes(`<${tag}`), name);
   }
   assert.match(render('/?saver=starliner&seed=42&mode=cruise&speed=0.65'), /<star-liner[^>]*seed="42"[^>]*speed="0.65"[^>]*mode="cruise"/);
@@ -37,7 +37,7 @@ test('shared scene URLs keep their selection and validated flight settings', () 
   assert.ok(render('/not-a-page').includes('This window opens onto nothing.'));
 });
 
-test('the deployment contains only static files within Cloudflare limits, including seven fish models', async () => {
+test('the deployment contains only static files within Cloudflare limits, including original and current fish models', async () => {
   const files = [];
   async function walk(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -47,12 +47,12 @@ test('the deployment contains only static files within Cloudflare limits, includ
       else {
         files.push(path);
         assert.ok((await stat(path)).size <= 25 * 1024 * 1024, path);
-        assert.match(entry.name, /(?:\.(?:html|js|css|glb|png|svg|ico|txt|woff2)|^_headers)$/);
+        assert.match(entry.name, /(?:\.(?:html|js|css|glb|webp|png|svg|ico|txt|woff2)|^_headers)$/);
       }
     }
   }
   await walk(output);
-  assert.equal(files.filter(path => path.endsWith('.glb')).length, 7);
+  assert.equal(files.filter(path => path.endsWith('.glb')).length, 14);
   assert.ok(files.length < 20000);
   assert.ok(!files.some(path => /(?:\.env|\.map$|\/server\/|hosting\.json|wrangler\.json)/.test(path)));
 });
@@ -64,7 +64,7 @@ test('the static gallery and Docker preview assign one cache lifetime per path',
   const assets = 'public, max-age=31536000, immutable';
   // Workers apply both matching rules and append values unless the inherited header is removed.
   assert.deepEqual(headers.split('\n').filter(line => /^\/|cache-control/i.test(line)), [
-    '/*', '  Cache-Control: ' + pages,
+    '/*', '  Cache-Control: ' + pages, '/downloads/*',
     '/assets/*', '  ! Cache-Control', '  Cache-Control: ' + assets,
   ]);
   assert.deepEqual(caddy.split('\n').map(line => line.trim()).filter(line => /^@pages |cache-control/i.test(line)), [
@@ -95,6 +95,7 @@ test('every observed component attribute is configurable through the shared URL 
     ['downhill-ski', 'downhill-ski', 'DownhillSkiElement'], ['fishtank', 'fish-tank', 'FishTankElement'],
     ['fractal-generator', 'fractal-generator', 'FractalGeneratorElement'], ['game-of-life', 'game-of-life', 'GameOfLifeElement'],
     ['pipes', 'pipes-saver', 'PipesSaverElement'], ['starliner', 'starliner', 'StarlinerElement'],
+    ['night-train-poker', 'night-train-poker', 'NightTrainPokerElement'],
     ['pocket-golf', 'pocket-golf', 'PocketGolfElement'],
   ];
   for (const [slug, file, name] of classes) {
@@ -112,7 +113,7 @@ test('source URLs round-trip all settings, reserved seed characters and false bo
     for (const field of scene.fields) {
       if (field.type === 'boolean') values[field.name] = field.default === 'true' ? 'false' : 'true';
       if (field.type === 'number') values[field.name] = String(field.max);
-      if (field.type === 'select') values[field.name] = field.options.at(-1);
+      if (field.type === 'select' && field.name !== 'release') values[field.name] = field.options.at(-1);
     }
     values.seed = 'a & b/#? + ☀';
     if (scene.slug === 'pocket-golf') values.hole = 'g3:a%20%26%20b:4:dogleg:water';
@@ -151,6 +152,9 @@ test('the gallery ships complete notices for Screenjoy, bundled libraries and fo
     ['Vite runtime helpers', 'node_modules/vite/LICENSE.md'],
     ['Archivo', 'public/fonts/archivo-license.txt'],
     ['DM Sans', 'public/fonts/dm-sans-license.txt'],
+    ['Jersey 10', 'app/tavern/assets/jersey-10-LICENSE.txt'],
+    ['Jacquard 24', 'app/tavern/assets/jacquard-24-LICENSE.txt'],
+    ['IBM Plex Sans', 'app/tavern/assets/ibm-plex-sans-LICENSE.txt'],
   ]) {
     const text = await readFile(resolve(root, source), 'utf8');
     // Vite's file also lists dependencies used by the build tools.
@@ -172,9 +176,11 @@ test('the gallery serves local artwork and type and links to each live component
   const { SCENES } = await import('../../outputs/site-renderer/prerender.js');
   for (const scene of SCENES) {
     assert.ok(html.includes(`href="/?saver=${scene.gallery}#demo"`));
-    const selected = render(`/?saver=${scene.gallery}`);
-    assert.ok(selected.includes(`import &quot;@screenjoy/${scene.slug}&quot;`));
-    assert.ok(selected.includes(`npm install @screenjoy/${scene.slug}@0.3.0`), scene.slug);
+    const selected = render(`/?saver=${scene.gallery}` + (scene.releases ? "&release=0.3.0" : ""));
+    if(scene.releases){
+      assert.ok(selected.includes(`import &quot;@screenjoy/${scene.slug}&quot;`));
+      assert.ok(selected.includes(`npm install @screenjoy/${scene.slug}@0.3.0`), scene.slug);
+    } else assert.ok(!selected.includes("npm install @screenjoy/night-train-poker"));
     assert.ok(selected.includes(`/scene/${scene.slug}?`));
     assert.ok(selected.includes('aria-label="Share scene"'));
   }
@@ -200,4 +206,89 @@ test('the static gallery and Docker preview restrict scripts to the serving orig
   for (const rule of ["default-src 'self'", "script-src 'self'", "base-uri 'none'", "object-src 'none'"]) {
     assert.ok(rules.includes(rule), rule);
   }
+});
+
+test('Code Rain shares custom looks and escaped messages through the gallery and browser source', async () => {
+  const { SCENES, parseSceneParameters } = await import('../../outputs/site-renderer/prerender.js');
+  const rain = SCENES.find(scene => scene.slug === 'code-rain');
+  const query = new URLSearchParams({
+    mode: 'anime', palette: 'crimson', glyphs: 'hex', flow: 'mixed',
+    size: '1.2', trail: '0.5', glow: '0', brightness: '0.7', mutation: '2.3',
+    signals: 'messages', contrast: '0.35', interval: '45', message: 'YOU & <ME>',
+  });
+  const html = render('/?saver=rain&' + query);
+  const tag = html.match(/<code-rain[^>]*>/)[0];
+  for (const [key, value] of query) {
+    if (key !== 'message') assert.ok(tag.includes(key + '="' + value + '"'), key);
+  }
+  assert.ok(tag.includes('message="YOU &amp; &lt;ME&gt;"'));
+  assert.ok(html.includes('message=YOU+%26+%3CME%3E'));
+  assert.deepEqual(parseSceneParameters(rain, query).errors, []);
+  for (const value of ['mode=unknown', 'contrast=1.1', 'interval=0', 'palette=bad', 'message=' + 'a'.repeat(33)]) {
+    assert.ok(parseSceneParameters(rain, new URLSearchParams(value)).errors.length, value);
+  }
+});
+
+test("Poker keeps one index entry with selectable versions and pinned shares", async () => {
+  const { SCENES, sceneSourceUrl, parseSceneParameters } = await import("../../outputs/site-renderer/prerender.js");
+  const scene = SCENES.find(scene => scene.gallery === "poker");
+  assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.4.0"]);
+  const train = JSON.parse(await readFile(resolve(root, "packages/night-train-poker/package.json"), "utf8"));
+  assert.equal(train.version, scene.versions[0].version, "Preserve a pinned train build before changing the package version");
+  assert.match(render("/?saver=poker"), /<night-train-poker/);
+  assert.match(render("/?saver=poker&version=other"), /<night-train-poker/);
+  assert.match(render("/scene/night-train-poker?version=other"), /Check this scene URL/);
+  assert.match(render("/scene/night-train-poker?version=0.4.0&version=0.3.0"), /Check this scene URL/);
+  for (const {version, title, tag} of scene.versions) {
+    const html = render("/?saver=poker&version="+version+"&seed=71&speed=2");
+    assert.equal((html.match(/aria-keyshortcuts="p"/g) ?? []).length, 1);
+    assert.ok(html.includes('<'+tag+' seed="71" speed="2.00"'));
+    assert.ok(html.includes(title));
+    assert.ok(html.includes('href="/downloads/poker-'+version+'.html"'));
+    assert.equal(html.includes("@screenjoy/night-train-poker@0.4.0"),false);
+    const source = new URL(sceneSourceUrl(scene, {version, seed:"71"}));
+    assert.equal(source.searchParams.get("version"),version);
+    assert.equal(parseSceneParameters(scene, source.searchParams).values.version,version);
+    assert.ok(render(source.pathname+source.search).includes(title+" browser source"));
+    const file = await readFile(resolve(output, "downloads/poker-"+version+".html"), "utf8");
+    assert.ok(file.includes("<"+tag+' seed="1944"'));
+    assert.ok(file.includes("data:image/webp;base64,"));
+    assert.ok(!file.includes("import.meta.url"));
+  }
+});
+
+test('the release menu, embeds, package pins and downloads match every shipped scene', async () => {
+  const { SCENES, parseSceneParameters, sceneSourceUrl } = await import('../../outputs/site-renderer/prerender.js');
+  const catalog=JSON.parse(await readFile(resolve(root,'app/release-catalog.json'),'utf8'));
+  let count=0;
+  for(const scene of SCENES.filter(s=>s.releases)){
+    const shipped=Object.keys(catalog).filter(v=>catalog[v].includes(scene.slug)).reverse();
+    assert.deepEqual(scene.releases.filter(v=>v!=="preview"),shipped);
+    for (const release of shipped) {
+      count++;
+      const html=render('/?saver='+scene.gallery+'&release='+release);
+      const tag=release===scene.release?scene.tag:scene.tag+"-v"+release.replaceAll(".","-");
+      assert.ok(html.includes("<"+tag+" "),scene.slug+" "+release);
+      assert.ok(html.includes('npm install @screenjoy/'+scene.slug+'@'+release));
+      const path='downloads/'+scene.slug+'-'+release+'.html';
+      assert.ok(html.includes('href="/'+path+'"'));
+      assert.ok((await stat(resolve(output,path))).size>10000);
+      if(scene.release!==release) assert.ok((await stat(resolve(output,'releases',release,scene.slug+'.js'))).isFile());
+      const url=new URL(sceneSourceUrl(scene,{release,seed:"65"}));
+      assert.equal(url.searchParams.get("release"),release);
+      const settings=parseSceneParameters(scene,url.searchParams);
+      assert.deepEqual(settings.errors,[],scene.slug+" "+release);
+      assert.equal(settings.values.release,release);
+      assert.ok(!render(url.pathname+url.search).includes("Check this scene URL"));
+    }
+    for(const invalid of ['release=1.0.0','release=0.2.0&release=0.3.0','release=../../x']){
+      assert.match(render('/scene/'+scene.slug+'?'+invalid),/Check this scene URL/);
+    }
+  }
+  assert.equal(count,49);
+  assert.match(render('/scene/atlas-quest?release=0.1.0'),/Check this scene URL/);
+  assert.match(render('/scene/code-rain?release=0.3.0&palette=crimson'),/Check this scene URL/);
+  assert.match(render('/scene/brick-maze?release=0.1.0&speed=-1'),/Check this scene URL/);
+  assert.match(render('/scene/pocket-golf?release=0.2.2&version=g4'),/Check this scene URL/);
+  assert.doesNotMatch(render('/scene/pocket-golf?release=0.2.2&version=g3'),/Check this scene URL/);
 });

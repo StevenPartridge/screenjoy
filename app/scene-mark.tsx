@@ -2,6 +2,7 @@ import type { SaverName } from "./gallery";
 
 // The index doubles as a key to the collection. Each mark uses one ink.
 const marks = {
+  poker: <path fill="#b32649" d="M24 1C20 10 3 14 3 27c0 11 12 15 19 6-1 6-4 10-9 13h22c-5-3-8-7-9-13 7 9 19 5 19-6C45 14 28 10 24 1Z" />,
   quest: (
     <path
       fill="#087d95"

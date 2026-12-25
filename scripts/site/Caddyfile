@@ -12,6 +12,7 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
+	header /downloads/* Content-Disposition "attachment"
 	@pages not path /assets/*
 	header @pages Cache-Control "public, max-age=0, must-revalidate"
 	header /assets/* Cache-Control "public, max-age=31536000, immutable"

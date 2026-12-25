@@ -16,8 +16,17 @@ export function SitePage({ url }: { url: URL }) {
     if (url.hash) document.getElementById(url.hash.slice(1))?.scrollIntoView();
   }, [url.href, url.hash]);
   const path = url.pathname.replace(/\/$/, "") || "/";
-  const scene = path.startsWith("/scene/") ? sceneForSlug(path.slice(7)) : undefined;
+  const scene = path.startsWith("/scene/") ? sceneForSlug(path.slice(7),url.searchParams.get("release")) : undefined;
   if (scene) return <ScenePage key={url.href} scene={scene} query={url.search} />;
+  if (path === "/poker/tales") {
+    const poker = sceneForSlug("night-train-poker")!;
+    const query = new URLSearchParams({version: "0.4.0"});
+    for (const field of ["seed", "speed"]) {
+      const value = url.searchParams.get(field);
+      if (value !== null) query.set(field, value);
+    }
+    return <ScenePage scene={poker} query={query.toString()} />;
+  }
   if (path === "/golf") return <GolfPage />;
   if (path === "/golf/lab") return <GolfLab />;
   if (path !== "/")
@@ -25,7 +34,7 @@ export function SitePage({ url }: { url: URL }) {
       <main className="missing-page">
         <p className="eyebrow">Screenjoy / somewhere else</p>
         <h1>This window opens onto nothing.</h1>
-        <p>There are ten little worlds back at the collection.</p>
+        <p>There are eleven little worlds back at the collection.</p>
         <a className="primary-button" href="/">
           Back to Screenjoy
         </a>

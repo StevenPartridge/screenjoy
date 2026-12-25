@@ -219,7 +219,7 @@ function fakeRegistry(publishedNames) {
   };
 }
 
-test('runtime install gates all ten scenes, including Atlas Quest, before registry checks', async () => {
+test('runtime install gates all eleven scenes, including Atlas Quest, before registry checks', async () => {
   const plan = await publicationPlan(packages, false, fakeRegistry([]));
   const events = [];
   const publish = pkg => events.push(pkg.name);
@@ -375,4 +375,35 @@ esac
   assert.equal(log.split('\n').filter(line => line.startsWith('versions deploy')).length, 1);
   assert.doesNotMatch(log, /triggers/);
   assert.match(await readFile(join(cwd, 'summary'), 'utf8'), /Previous version: previous/);
+});
+
+test('gallery deployments require a dedicated tag, protected review and no npm authority', async () => {
+  const gallery = load(await read('.github/workflows/gallery.yml'));
+  assert.deepEqual(Object.keys(gallery.on), ['workflow_dispatch']);
+  assert.equal(gallery.on.workflow_dispatch.inputs.release.default, false);
+  assert.deepEqual(gallery.concurrency, workflow.concurrency);
+  assert.equal(gallery.env.GALLERY_ONLY, 'true');
+  const { build, production, live } = gallery.jobs;
+  assert.deepEqual(build, workflow.jobs.build);
+  assert.deepEqual(live, workflow.jobs.live);
+  const original = workflow.jobs.production;
+  assert.deepEqual(production.environment, original.environment);
+  assert.equal(production.if, 'inputs.release');
+  assert.equal(production.needs, 'build');
+  assert.deepEqual(production.permissions, { contents: 'read', actions: 'read' });
+  assert.deepEqual(production.steps, [...original.steps.slice(0,-5), ...original.steps.slice(-3)]);
+  assert.doesNotMatch(JSON.stringify(gallery), /id-token|workflow.mjs publish/);
+  const galleryTag = tag + '-gallery.1';
+  const release = await releaseIdentity(galleryTag, commit, true);
+  assert.equal(release.version, galleryTag.slice(1));
+  assert.equal(release.galleryOnly, true);
+  await assert.rejects(releaseIdentity(tag, commit, true));
+  await assert.rejects(releaseIdentity(galleryTag, commit));
+  const env = { GITHUB_REPOSITORY: 'StevenPartridge/screenjoy', GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main', GITHUB_REF_PROTECTED: 'true', RELEASE_TAG: galleryTag, GITHUB_SHA: commit,
+    GALLERY_ONLY: 'true', GITHUB_WORKFLOW_REF: 'StevenPartridge/screenjoy/.github/workflows/gallery.yml@refs/heads/main' };
+  checkRef(env, () => commit);
+  assert.throws(() => checkRef({ ...env, RELEASE_TAG: tag }, () => commit));
+  assert.throws(() => checkRef({ ...env, GALLERY_ONLY: '' }, () => commit));
+  assert.throws(() => checkRef({ ...env, GITHUB_WORKFLOW_REF: 'other' }, () => commit));
 });

@@ -11,6 +11,7 @@
     "@screenjoy/fishtank",
     "@screenjoy/fractal-generator",
     "@screenjoy/game-of-life",
+    "@screenjoy/night-train-poker",
     "@screenjoy/pipes",
     "@screenjoy/pocket-golf",
     "@screenjoy/starliner"

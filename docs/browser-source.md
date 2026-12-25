@@ -38,9 +38,10 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 
 | Scene path | Additional settings |
 | --- | --- |
+| `night-train-poker` | Seed defaults to `1944`. Speed controls opponents. Zero resolves their turns immediately. |
 | `atlas-quest` | — |
 | `brick-maze` | At `speed=1` the camera travels one tile every two seconds. Use `speed=2` for the previous 1× pace. |
-| `code-rain` | `density=0.45…1.6` |
+| `code-rain` | `mode=classic`, `dive`, `anime` or `ambient`. See [Code Rain settings](../packages/code-rain/README.md#choose-a-look) for palette, glyphs, flow, density, size, trail, mutation, glow, brightness, signals, contrast, interval and message. |
 | `downhill-ski` | `mode=free-ride`, `slalom`, `freestyle`, or `tree-slalom` |
 | `fishtank` | `population=4…18` (integer) |
 | `fractal-generator` | `mode=mandelbrot`, `julia`, or `burning-ship` |
@@ -49,11 +50,21 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 | `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
+For a quiet Code Rain background, try
+`/scene/code-rain?mode=ambient&density=0.8&signals=off`. To catch occasional
+silhouettes, try `signals=art&contrast=0.6&interval=60`. The interval uses
+playback seconds and varies with the seed. Text in `message` appears in the
+URL, including when automatic reveals are off.
+
 Golf additionally accepts `version=g1/g2/g3/g4` (default `g4`), `layout=mixed/straight/bend/dogleg/islands`,
 `hazards=mixed/none/water/sand`, and a shared `hole` address. A hole address takes
 precedence over seed, index, version, layout, and hazards. Golf requires input;
 there is no autoplay. OBS's Interact window can operate interactive scenes,
 including feeding fish. Downhill Ski starts in its existing autopilot mode.
+
+For Night Train Poker, use **Interact** to play with fictional chips. The
+game waits at each decision and after each hand. Each seed has its own save
+in the browser source’s storage. Sharing a URL shares the starting setup.
 
 For Atlas Quest, copy the source URL from **Use scene** in the gallery.
 Local previews point to the same local server. In OBS, choose **Interact**

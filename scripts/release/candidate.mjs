@@ -23,11 +23,14 @@ async function files(directory, prefix = '') {
   return paths.sort();
 }
 
-export async function releaseIdentity(tag, commit) {
+export async function releaseIdentity(tag, commit, galleryOnly = false) {
   const plan = await releasePlan();
   const { version } = plan.workspace;
   assert.deepEqual(packageBlockers(plan), []);
-  assert.equal(tag, 'v' + version, 'Tag must match every workspace version');
+  if (galleryOnly) {
+    assert.match(tag, /^v\d+\.\d+\.\d+-gallery\.[1-9]\d*$/);
+    assert.equal(tag.split('-')[0], 'v' + version);
+  } else assert.equal(tag, 'v' + version, 'Tag must match every workspace version');
   assert.match(commit, /^[a-f0-9]{40}$/);
   const names = plan.all.map(p => p.manifest.name);
   const example = JSON.parse(await readFile(join(root, 'release.config.example.json')));
@@ -38,25 +41,25 @@ export async function releaseIdentity(tag, commit) {
     assert.equal(manifest.repository.url, 'git+https://github.com/StevenPartridge/screenjoy.git');
     assert(!manifest.private && manifest.license === 'MIT' && manifest.homepage && manifest.bugs?.url);
   }
-  return { version, commit, names };
+  return galleryOnly ? { version: tag.slice(1), commit, names, galleryOnly } : { version, commit, names };
 }
 
 function filename(name, version) {
   return name.replace('@screenjoy/', 'screenjoy-') + '-' + version + '.tgz';
 }
 
-async function inventory(directory, { version, commit, names }) {
+async function inventory(directory, { version, commit, names, galleryOnly }) {
   const paths = await files(directory);
   const packages = [];
   const site = {};
-  for (const name of names) {
+  for (const name of galleryOnly ? [] : names) {
     const file = filename(name, version);
     const data = await readFile(join(directory, 'npm', file));
     packages.push({ name, version, filename: file, integrity: integrity(data) });
   }
   for (const path of paths.filter(path => path.startsWith('site/'))) {
     const asset = path.slice(5);
-    assert.match(asset, /(?:^_headers$|\.(?:html|js|css|glb|png|svg|ico|txt|woff2)$)/);
+    assert.match(asset, /(?:^_headers$|\.(?:html|js|css|glb|webp|png|svg|ico|txt|woff2)$)/);
     site[asset] = hash(await readFile(join(directory, path)));
   }
   for (const file of ['index.html', '404.html', '_headers', 'licenses.txt', 'robots.txt', 'release.txt', 'golf/index.html',
@@ -72,8 +75,8 @@ async function inventory(directory, { version, commit, names }) {
 export async function assemble(directory, identity, report, siteRoot) {
   // Never reuse an output tree. The report itself contains private absolute paths.
   await mkdir(directory);
-  await mkdir(join(directory, 'npm'));
-  assert.deepEqual(report.packages.map(pkg => pkg.name), identity.names);
+  if (!identity.galleryOnly) await mkdir(join(directory, 'npm'));
+  assert.deepEqual(report.packages.map(pkg => pkg.name), identity.galleryOnly ? [] : identity.names);
   for (const pkg of report.packages) {
     assert.equal(pkg.version, identity.version);
     assert.equal(pkg.filename, filename(pkg.name, identity.version));
@@ -103,6 +106,6 @@ export async function verify(directory, identity, expected) {
 }
 
 export async function verifiedCandidate() {
-  const identity = await releaseIdentity(process.env.RELEASE_TAG, process.env.GITHUB_SHA);
+  const identity = await releaseIdentity(process.env.RELEASE_TAG, process.env.GITHUB_SHA, process.env.GALLERY_ONLY === 'true');
   return verify(candidate, identity, process.env.MANIFEST_SHA256);
 }

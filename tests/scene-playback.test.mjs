@@ -13,6 +13,7 @@ function element(Type) {
   return instance;
 }
 const scenes = [
+  ['night-train-poker', 'night-train-poker', 'NightTrainPokerElement', 1],
   ['atlas-quest', 'atlas-quest', 'AtlasQuestElement', 1],
   ['brick-maze', 'brick-maze', 'BrickMazeElement', 1],
   ['code-rain', 'code-rain', 'CodeRainElement', 1],
