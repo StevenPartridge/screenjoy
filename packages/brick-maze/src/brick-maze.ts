@@ -1,4 +1,6 @@
 import {
+  pickRandom,
+  randomSeed,
   normalizeSpeed,
   CanvasSaverElement,
   createRandom,
@@ -49,6 +51,13 @@ export class BrickMazeElement extends CanvasSaverElement {
 
   regenerate(seed?: string | number) {
     this.setAttribute("seed", String(seed ?? Math.floor(Math.random() * 99999)));
+  }
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.55, 0.8, 1, 1.2, 1.5]),
+    };
   }
 
   get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1, true); }

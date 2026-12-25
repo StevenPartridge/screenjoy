@@ -45,16 +45,21 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 | `downhill-ski` | `mode=free-ride`, `slalom`, `freestyle`, or `tree-slalom` |
 | `fishtank` | `population=4…18` (integer) |
 | `fractal-generator` | `mode=mandelbrot`, `julia`, or `burning-ship` |
-| `game-of-life` | `density=0.12…0.48` |
+| `game-of-life` | `density=0.12…0.48`. Version 0.4.0 also accepts `rule`, `lens`, `palette`, `pattern`, `scale`, `trails` and `stats`. See [Life settings](../packages/game-of-life/README.md#pick-a-look). |
 | `pipes` | `density=0.5…1.5`; `mode=classic` or `single` |
 | `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
+For a full-bleed Life background, try
+`/scene/game-of-life?release=0.4.0&rule=waves&lens=silk&palette=lagoon&stats=off&speed=0.6`.
+Switch to a numbered release for the controls from that version.
+
 For a quiet Code Rain background, try
 `/scene/code-rain?mode=ambient&density=0.8&signals=off`. To catch occasional
-silhouettes, try `signals=art&contrast=0.6&interval=60`. The interval uses
-playback seconds and varies with the seed. Text in `message` appears in the
-URL, including when automatic reveals are off.
+silhouettes, try `signals=art&contrast=0.6&interval=60`. The interval sets the
+average spacing in playback seconds. Each signal varies in size, position
+and duration (3–10 seconds). Most stay well below the selected contrast.
+Text in `message` appears in the URL, including when automatic reveals are off.
 
 Golf additionally accepts `version=g1/g2/g3/g4` (default `g4`), `layout=mixed/straight/bend/dogleg/islands`,
 `hazards=mixed/none/water/sand`, and a shared `hole` address. A hole address takes

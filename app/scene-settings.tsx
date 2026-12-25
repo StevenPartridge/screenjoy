@@ -1,8 +1,11 @@
+import { currentRelease, hasAdvancedControls, supportsTour } from "./releases";
+import { lifeChoice, rules } from "@screenjoy/game-of-life/settings";
+import { LifeGroups, LifePalette, type LifeGroup } from "./life-controls";
 import { useMemo, useState, type RefObject } from "react";
 import type { HoleSettings, PocketGolfElement } from "@screenjoy/pocket-golf/element";
 import { createScene, EXTERIOR_LABELS } from "@screenjoy/starliner/scene";
 import { descriptions, galleryFields, gallerySettings, type SaverName, type Settings } from "./gallery";
-import { flightLabel, rainGroups, sceneForGallery, selectedVersion, versionLabel, type SceneField } from "./scene-config";
+import { flightLabel, lifeGroups, rainGroups, sceneForGallery, selectedVersion, versionLabel, type SceneField } from "./scene-config";
 import { Icon } from "./icons";
 import type { CodeRainElement } from "@screenjoy/code-rain/element";
 import {
@@ -31,25 +34,28 @@ type Props = {
   values: Settings;
   update: (changes: Settings) => void;
   roll: () => void;
+  shuffleLife: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   stage: RefObject<HTMLDivElement | null>;
   hole: { settings: HoleSettings; address: string; scored: boolean };
   startCourse: (course: HoleSettings) => void;
 };
 
-export function SceneSettings({ dialog, name, values, update, roll, stage, hole, startCourse }: Props) {
+export function SceneSettings({ dialog, name, values, update, roll, shuffleLife, stage, hole, startCourse }: Props) {
   const scene = sceneForGallery(name,values.release);
   const edition = selectedVersion(scene, values);
   const title = (edition ?? scene).title;
   const [group, setGroup] = useState<RainGroup>("Look");
-  const rain = name === "rain" && values.release==="preview";
-  const fields: SceneField[] = rain ? rainGroups[group] : galleryFields(name,values.release);
+  const rain = name === "rain" && hasAdvancedControls(values.release);
+  const [lifeGroup, setLifeGroup] = useState<LifeGroup>("Look");
+  const life = name === "life" && hasAdvancedControls(values.release);
+  const fields: SceneField[] = life ? lifeGroups[lifeGroup] : rain ? rainGroups[group] : galleryFields(name,values.release);
   const close = () => dialog.current?.close();
   const address = hole.address ? "?hole=" + encodeURIComponent(hole.address) : "";
   return (
     <dialog
       ref={dialog}
-      className={rain ? "panel settings rain-settings" : "panel settings"}
+      className={life ? "panel settings rain-settings life-settings" : rain ? "panel settings rain-settings" : "panel settings"}
       aria-labelledby="settings-title"
       onClick={(event) => {
         if (event.target === dialog.current) close();
@@ -66,10 +72,13 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
         {scene.release && <p className="release-note">{scene.release==="preview"?"Local preview":"Release "+scene.release}</p>}
         {(scene.release==="0.2.1" || scene.release==="0.2.2") &&
           <p>This patch kept the 0.2.0 visuals and controls. It changed how Screenjoy ships updates.</p>}
-        {rain ? <RainGroups group={group} select={(next) => {
+        {life ? <LifeGroups group={lifeGroup} select={(next) => {
+          setLifeGroup(next);
+          dialog.current?.scrollTo(0, 0);
+        }} shuffle={shuffleLife} /> : rain ? <RainGroups group={group} select={(next) => {
           setGroup(next);
           dialog.current?.scrollTo(0, 0);
-        }} update={update} /> : <p>{edition?.description ?? (name==="golf" && scene.release!=="0.3.0" ? "Drag to aim, then swing to set power and accuracy. Play the classic courses from this release."
+        }} update={update} /> : <p>{edition?.description ?? (name==="golf" && !supportsTour(scene.release) ? "Drag to aim, then swing to set power and accuracy. Play the classic courses from this release."
           : name==="rain" ? "Adjust the speed and density of the falling code."
           : scene.release==="0.1.0" ? "Try the first release. Its original settings are shown below." : descriptions[name])}</p>}
         {name === "golf" ? (
@@ -133,7 +142,7 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
             </form>
             <p>Completed holes count toward your saved score.</p>
             <div className="links">
-              <a href={values.release==="0.3.0" ? "/golf" + address : "/scene/pocket-golf"+address+"&release="+values.release}>Standalone player ↗</a>
+              <a href={values.release === currentRelease ? "/golf" + address : "/scene/pocket-golf"+address+"&release="+values.release}>Standalone player ↗</a>
               <a href={"/golf/lab" + address}>Hole lab ↗</a>
             </div>
           </>
@@ -172,6 +181,7 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
               const value = values[field.name];
               const change = (next: string) => update({ [field.name]: next });
               if (field.name === "glyphs") return <RainAlphabet key={field.name} value={value} change={change} />;
+              if (life && field.name === "palette") return <LifePalette key={field.name} value={value} change={change} />;
               if (field.name === "palette") return <RainPalette key={field.name} value={value} change={change} />;
               if (field.name === "message")
                 return (
@@ -203,7 +213,8 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                 return (
                   <fieldset key={field.name}>
                     <legend>{field.label}</legend>
-                    <div className={rain && field.name === "mode" ? "options rain-pairs" : "options"}>
+                    <div className={life && field.options.length === 5 ? "options life-five" :
+                      rain && field.name === "mode" ? "options rain-pairs" : "options"}>
                       {field.options.map((option) => (
                         <button
                           type="button"
@@ -211,10 +222,11 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                           aria-pressed={option === value}
                           onClick={() => change(option)}
                         >
-                          {field.name === "version" && scene.versions ? versionLabel(scene.versions.find(item => item.version === option)!) : name === "starliner" ? flightLabel(option) : option.replace("-", " ")}
+                          {field.name === "rule" ? rules[lifeChoice("rule", option)].label : field.name === "version" && scene.versions ? versionLabel(scene.versions.find(item => item.version === option)!) : name === "starliner" ? flightLabel(option) : option.replace("-", " ")}
                         </button>
                       ))}
                     </div>
+                    {field.name === "rule" && <small>{rules[lifeChoice("rule", value)].hint}</small>}
                     {rain && field.name === "mode" && <small>{modeHints[value as keyof typeof modeHints]}</small>}
                   </fieldset>
                 );
@@ -225,6 +237,7 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                 stage.current?.querySelector<CodeRainElement>("code-rain")?.reveal?.(kind);
               }} />
             )}
+            {life && lifeGroup === "Look" && <small>Drag to paint cells. Shift-drag to erase. Try the Rules tab to change how they grow.</small>}
             {name === "starliner" && <Seat seed={values.seed} />}
             <div className="actions">
               <button

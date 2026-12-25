@@ -1,6 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CodeRainElement } from "../packages/code-rain/dist/code-rain.js";
+import { signalAt, signalWindow } from "../packages/code-rain/dist/signals.js";
+import { choices, ranges, shuffleRain, shuffleRainScene } from "@screenjoy/code-rain/settings";
+
+test("a full shuffle changes every Code Rain control and leaves custom text alone", () => {
+  const fields = ["seed", "speed", ...Object.keys(choices), ...Object.keys(ranges)].sort();
+  let previous = { ...shuffleRainScene(), message: "LOOK AGAIN", release: "preview" };
+  for (let i = 0; i < 40; i++) {
+    const roll = shuffleRainScene(previous);
+    assert.deepEqual(Object.keys(roll).sort(), fields);
+    for (const key of fields) {
+      assert.equal(typeof roll[key], "string", key);
+      assert.notEqual(roll[key], previous[key], key);
+    }
+    assert.match(roll.seed, /^\d{1,6}$/);
+    assert.ok(Number(roll.speed) > 0 && Number(roll.speed) <= 8);
+    for (const [key, options] of Object.entries(choices)) assert.ok(options.includes(roll[key]), key);
+    for (const [key, { min, max, step }] of Object.entries(ranges)) {
+      const value = Number(roll[key]);
+      assert.ok(value >= min && value <= max, key);
+      const steps = (value - min) / step;
+      assert.ok(Math.abs(steps - Math.round(steps)) < 1e-8, key);
+    }
+    previous = { ...previous, ...roll };
+  }
+  const look = shuffleRain();
+  for (const key of ["speed", "brightness", "signals", "contrast", "interval", "message"]) {
+    assert.ok(!(key in look), key);
+  }
+});
 
 function element(width = 320, height = 200) {
   const rain = Object.create(CodeRainElement.prototype);
@@ -133,6 +162,38 @@ test("each look and motion control changes the seeded output independently", () 
   }
 });
 
+test("hours of seeded signals vary between appearances and stay steady through each fade", () => {
+  const seed = 10101;
+  const settings = { signals: "both", interval: 90 };
+  const at = time => signalAt(seed, time, settings, "");
+  const peaks = [];
+  for (let index = 0; index < 320; index++) {
+    const { start, duration } = signalWindow(seed, index, settings.interval);
+    assert.ok(duration >= 3 && duration <= 10);
+    assert.ok(start >= index * settings.interval + 1);
+    assert.ok(start + duration <= (index + 1) * settings.interval - 1);
+    assert.equal(at(start - 0.01), undefined);
+    const middle = at(start + duration / 2);
+    assert.equal(middle.kind === "message", index % 2 === 1);
+    assert.ok(Math.abs(middle.strength - 1) < 1e-9);
+    for (const phase of [0.25, 0.75]) {
+      const part = at(start + duration * phase);
+      assert.ok(Math.abs(part.strength - 0.5) < 1e-9);
+      assert.deepEqual({ ...part, age: middle.age, strength: middle.strength }, middle);
+    }
+    assert.equal(at(start + duration + 0.01), undefined);
+    peaks.push(middle);
+  }
+  for (const field of ["scale", "x", "y", "peak", "duration"]) {
+    const values = peaks.map(signal => signal[field]);
+    assert.ok(new Set(values).size > 300, field);
+    if (field !== "duration") assert.ok(values.every(value => value > 0 && value <= 1), field);
+  }
+  assert.ok(peaks.filter(signal => signal.peak < 0.65).length > peaks.length / 2);
+  assert.ok(peaks.some(signal => signal.peak > 0.9));
+  assert.deepEqual(at(peaks[0].start + peaks[0].duration / 2), peaks[0]);
+});
+
 test("automatic signals arrive on the playback clock and disappear back into uninterrupted code", () => {
   const enabled = element();
   const clean = element();
@@ -141,17 +202,30 @@ test("automatic signals arrive on the playback clock and disappear back into uni
   assert.equal(enabled.getAttribute("interval"), "15");
   assert.equal(clean.getAttribute("signals"), "off");
   assert.deepEqual(frame(enabled), frame(clean));
-  enabled.updateFrame(11);
-  clean.updateFrame(11);
+  const { start, duration } = signalWindow(enabled.patternSeed, 0, enabled.interval);
+  enabled.updateFrame(start + duration / 2);
+  clean.updateFrame(start + duration / 2);
   assert.notDeepEqual(frame(enabled), frame(clean));
   enabled.speed = 0;
   const frozen = frame(enabled);
   enabled.updateFrame(100);
   assert.deepEqual(frame(enabled), frozen);
   enabled.speed = 1;
-  enabled.updateFrame(7);
-  clean.updateFrame(7);
+  enabled.updateFrame(duration / 2 + 0.1);
+  clean.updateFrame(duration / 2 + 0.1);
   assert.deepEqual(frame(enabled), frame(clean));
+});
+
+test("a preview suppresses an overlapping reveal without moving later signals", () => {
+  const settings = { signals: "art", interval: 15 };
+  const seed = 12;
+  const first = signalWindow(seed, 0, settings.interval);
+  const preview = { ...first, kind: "message", start: first.start - 1 };
+  const at = time => signalAt(seed, time, settings, "", preview);
+  assert.equal(at(first.start + 1).kind, "message");
+  assert.equal(at(first.start + first.duration - 0.5), undefined);
+  const next = signalWindow(seed, 1, settings.interval);
+  assert.deepEqual(at(next.start + 1), signalAt(seed, next.start + 1, settings, ""));
 });
 
 test("explicit reveals work with automatic signals off, including still previews", () => {
@@ -247,4 +321,24 @@ test("a custom message fades in at code scale without changing the surrounding s
   assert.deepEqual(shown.filter(mark => mark[0] !== "text"), base);
   rain.contrast = 0;
   assert.deepEqual(frame(rain), base);
+});
+
+test("repeated paused previews vary the same message within the canvas and contrast limit", () => {
+  const rain = element(240, 360);
+  rain.message = "STILL THERE?";
+  rain.speed = 0;
+  rain.contrast = 0.45;
+  const samples = [];
+  for (let i = 0; i < 12; i++) {
+    rain.reveal("message");
+    const text = frame(rain).filter(mark => mark[0] === "text");
+    const [, , alpha, , x, y, step] = text[0];
+    assert.ok(Math.abs(alpha - rain.contrast * rain.preview.peak) < 1e-9);
+    assert.ok(x >= step / 2 && text.at(-1)[4] <= rain.canvasWidth - step / 2);
+    assert.ok(y >= step / 2 && y <= rain.canvasHeight - step / 2);
+    samples.push({ alpha, x, y, step, duration: rain.preview.duration });
+  }
+  for (const key of Object.keys(samples[0])) {
+    assert.ok(new Set(samples.map(sample => sample[key])).size > 1, key);
+  }
 });

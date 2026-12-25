@@ -1,3 +1,4 @@
+import type { LifeSettings } from "@screenjoy/game-of-life/settings";
 import type { RainSettings } from "@screenjoy/code-rain/settings";
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import type { GameOfLifeSeedChangeDetail } from "@screenjoy/game-of-life/element";
@@ -7,9 +8,20 @@ import type { HoleSettings } from "@screenjoy/pocket-golf/element";
 declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
+      "night-train-poker": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
+        seed?: number | string;
+        speed?: number | string;
+        randomize?: boolean | string;
+        fps?: number | string;
+        paused?: boolean | string;
+        motion?: "auto" | "allow";
+        keepalive?: boolean | string;
+        fullscreen?: boolean | string;
+      };
       "atlas-quest": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
         seed?: number | string;
         speed?: number | string;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -20,6 +32,7 @@ declare module "react" {
         seed?: string | number;
         speed?: string | number;
         mode?: "cruise" | "ftl";
+        randomize?: boolean | string;
         fps?: string | number;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -32,6 +45,7 @@ declare module "react" {
         version?: HoleSettings["version"];
         layout?: HoleSettings["layout"];
         hazards?: HoleSettings["hazards"];
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -43,13 +57,14 @@ declare module "react" {
       "game-of-life": DetailedHTMLProps<
         HTMLAttributes<HTMLElement>,
         HTMLElement
-      > & {
+      > & Partial<LifeSettings> & {
         seed?: number | string;
         speed?: number | string;
         density?: number | string;
         onseedchange?: (
           event: CustomEvent<GameOfLifeSeedChangeDetail>
         ) => void;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -76,6 +91,7 @@ declare module "react" {
         glow?: number | string;
         brightness?: number | string;
         mutation?: number | string;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -88,6 +104,7 @@ declare module "react" {
       > & {
         seed?: number | string;
         speed?: number | string;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -105,6 +122,7 @@ declare module "react" {
         onseedchange?: (
           event: CustomEvent<PipesSeedChangeDetail>
         ) => void;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -118,6 +136,7 @@ declare module "react" {
         seed?: number | string;
         speed?: number | string;
         population?: number | string;
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -131,6 +150,7 @@ declare module "react" {
         seed?: number | string;
         speed?: number | string;
         mode?: "free-ride" | "slalom" | "freestyle" | "tree-slalom";
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";
@@ -144,6 +164,7 @@ declare module "react" {
         seed?: number | string;
         speed?: number | string;
         mode?: "mandelbrot" | "julia" | "burning-ship";
+        randomize?: boolean | string;
         fps?: number | string;
         paused?: boolean | string;
         motion?: "auto" | "allow";

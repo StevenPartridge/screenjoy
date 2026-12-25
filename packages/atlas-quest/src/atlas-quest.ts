@@ -1,4 +1,4 @@
-import { CanvasSaverElement, normalizeSpeed } from "@screenjoy/runtime";
+import { pickRandom, CanvasSaverElement, normalizeSpeed } from "@screenjoy/runtime";
 import { Expedition } from "./expedition.js";
 import { Feedback } from "./feedback.js";
 import { districts } from "./journey.js";
@@ -47,6 +47,12 @@ export class AtlasQuestElement extends CanvasSaverElement {
     if (value == null) this.removeAttribute("seed");
     else this.setAttribute("seed", String(value));
   }
+  protected randomSettings() {
+    return {
+      speed: pickRandom([0.75, 1, 1.25, 1.5]),
+    };
+  }
+
   get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
   set speed(value: string | number | null | undefined) {
     if (value == null || value === "") this.removeAttribute("speed");

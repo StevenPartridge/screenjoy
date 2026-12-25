@@ -3,7 +3,7 @@
 A window seat in your quarters aboard a starliner. Put a hot drink beside your journals and watch the ship cross interstellar space or settle into a quiet orbit.
 
 ```sh
-npm install @screenjoy/starliner@0.3.0
+npm install @screenjoy/starliner@0.4.0
 ```
 
 ```js

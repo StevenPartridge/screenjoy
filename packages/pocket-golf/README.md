@@ -7,7 +7,7 @@ Watch the windmill at Honeyhill, falling blossoms at Petal Falls, chalet smoke a
 ## Install and embed
 
 ```sh
-npm install @screenjoy/pocket-golf@0.3.0
+npm install @screenjoy/pocket-golf@0.4.0
 ```
 
 ```js

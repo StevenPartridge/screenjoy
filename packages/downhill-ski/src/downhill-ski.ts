@@ -1,4 +1,4 @@
-import { normalizeSpeed, CanvasSaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
+import { pickRandom, randomSeed, normalizeSpeed, CanvasSaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
 
 import { gondolas, panorama, piste, rush, Slope } from "./alpine.js";
 import { hud, results } from "./hud.js";
@@ -105,6 +105,14 @@ export class DownhillSkiElement extends CanvasSaverElement {
   constructor() {
     super();
     this.canvas.style.touchAction = "none";
+  }
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.8, 0.9, 1, 1.1, 1.2]),
+      mode: pickRandom(MODES),
+    };
   }
 
   get speed(): number {

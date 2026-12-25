@@ -169,7 +169,6 @@ test("Game of Life is an independent deterministic canvas saver", async () => {
   assert.match(implementation, /CanvasSaverElement/);
   assert.match(implementation, /stepLifeGrid/);
   assert.match(implementation, /lifeStateKey/);
-  assert.match(implementation, /neighbors === 3/);
   assert.match(implementation, /seedFrom/);
   assert.doesNotMatch(
     implementation,
@@ -361,5 +360,127 @@ test("pausing or stopping resolves the current board without recording a preview
     assert.equal(life.blend, 0);
     assert.equal(life.generation, 0);
     assert.deepEqual(life.lineage.trace, [673]);
+  }
+});
+
+test("all seven rules follow the full birth and survival tables, including recovery", async () => {
+  const { stepLifeGrid, lifeStateKey } = await import("@screenjoy/game-of-life");
+  const ring = [6, 7, 8, 11, 13, 16, 17, 18];
+  for (const [rule, born, survive, rest] of [
+    ["conway", [3], [2, 3], 0],
+    ["highlife", [3, 6], [2, 3], 0],
+    ["maze", [3], [1, 2, 3, 4, 5], 0],
+    ["day-night", [3, 6, 7, 8], [3, 4, 6, 7, 8], 0],
+    ["seeds", [2], [], 0],
+    ["brain", [2], [], 1],
+    ["waves", [1, 2, 3, 4, 5, 6, 7, 8], [], 6],
+  ]) {
+    for (let count = 0; count <= 8; count++) {
+      const cells = new Uint8Array(25);
+      const next = new Uint8Array(25);
+      const recovery = { current: new Uint8Array(25), next: new Uint8Array(25) };
+      for (const i of ring.slice(0, count)) cells[i] = 27;
+      for (const active of [false, true]) {
+        cells[12] = active ? 42 : 0;
+        const result = stepLifeGrid(cells, next, 5, 5, rule, recovery);
+        const expected = active ? (survive.includes(count) ? 43 : 0) : Number(born.includes(count));
+        assert.equal(next[12], expected, rule + " with " + count + " neighbors");
+        assert.equal(recovery.next[12], active ? rest : 0);
+        assert.equal(result.population, next.filter(Boolean).length);
+        assert.equal(result.changed, next.filter((v, i) => !!v !== !!cells[i]).length);
+      }
+      cells[12] = 0;
+      for (let wait = 1; wait <= rest; wait++) {
+        recovery.current[12] = wait;
+        assert.notEqual(lifeStateKey(cells), lifeStateKey(cells, recovery.current));
+        stepLifeGrid(cells, next, 5, 5, rule, recovery);
+        assert.equal(next[12], 0);
+        assert.equal(recovery.next[12], wait - 1);
+        assert.equal(recovery.current[12], wait, "a forecast must leave recovery intact");
+      }
+    }
+  }
+});
+
+test("HighLife's tap pattern replicates after twelve single steps", async () => {
+  const life = await galleryColony();
+  life.rule = "highlife";
+  life.cells.fill(0);
+  life.population = 0;
+  life.requestDraw = () => {};
+  life.plantGlider(20, 20, 2);
+  life.commitStroke();
+  life.speed = 0;
+  assert.equal(life.population, 12);
+  for (let i = 0; i < 12; i++) life.step();
+  assert.equal(life.generation, 12);
+  assert.equal(life.speed, 0);
+  assert.equal(life.population, 24);
+});
+
+test("presentation changes preserve the board, edits and pending simulation state", async () => {
+  const life = await galleryColony();
+  life.rule = "waves";
+  life.pattern = "mirror";
+  life.scale = "fine";
+  life.attributeDidChange("scale");
+  life.updateFrame(0.26);
+  const current = life.cells.slice();
+  const next = life.nextCells.slice();
+  const recovery = life.recovery.current.slice();
+  for (const [name, value] of Object.entries({ lens: "silk", palette: "ink", trails: "short", stats: "off" })) {
+    life[name] = value;
+    life.attributeDidChange(name);
+    assert.equal(life[name], value);
+    assert.equal(life.generation, 1);
+    assert.deepEqual(life.cells, current);
+    assert.deepEqual(life.nextCells, next);
+    assert.deepEqual(life.recovery.current, recovery);
+  }
+  life.rule = "invalid";
+  life.attributeDidChange("rule");
+  assert.equal(life.rule, "conway");
+  assert.equal(life.generation, 0);
+  assert.equal(life.recovery, undefined);
+});
+
+test("a shuffled recipe changes four dimensions and replays from concrete settings", async () => {
+  const { choices, shuffleLife } = await import("@screenjoy/game-of-life/settings");
+  let previous = { speed: "0" };
+  for (let i = 0; i < 30; i++) {
+    const roll = shuffleLife(previous);
+    assert.equal(roll.speed, "0", "a stopped gallery stays stopped");
+    assert.ok(Number(roll.density) >= 0.12 && Number(roll.density) <= 0.48);
+    for (const key of ["lens", "palette", "rule", "pattern"]) assert.notEqual(roll[key], previous[key]);
+    for (const [key, options] of Object.entries(choices)) {
+      if (key !== "stats") assert.ok(options.includes(roll[key]), key);
+    }
+    previous = roll;
+  }
+
+  for (const rule of choices.rule) {
+    const recipe = shuffleLife({}, rule);
+    const run = async () => {
+      const life = await galleryColony();
+      for (const [key, value] of Object.entries(recipe)) life.setAttribute(key, value);
+      life.resetScene();
+      life.attributeDidChange("scale");
+      for (let i = 0; i < 16; i++) life.advanceGeneration();
+      return [life.cells, life.lineage.dye, life.lineage.trails, life.recovery, life.stateOrder];
+    };
+    assert.deepEqual(await run(), await run(), rule);
+  }
+});
+
+test("mirror and rosette start symmetric on a portrait grid", async () => {
+  const { plant } = await import("../packages/game-of-life/dist/patterns.js");
+  const cells = new Uint8Array(18 * 43);
+  for (const pattern of ["mirror", "rosette"]) {
+    const population = plant(cells, 18, 43, 1970, pattern, 0.28);
+    assert.ok(population > 0 && population < cells.length);
+    for (let i = 0; i < cells.length; i++) {
+      assert.equal(cells[i], cells[cells.length - 1 - i]);
+      assert.equal(cells[i], cells[i - 2 * (i % 18) + 17]);
+    }
   }
 });

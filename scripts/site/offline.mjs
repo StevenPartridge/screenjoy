@@ -8,7 +8,7 @@ const read = file => readFile(file, "utf8");
 const inlineArtwork = {
   name: "poker-artwork",
   setup(api) {
-    api.onLoad({ filter: /night-train-poker\/dist\/styles\.js$/ }, async ({ path }) => {
+    api.onLoad({ filter: /night-train-poker-0\.3\.0\/dist\/styles\.js$/ }, async ({ path }) => {
       let contents = await read(path);
       for (const filename of ["lounge.webp", "passengers.webp"]) {
         const data = await image(resolve(dirname(path), "../assets", filename));
@@ -35,14 +35,15 @@ export async function offlinePoker(root, output, versions) {
     const assets = resolve(root, train ? "public/fonts" : "app/tavern/assets");
     const fonts = train ? [["DM Sans","dm-sans"]] : [["Tavern","jersey-10"],["Crown","jacquard-24"],["Reader","ibm-plex-sans"]];
     let styles = "";
-    let credits = await read(resolve(root, "packages/night-train-poker/LICENSE"));
+    const trainRoot = resolve(root, "node_modules/archive-night-train-poker-0.3.0");
+    let credits = await read(resolve(trainRoot, "LICENSE"));
     for (const [family, name] of fonts) {
       const encoded = (await readFile(resolve(assets, name+".woff2"))).toString("base64");
       styles += `@font-face{font-family:"${family}";src:url(data:font/woff2;base64,${encoded}) format("woff2");${train?"font-weight:100 1000;":""}}`;
       credits += "\n" + await read(resolve(assets, name+(train?"-license.txt":"-LICENSE.txt")));
     }
     const result = await build({
-      entryPoints: [resolve(root,train ? "packages/night-train-poker/dist/index.js" : "app/tavern/main.ts")],
+      entryPoints: [train ? resolve(trainRoot, "dist/index.js") : resolve(root, "app/tavern/main.ts")],
       bundle:true, format:"iife", target:"es2022", minify:true, write:false, plugins:[inlineArtwork],
     });
     const js = result.outputFiles[0].text.replaceAll("</script>", "<\\/script>");

@@ -1,4 +1,4 @@
-import { normalizeSpeed, SaverElement } from "@screenjoy/runtime";
+import { pickRandom, randomSeed, normalizeSpeed, SaverElement } from "@screenjoy/runtime";
 import { journey } from "./journey.js";
 import { orbitPrefix, paintStill } from "./orbit.js";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shader.js";
@@ -114,6 +114,14 @@ export class FractalGeneratorElement extends SaverElement {
 
   regenerate(seed?: string | number) {
     this.setAttribute("seed", String(seed ?? Math.floor(Math.random() * 999999)));
+  }
+
+  protected randomSettings() {
+    return {
+      seed: randomSeed(),
+      speed: pickRandom([0.35, 0.5, 0.65, 0.85, 1]),
+      mode: pickRandom(MODES),
+    };
   }
 
   get speed(): number {

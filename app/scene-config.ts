@@ -1,3 +1,4 @@
+import { choices as lifeChoices } from "@screenjoy/game-of-life/settings";
 import {releaseDefinitions} from "./releases";
 import { choices, messageLimit, ranges } from "@screenjoy/code-rain/settings";
 
@@ -25,7 +26,7 @@ const pokerVersions: readonly SceneVersion[] = [
   {
     version: "0.3.0", label: "Train", title: "Night Train Poker", tag: "night-train-poker",
     description: "Play Texas Hold’em with nine passengers. Take your time and tap a portrait to talk.",
-    load: async () => { (await import("@screenjoy/night-train-poker/element")).registerNightTrainPoker(); },
+    load: async () => { (await import("archive-night-train-poker-0.3.0/element")).registerNightTrainPoker(); },
   },
   {
     version: "0.4.0", label: "Tavern", title: "The Crooked Crown", tag: "tavern-poker",
@@ -86,13 +87,28 @@ export const rainGroups = {
     rainRange('glow', 'Glow'), rainRange('brightness', 'Brightness'),
   ],
   Signals: [
-    rainChoice('signals', 'Automatic reveals'), rainRange('contrast', 'Signal contrast'),
-    rainRange('interval', 'Interval (seconds)'),
+    rainChoice('signals', 'Automatic reveals'), rainRange('contrast', 'Max signal contrast'),
+    rainRange('interval', 'Average interval (seconds)'),
     { name: 'message', label: 'Hidden message', type: 'text', default: '', maxLength: messageLimit,
       hint: 'Leave blank for rotating messages. Custom text appears in shared URLs.' },
   ],
 } satisfies Record<string, SceneField[]>;
 export const rainFields: SceneField[] = Object.values(rainGroups).flat();
+const lifeChoice = (name: keyof typeof lifeChoices, label: string): SceneField => ({
+  name, label, type: 'select', default: lifeChoices[name][0], options: lifeChoices[name],
+});
+export const lifeGroups = {
+  Look: [
+    lifeChoice("lens", "Lens"), lifeChoice("palette", "Palette"), lifeChoice("scale", "Cell size"),
+    lifeChoice("trails", "Trails"), lifeChoice("stats", "Population graph"),
+  ],
+  Rules: [
+    seed("1970"), lifeChoice("rule", "Rule"), lifeChoice("pattern", "Starting pattern"), speed("1"),
+    { name: "density", label: "Initial density", type: "number", default: "0.28", min: 0.12, max: 0.48, step: 0.01 },
+  ],
+} satisfies Record<string, SceneField[]>;
+export const lifeFields: SceneField[] = [...lifeGroups.Rules, ...lifeGroups.Look];
+
 const definitions: SceneDefinition[] = [
   { slug: 'atlas-quest', gallery: 'quest', tag: 'atlas-quest', title: 'Atlas Quest', fields: [seed('1996'), { ...speed('1'), label: 'Walking speed', hint: 'Set to 0 to visit gates without walking. Puzzles have no time limit.' }], load: async () => { (await import('@screenjoy/atlas-quest/element')).registerAtlasQuest(); } },
   { slug: 'brick-maze', gallery: 'maze', tag: 'brick-maze', title: 'Brick Maze', fields: [seed('1995'), speed('1', true)], load: async () => { (await import('@screenjoy/brick-maze/element')).registerBrickMaze(); } },
@@ -100,7 +116,7 @@ const definitions: SceneDefinition[] = [
   { slug: 'downhill-ski', gallery: 'ski', tag: 'downhill-ski', title: 'Downhill Ski', fields: [seed('1991'), speed('1'), choice('mode', 'Run', 'free-ride', ['free-ride', 'slalom', 'freestyle', 'tree-slalom'])], load: async () => { (await import('@screenjoy/downhill-ski/element')).registerDownhillSki(); } },
   { slug: 'fishtank', gallery: 'tank', tag: 'fish-tank', title: 'Fishtank', fields: [seed('728'), speed('0.8'), { name: 'population', label: 'Fish', type: 'number', default: '11', min: 4, max: 18, step: 1, integer: true }], load: async () => { (await import('@screenjoy/fishtank/element')).registerFishTank(); } },
   { slug: 'fractal-generator', gallery: 'fractal', tag: 'fractal-generator', title: 'Fractal Generator', fields: [seed('314159'), speed('0.65'), choice('mode', 'Fractal', 'mandelbrot', ['mandelbrot', 'julia', 'burning-ship'])], load: async () => { (await import('@screenjoy/fractal-generator/element')).registerFractalGenerator(); } },
-  { slug: 'game-of-life', gallery: 'life', tag: 'game-of-life', title: 'Game of Life', fields: [seed('1970'), speed('1'), { name: 'density', label: 'Initial density', type: 'number', default: '0.28', min: 0.12, max: 0.48, step: 0.01 }], load: async () => { (await import('@screenjoy/game-of-life/element')).registerGameOfLife(); } },
+  { slug: 'game-of-life', gallery: 'life', tag: 'game-of-life', title: 'Game of Life', fields: lifeFields, load: async () => { (await import('@screenjoy/game-of-life/element')).registerGameOfLife(); } },
   {
     slug: 'night-train-poker', gallery: 'poker', ...pokerVersions[0], versions: pokerVersions,
     fields: [seed('1944'), { ...speed('1'), label: 'Opponent speed', hint: 'Zero resolves turns instantly. Each version and seed has its own saved table.' }],
@@ -136,6 +152,9 @@ export function parseSceneParameters(scene: SceneDefinition, params: URLSearchPa
     if (!field) { errors.push(`Unknown parameter: ${key}.`); continue; }
     if (params.getAll(key).length !== 1) { errors.push(`Use ${key} only once.`); continue; }
     let value = params.get(key)!;
+    // Previously shared preview URLs refer to the controls shipped in 0.4.0.
+    if (key === "release" && value === "preview" && !field.options?.includes(value)
+      && (scene.gallery === "rain" || scene.gallery === "life")) value = "0.4.0";
     if (field.maxLength && value.length > field.maxLength) {
       errors.push(`${key} must be at most ${field.maxLength} characters.`); continue;
     }

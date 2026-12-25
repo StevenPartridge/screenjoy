@@ -1,4 +1,4 @@
-import { clamp } from "@screenjoy/runtime";
+import { clamp, createRandom } from "@screenjoy/runtime";
 import type { RainSettings } from "./settings.js";
 
 export function mix(value: number) {
@@ -15,39 +15,55 @@ const messages = [
 ];
 export type Reveal = typeof pictures[number] | "message";
 
-export type Signal = {
+// Reconstruct a window directly from its index. Skipping frames, resizing or
+// pausing never rolls new values for an appearance already in progress.
+export function signalWindow(seed: number, index: number, interval: number) {
+  const id = mix(seed ^ Math.imul(index + 1, 0x9e3779b1));
+  const random = createRandom(id);
+  const duration = 3 + 7 * random() ** 1.5;
+  // Leave at least a second of clear code on both sides, even at 15 s.
+  const start = index * interval + 1 + random() * (interval - duration - 2);
+  return {
+    seed: id, index, start, duration,
+    scale: 0.52 + 0.48 * random(),
+    x: 0.04 + 0.92 * random(),
+    y: 0.04 + 0.92 * random(),
+    // Only the occasional signal approaches the selected contrast.
+    peak: 0.4 + 0.6 * random() ** 2,
+  };
+}
+
+export type Preview = ReturnType<typeof signalWindow> & { kind?: Reveal };
+export type Signal = Preview & {
   kind: Reveal;
   message: string;
   age: number;
   strength: number;
-  seed: number;
 };
 
 export function signalAt(
   seed: number, elapsed: number, { signals, interval }: RainSettings, message: string,
-  preview?: { start: number; index: number; kind?: Reveal },
+  preview?: Preview,
 ): Signal | undefined {
-  // Each interval gets one jittered start. Even at 15 s the eight-second
-  // transmission finishes before the next one. No timers or queued events.
-  let index = Math.floor(elapsed / interval);
-  const jitter = (interval - 8) * 0.4 * mix(seed + index) / 4294967296;
-  let start = (index + 0.25) * interval + jitter;
-  let kind: Reveal | undefined;
-  if (preview && elapsed - preview.start < 8) {
-    ({ index, start, kind } = preview);
-  } else if (signals === "off" || (preview && start < preview.start + 8)) {
-    return;
+  let event = preview;
+  if (!event || elapsed >= event.start + event.duration) {
+    if (signals === "off") return;
+    event = signalWindow(seed, Math.floor(elapsed / interval), interval);
+    // Never jump into the middle of an automatic reveal after a preview.
+    if (preview && event.start < preview.start + preview.duration) return;
   }
+  const { start, duration, index, kind } = event;
   const age = elapsed - start;
-  if (age <= 0 || age >= 8) return;
+  if (age <= 0 || age >= duration) return;
   const both = signals === "both";
   const sequence = both ? Math.floor(index / 2) : index;
   const picture = pictures[(seed + sequence) % pictures.length];
   const text = message.trim() || messages[(seed + sequence) % messages.length];
-  const fade = clamp(Math.min(age, 8 - age) / 3.6, 0, 1);
+  const fade = Math.min(age, duration - age) * 2 / duration;
   return {
+    ...event,
     kind: kind ?? (signals === "messages" || (both && index % 2) ? "message" : picture),
-    message: text, age, seed: mix(seed + index), strength: fade * fade * (3 - 2 * fade),
+    message: text, age, strength: fade * fade * (3 - 2 * fade),
   };
 }
 
@@ -58,13 +74,14 @@ export function drawMessage(
   pitch: number, ink: string, brightness: number,
 ) {
   const text = Array.from(signal.message);
-  const step = Math.min(pitch, width * 0.86 / text.length);
-  const x = (width - step * text.length) * (0.22 + 0.56 * (signal.seed & 255) / 255);
-  const y = Math.round(height * (0.28 + 0.44 * ((signal.seed >>> 8) & 255) / 255) / pitch) * pitch;
+  const step = Math.min(pitch, width * 0.86 / text.length, height * 0.8) * (0.5 + 0.5 * signal.scale);
+  const x = (width - step * text.length) * signal.x;
+  const rows = Math.floor(height / pitch);
+  const y = rows < 2 ? height / 2 : pitch * (1 + Math.round((rows - 2) * signal.y));
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "600 " + Math.min(pitch, step * 1.35) + "px monospace";
+  ctx.font = "600 " + step + "px monospace";
   text.forEach((char, index) => {
     const delay = (mix(index + signal.seed) & 255) / 780;
     ctx.globalAlpha = Math.min(1, clamp((signal.strength - delay) / (1 - delay), 0, 1) * brightness);

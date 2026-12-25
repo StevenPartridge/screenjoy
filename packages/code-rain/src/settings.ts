@@ -1,3 +1,5 @@
+import { pickRandom, randomSeed } from "@screenjoy/runtime";
+
 // The element and both URL editors use the same choices and numeric limits.
 // First choice is the default. Palettes carry a main ramp, an accent and white.
 export const choices = {
@@ -35,3 +37,37 @@ export const palettes = {
 };
 
 export const messageLimit = 32;
+
+function different<T extends string>(options: readonly T[], current?: string) {
+  return pickRandom(options.filter(option => option !== current));
+}
+
+// Shuffle look leaves playback rate, brightness and signals alone.
+export function shuffleRain(previous: Record<string, string> = {}) {
+  const seed = randomSeed();
+  return {
+    seed: seed === previous.seed ? String((Number(seed) + 1) % 1_000_000) : seed,
+    mode: different(choices.mode, previous.mode),
+    palette: different(choices.palette, previous.palette),
+    glyphs: different(choices.glyphs, previous.glyphs),
+    flow: different(choices.flow, previous.flow),
+    size: different(["0.75", "0.9", "1", "1.15", "1.35", "1.5"], previous.size),
+    density: different(["0.55", "0.7", "0.85", "1", "1.15"], previous.density),
+    trail: different(["0.45", "0.75", "1", "1.25", "1.65"], previous.trail),
+    glow: different(["0", "0.5", "0.85", "1", "1.3", "1.6"], previous.glow),
+    mutation: different(["0", "0.5", "1", "1.5", "2", "3"], previous.mutation),
+  };
+}
+
+// The demo and the element's randomize attribute share the same ranges.
+// Keep the actual values for editing and sharing. Custom text is user content.
+export function shuffleRainScene(previous: Record<string, string> = {}) {
+  return {
+    ...shuffleRain(previous),
+    speed: different(["0.55", "0.75", "1", "1.25", "1.5"], previous.speed),
+    brightness: different(["0.7", "0.9", "1", "1.15"], previous.brightness),
+    signals: different(choices.signals, previous.signals),
+    contrast: different(["0.45", "0.6", "0.75", "0.9"], previous.contrast),
+    interval: different(["30", "60", "90", "120"], previous.interval),
+  };
+}

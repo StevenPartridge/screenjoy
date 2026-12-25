@@ -1,5 +1,5 @@
-import { CanvasSaverElement, clamp } from '@screenjoy/runtime';
-import { generateHole, holeAddress, normalizeSettings, settingsFromAddress, DEFAULT_SETTINGS } from './generator.js';
+import { pickRandom, randomSeed, CanvasSaverElement, clamp } from '@screenjoy/runtime';
+import { LAYOUTS, HAZARDS, generateHole, holeAddress, normalizeSettings, settingsFromAddress, DEFAULT_SETTINGS } from './generator.js';
 import { bestRounds, courseHole, coursePars, relative, roundFinished, roundSnapshot, sum, type Round, type RoundLength, type RoundSnapshot } from './round.js';
 import { Scorecard } from './scorecard.js';
 import { scorecardStyles } from './scorecard-styles.js';
@@ -165,6 +165,12 @@ export class PocketGolfElement extends CanvasSaverElement {
   private get putting() { return this.green && !!this.hole.conditions; }
   private get targetPower() { return clamp(distance(this.ball, this.target) / (rangeAt(this.ball, this.hole, this.club) || 1), 0.01, 1); }
   private get canInput() { return !this.paused && !this.book?.open && document.visibilityState !== 'hidden'; }
+  protected randomSettings() {
+    return {
+      seed: randomSeed(), layout: pickRandom(LAYOUTS), hazards: pickRandom(HAZARDS),
+    };
+  }
+
   get seed(): string { return this.initialized ? this.hole.settings.seed : this.getAttribute('seed') ?? this.hole.settings.seed; }
   set seed(value: string | number) { this.setAttribute('seed', String(value)); }
   get holeIndex(): number { return this.initialized ? this.hole.settings.index : Number(this.getAttribute('hole-index') ?? this.hole.settings.index); }

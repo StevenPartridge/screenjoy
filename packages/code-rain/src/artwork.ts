@@ -1,3 +1,5 @@
+import type { Signal } from "./signals.js";
+
 // Small stencils of signed light. Spaces leave the stream alone, dots and
 // dashes shade it, and the other marks retain increasing amounts of light.
 // None of these characters are drawn to the screen.
@@ -163,12 +165,11 @@ const fox = stencil(0.59, `
 const stencils = { rabbit, face, figure, eye, moth, fox };
 export type Picture = keyof typeof stencils;
 
-export function lightField(kind: Picture, seed: number, width: number, height: number) {
+export function lightField(kind: Picture, signal: Signal, width: number, height: number) {
   const map = stencils[kind];
-  const pitch = Math.min(height * map.height / map.rows, width * 0.87 / map.width);
-  const room = width - map.width * pitch;
-  const left = room * (0.18 + 0.64 * (seed & 255) / 255);
-  const top = (height - map.rows * pitch) * (0.32 + 0.4 * ((seed >>> 8) & 255) / 255);
+  const pitch = Math.min(height * map.height / map.rows, width * 0.87 / map.width) * signal.scale;
+  const left = (width - map.width * pitch) * signal.x;
+  const top = (height - map.rows * pitch) * signal.y;
 
   // Interpolate between samples so even a lane moving through the camera
   // can cross a shadow without snapping from one shade to the next.

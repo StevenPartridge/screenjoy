@@ -6,7 +6,9 @@ The renderer draws its own glyphs in Canvas 2D and uses the
 system monospace font to lay out messages. No downloads or external images
 are needed at runtime.
 
-The modes and signals below are part of the development build.
+```sh
+npm install @screenjoy/code-rain@0.4.0
+```
 
 ```js
 // Bundler entry, such as src/main.js
@@ -32,9 +34,13 @@ ships TypeScript declarations. To register it manually, import
 | `anime` | Diagonal streams cross a moving band of displaced glyphs | Neon |
 | `ambient` | Slow, dim columns sway gently | Green |
 
-In the gallery, **New seed** varies the pattern while keeping the controls.
-**Shuffle look** changes the seed and styling together, preserving speed,
-brightness and signal settings. **Share scene** copies a reproducible link.
+The gallery toolbar’s **Shuffle** changes the seed, styling, motion,
+brightness and signal settings. Your custom message stays intact. If the
+scene is paused, it stays paused. **Undo** restores the previous setup
+until you edit another setting. **Share scene** copies a reproducible link.
+
+Under **Customize → Look**, **Shuffle look** keeps the speed, brightness
+and signal settings. **New seed** changes only the pattern.
 
 | Attribute | Default | Options or range |
 | --- | --- | --- |
@@ -48,7 +54,7 @@ brightness and signal settings. **Share scene** copies a reproducible link.
 | `glow` | 1 | 0–2, soft light around the streams |
 | `brightness` | 1 | 0.1–1.5, including reveals |
 | `signals` | `both` | Alternate art and messages, use `art` or `messages` alone, or set `off` for uninterrupted code. |
-| `contrast` | 0.6 | 0–1, strength of shapes and messages. Zero hides both, including manual previews. |
+| `contrast` | 0.6 | 0–1, maximum contrast of shapes and messages. Zero hides both, including manual previews. |
 | `interval` | 90 | 15–300 playback seconds between reveals on average |
 | `message` | empty | Up to 32 characters. Leave blank to cycle through built-in messages. Shared links contain this text. |
 
@@ -60,12 +66,15 @@ exports in `@screenjoy/code-rain/settings` describe the allowed values.
 Look through the streams as they fall. Some characters linger in place
 and grow slightly. Others shrink into shadow. For a moment, you might see
 a rabbit or a face in dark glasses. The code keeps its alphabet, colors
-and motion. The seed determines where and when each shape appears.
+and motion. Messages appear one letter at a time in a single row.
 
-Each signal builds and fades over eight playback seconds. Messages appear
-one letter at a time in a single row. In **Customize → Signals**, adjust
-**Signal contrast** and preview a shape or message, even with automatic
-reveals off. A paused preview shows the midpoint of the effect.
+Every appearance has its own size, position, contrast and timing. Each
+builds and fades over 3–10 playback seconds. Most stay faint, with a few
+approaching **Max signal contrast**. The same seed repeats the sequence.
+
+In **Customize → Signals**, preview a shape or message even with automatic
+reveals off. Try the same button again for a different variation. A paused
+preview shows the midpoint of the effect.
 
 ```js
 const rain = document.querySelector("code-rain");

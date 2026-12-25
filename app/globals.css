@@ -678,3 +678,60 @@ body:has(dialog[open]) { overflow: hidden; }
   .titlebar:has(.release-picker) h1{font-size:16px}
   .release-picker select{padding:3px 18px 3px 5px;font-size:11px}
 }
+
+.life-caption, .rain-caption { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; row-gap: 0; }
+.life-caption p { text-transform: capitalize; }
+.life-caption button, .undo-shuffle { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.scene-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--accent);
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+.scene-shuffle svg { width: 22px; height: 22px; }
+.scene-shuffle:hover { filter: brightness(.96); }
+.scene-shuffle:hover svg { transform: rotate(-24deg); }
+.life-settings .life-palette { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.life-palette button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 6px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 38px;
+  text-transform: capitalize;
+}
+.life-palette button:hover { background-color: #0001; }
+.life-palette [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
+.life-palette span { display: flex; padding: 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px #0002; }
+.life-palette i { width: 12px; height: 12px; border-radius: 50%; }
+.life-palette i + i { margin-left: -3px; }
+.life-settings .options button { font-size: 13px; }
+.life-five { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.life-five button { grid-column: span 2; }
+.life-five button:nth-child(n+4) { grid-column: span 3; }
+.life-settings .life-five button { padding-inline: 3px; }
+.life-settings .release-note { margin: 4px 0; font-size: 13px; }
+.life-settings .rain-groups { margin-block: 4px 12px; }
+.life-settings .options button[aria-pressed=true] { color: var(--paper); }
+@media (max-width: 380px), (min-width: 981px) and (max-width: 1250px) {
+  .life-palette button { padding-inline: 4px; gap: 4px; font-size: 12px; }
+  .life-palette i { width: 10px; height: 10px; }
+  .life-settings .life-five button { font-size: 12px; }
+}
+.life-settings .shuffle-look svg { width: 19px; height: 19px; }
+.life-settings label[for=seed] { float: left; line-height: 44px; margin-right: 10px; }
+.life-settings .seed-row { margin-top: 0; gap: 6px; }
+.life-settings .seed-row button { padding-inline: 12px; font-size: 14px; }
+@media (min-width: 736px) and (max-width: 1230px), (max-width: 480px), (max-height: 510px) {
+  .scene-shuffle { width: 40px; min-height: 40px; padding: 0; }
+  .scene-shuffle span { display: none; }
+}

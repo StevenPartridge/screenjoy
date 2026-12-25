@@ -7,7 +7,10 @@ export {
 export type {
   GameOfLifeSeedChangeDetail,
   LifeStep,
+  LifeRecovery,
 } from "./game-of-life.js";
+
+export type { LifeSettings } from "./settings.js";
 
 import { registerGameOfLife } from "./game-of-life.js";
 
