@@ -3,6 +3,7 @@ const records = new Set([
   "screenjoy.atlas-quest.feedback.v1",
   "screenjoy:pocket-golf:progress:v1",
   "screenjoy:pocket-golf:score:v1",
+  "screenjoy:pocket-golf:bests:v1",
   "screenjoy:golf-generation-reviews:v1",
   ...["free-ride", "slalom", "freestyle", "tree-slalom"].map(mode => "screenjoy:powder-run:" + mode),
 ]);

@@ -18,7 +18,7 @@ MIT notice with the bundle. These examples show independent options.
 | `import '@screenjoy/brick-maze'` | `<brick-maze seed="1995" speed="0.4"></brick-maze>` |
 | `import '@screenjoy/atlas-quest'` | `<atlas-quest seed="1996" speed="1"></atlas-quest>` |
 
-Use matching 0.2.2 packages. Before publication, run `npm ci` and
+Use matching 0.3.0 packages. Before publication, run `npm ci` and
 `npm run build:packages` in the workspace root. Atlas Quest needs
 room for the question and answer buttons. Start with
 `width: 100%` and `height: 480px` on the element.

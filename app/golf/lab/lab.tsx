@@ -9,7 +9,7 @@ type Draft = { verdict: Verdict; tags: string[]; note: string };
 const EMPTY_DRAFT: Draft = { verdict: 'tweak', tags: [], note: '' };
 const SHAPES = { mixed: 'Weighted mix', straight: 'Straight', bend: 'Gentle bend', dogleg: 'Dogleg', islands: 'Islands' };
 const HAZARDS = { mixed: 'Mixed hazards', none: 'No hazards', water: 'Water only', sand: 'Sand only' };
-const VERSIONS = { g1: 'Original', g2: 'Larger water', g3: 'Rough buffer' } as const;
+const VERSIONS = { g1: 'Original', g2: 'Larger water', g3: 'Rough buffer', g4: 'Island tour' } as const;
 const VERDICTS = { keep: 'Keep it', tweak: 'Needs tuning', broken: 'Broken' };
 
 export function GolfLab() {
@@ -23,7 +23,7 @@ export function GolfLab() {
   const [ready, setReady] = useState(false);
   const [tags, setTags] = useState<readonly string[]>([]);
   const [hole, setHole] = useState<Hole | null>(null);
-  const [settings, setSettings] = useState<HoleSettings>({ version: 'g3', seed: 'greenskeeper', index: 0, layout: 'mixed', hazards: 'mixed' });
+  const [settings, setSettings] = useState<HoleSettings>({ version: 'g4', seed: 'greenskeeper', index: 0, layout: 'mixed', hazards: 'mixed' });
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [reviews, setReviews] = useState<HoleReview[]>([]);
   const [history, setHistory] = useState<HoleSettings[]>([]);

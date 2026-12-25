@@ -27,7 +27,7 @@ export const descriptions: Record<SaverName, string> = {
   rain: "Watch a shower of glowing glyphs. Turn up the density to pack the streams closer together.",
   fractal: "Dive into a repeating landscape. Switch families to explore a different equation.",
   maze: "Follow a wandering path through a brick labyrinth. Set a negative speed to look back along the route.",
-  golf: "Drag the amber target to aim. Click Swing, pick your power, then click in the green zone on the return.",
+  golf: "Drag the amber target to aim. Tap Swing, then gold for power and green for accuracy. On the green, adjust pace and tap Putt. Open Scorecard to play 9 or 18 holes and replay your best rounds.",
 };
 
 export function galleryFields(name: SaverName) {

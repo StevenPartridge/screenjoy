@@ -96,6 +96,11 @@ test("Pocket Golf is available in the gallery and as a dedicated playable page",
       assert.match(html, /Replay hole/);
       assert.match(html, /href="\/golf\/lab"/);
       assert.doesNotMatch(html, /golf-embedded|class="golf-player/);
+    } else {
+      assert.match(html, /Play 9 holes/);
+      assert.match(html, /Play 18 holes/);
+      assert.match(html, /Scorecard/);
+      assert.match(html, /Best rounds/);
     }
   }
 });
@@ -169,7 +174,7 @@ test("every gallery selection has a stable server-rendered URL and usable window
     assert.match(html, /Customize/);
     assert.match(html, /Copy source URL/);
     const slug = packageByTag[tag] ?? tag;
-    assert.ok(html.includes(`npm install @screenjoy/${slug}@0.2.2`));
+    assert.ok(html.includes(`npm install @screenjoy/${slug}@0.3.0`));
     assert.ok(html.includes(`import &quot;@screenjoy/${slug}&quot;`));
     const navigation = html.match(/<nav [^>]*aria-label="Choose a scene"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
     assert.equal(navigation.match(/href="\/\?saver=\w+#demo"/g)?.length, 10);
@@ -188,7 +193,7 @@ test("shared gallery links update the live scene, installation example, and sour
   assert.match(quest, /<atlas-quest[^>]*seed="872"[^>]*speed="0.50"/);
   assert.match(quest, /scene\/atlas-quest\?seed=872&amp;speed=0.5/);
   assert.match(quest, /No time limit/);
-  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.2\.2/);
+  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.3\.0/);
   const defaultMaze = await (await render("/?saver=maze")).text();
   assert.match(defaultMaze, /<brick-maze[^>]*seed="1995"[^>]*speed="1.00"/);
   assert.match(defaultMaze, /scene\/brick-maze\?seed=1995&amp;speed=1&amp;/);

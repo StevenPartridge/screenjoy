@@ -4,6 +4,7 @@ import { GolfScores, SCORE_STORAGE_KEY, parseTotals, holeResult } from '../packa
 import { PocketGolfElement, generateHole } from '../packages/pocket-golf/dist/pocket-golf.js';
 import { aimAt, simulateShot } from '../packages/pocket-golf/dist/course.js';
 import { GolfProgress, parseProgress } from '../packages/pocket-golf/dist/progress.js';
+import { BestRounds, BEST_ROUNDS_KEY } from '../packages/pocket-golf/dist/round.js';
 
 function storage() {
   const values = new Map([[SCORE_STORAGE_KEY, JSON.stringify({ version: 1, score: 0, holes: 0 })]]);
@@ -122,7 +123,7 @@ test('twelve completed holes advance exactly once each and preserve the seed and
   const backing = useStorage(t);
   const element = game(96);
   for (let index = 96; index < 108; index++) {
-    assert.equal(element.hole.id, `g3:greenskeeper:${index}:mixed:mixed`);
+    assert.equal(element.hole.id, `g4:greenskeeper:${index}:mixed:mixed`);
     sink(element, element.hole.par - 1);
     element.finishShot();
     assert.equal(element.getTotals().holes, index - 95);
@@ -193,4 +194,55 @@ test('switching a course abandons unfinished strokes without changing completed 
   assert.equal(element.phase, 'aim');
   assert.equal(element.strokes, 0);
   assert.deepEqual(JSON.parse(backing.getItem(SCORE_STORAGE_KEY)), { version: 1, score: -1, holes: 1 });
+});
+
+test('records use one complete card, keep ties and distinguish every course field', () => {
+  const backing = storage();
+  const bests = new BestRounds(() => backing);
+  const card = { start: 'g4:2026:0:mixed:mixed', length: 9, scores: [3, 4, 4, 5, 3, 3, 4, 5, 4] };
+  assert.throws(() => bests.record({ ...card, scores: [1] }));
+  assert.equal(bests.record(card), null);
+  for (const score of [4, 5]) {
+    const rival = { ...card, scores: [score, 3, ...card.scores.slice(2)] };
+    assert.deepEqual(bests.record(rival), card.scores);
+    assert.deepEqual(bests.best(card), card.scores);
+  }
+  const reloaded = new BestRounds(() => backing);
+  assert.deepEqual(reloaded.best(card), card.scores);
+  for (const start of ['g3:2026:0:mixed:mixed', 'g4:2027:0:mixed:mixed', 'g4:2026:1:mixed:mixed',
+    'g4:2026:0:straight:mixed', 'g4:2026:0:mixed:water']) {
+    assert.equal(reloaded.best({ ...card, start }), null);
+  }
+  backing.setItem(BEST_ROUNDS_KEY, null);
+  assert.equal(reloaded.best(card), null);
+});
+
+test('invalid cards, incompatible tees and broken bests never become playable scores', () => {
+  const start = 'g4:2026:0:mixed:mixed';
+  const card = { start, length: 9, scores: [3] };
+  const tee = { version: 1, address: 'g4:2026:1:mixed:mixed', strokes: 0 };
+  const read = round => parseProgress(JSON.stringify({ ...tee, round }));
+  assert.deepEqual(read(card).round, card);
+  for (const invalid of [null, {}, { ...card, start: 'bogus' }, { ...card, start: 'g4:abc:0:mixed:mixed' },
+    { ...card, length: 10 }, { ...card, scores: [1, 2] }, { ...card, scores: Array(10).fill(4) },
+    { ...card, previousBest: [4] }, ...[0, '3', -1, 1.2, null].map(n => ({ ...card, scores: [n] }))]) {
+    assert.equal(read(invalid), null);
+  }
+  const backing = storage();
+  const bests = new BestRounds(() => backing);
+  for (const raw of ['{', 'null', '{}', JSON.stringify([card, { ...card, scores: Array(9).fill(-1) }])]) {
+    backing.setItem(BEST_ROUNDS_KEY, raw);
+    assert.deepEqual(bests.list(), []);
+  }
+});
+
+test('storage failures keep records available for replay in this session', () => {
+  const card = { start: 'g4:2026:0:mixed:mixed', length: 9, scores: Array(9).fill(4) };
+  for (const unavailable of [() => { throw new Error('Blocked'); },
+    () => ({ getItem: () => null, setItem() { throw new Error('Quota'); } })]) {
+    const bests = new BestRounds(unavailable);
+    bests.record(card);
+    assert.equal(bests.saved, false);
+    assert.deepEqual(bests.best(card), card.scores);
+  }
 });

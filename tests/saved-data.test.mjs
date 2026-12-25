@@ -58,6 +58,7 @@ test("clearing gallery saves includes all seeds and previous bookmarks and prese
     "screenjoy.atlas-quest.v2:",
     "screenjoy:golf-generation-reviews:v1",
     "screenjoy:pocket-golf:score:v1",
+    "screenjoy:pocket-golf:bests:v1",
     "screenjoy:pocket-golf:progress:v1",
     ...["free-ride", "tree-slalom", "slalom", "freestyle"].map(mode => "screenjoy:powder-run:" + mode),
     ...other,

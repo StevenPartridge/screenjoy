@@ -47,3 +47,15 @@ test('scenery repeats from the shared address and respects each generator’s pl
   }
   assert.equal(names.size, 4);
 });
+
+test('the tour visits all six islands and keeps their decorations clear of play', () => {
+  const visited = new Set();
+  for (let index = 0; index < 6; index++) {
+    const hole = generateHole({ seed: '2026', index });
+    visited.add(islandFor(hole).name);
+    const plants = plantIsland(hole, createRandom(seedFrom(hole.id)));
+    assert.ok(plants.some(p => p.kind === 'landmark'));
+    for (const plant of plants) assert.equal(surfaceAt(plant, hole), 'rough');
+  }
+  assert.equal(visited.size, 6);
+});

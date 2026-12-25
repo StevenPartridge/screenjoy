@@ -8,7 +8,7 @@ import { createReview, parseReviews, reviewText, holeFingerprint } from '../pack
 test('versioned hole addresses round-trip seeds and all layout options', () => {
   const settings = { version: 'g2', seed: 'lake: day / café ⛳', index: 42, layout: 'dogleg', hazards: 'water' };
   assert.deepEqual(settingsFromAddress(holeAddress(settings)), settings);
-  for (const bad of ['g4:seed:0:mixed:mixed', 'g1::0:mixed:mixed', 'g1:%ZZ:0:mixed:mixed', 'g1:x:-1:mixed:mixed', 'g1:x:0:foo:mixed', 'g1:x:0:mixed:mixed:extra']) {
+  for (const bad of ['g5:seed:0:mixed:mixed', 'g1::0:mixed:mixed', 'g1:%ZZ:0:mixed:mixed', 'g1:x:-1:mixed:mixed', 'g1:x:0:foo:mixed', 'g1:x:0:mixed:mixed:extra']) {
     assert.equal(settingsFromAddress(bad), null);
   }
 });
@@ -184,9 +184,9 @@ test('reported pairs of ponds become one larger visible lake in g2', () => {
 });
 
 test('feedback from all generator versions survives storage and replays exactly', () => {
-  const records = ['g1', 'g2', 'g3'].map(version => createReview(generateHole({ version, index: 2 }), null, 'tweak', [], 'Compare hazards'));
+  const records = ['g1', 'g2', 'g3', 'g4'].map(version => createReview(generateHole({ version, index: 2 }), null, 'tweak', [], 'Compare hazards'));
   const parsed = parseReviews(JSON.stringify(records));
-  assert.equal(parsed.length, 3);
+  assert.equal(parsed.length, 4);
   for (const review of parsed) assert.equal(holeFingerprint(generateHole(settingsFromAddress(review.address))), review.fingerprint);
 });
 
@@ -258,4 +258,37 @@ test('g2 fingerprints remain unchanged and g3 fingerprints include shoreline rul
     assert.notEqual(holeFingerprint(next), expected);
     assert.equal(holeFingerprint(generateHole(settingsFromAddress(next.id))), holeFingerprint(next));
   }
+});
+
+test('the island tour has repeatable weather, checked par 3–5 routes and balanced nines', () => {
+  const winds = new Set(), speeds = new Set();
+  let strips = 0;
+  for (const seed of ['wave', 'links', 'palm', '9']) for (let nine = 0; nine < 6; nine++) {
+    const pars = [];
+    for (let i = 0; i < 9; i++) {
+      const hole = generateHole({ seed, index: nine * 9 + i });
+      assert.equal(hole.version, 'g4');
+      assert.deepEqual(generateHole(settingsFromAddress(hole.id)), hole);
+      assert.equal(hole.validation.valid, true);
+      assert.equal(hole.par, hole.validation.approachShots + 2);
+      const { wind, speed, slope, yardsPerUnit } = hole.conditions;
+      const yards = distance(hole.tee, hole.cup) * yardsPerUnit;
+      if (hole.par === 3) assert.ok(yards < 225);
+      if (hole.par === 4) assert.ok(yards >= 287 && yards < 445);
+      if (hole.par === 5) assert.ok(yards >= 435);
+      winds.add(Math.round(Math.hypot(wind.x, wind.y)));
+      speeds.add(speed);
+      assert.ok(Math.hypot(slope.x, slope.y) < 4);
+      if (hole.fastTurf) {
+        strips++;
+        assert.equal(surfaceAt(hole.fastTurf, hole), 'fast turf', hole.id);
+      }
+      pars.push(hole.par);
+    }
+    assert.deepEqual(pars.slice(0, 3).sort(), [3, 4, 5]);
+    assert.equal(pars.reduce((a, b) => a + b), 36);
+  }
+  assert.ok(winds.size >= 12);
+  assert.equal(speeds.size, 3);
+  assert.ok(strips > 25);
 });

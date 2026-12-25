@@ -6,7 +6,7 @@ import test from 'node:test';
 class NodeElement extends EventTarget {
   attributes = new Map();
   children = [];
-  style = {};
+  style = { setProperty(key, value) { this[key] = value; } };
   isConnected = false;
   width = 256;
   height = 256;
@@ -61,12 +61,12 @@ test('a package import registers a playable element with all game UI inside its 
   golf.setAttribute('seed', 'embedded'); golf.setAttribute('hole-index', '12');
   assert.equal(golf.seed, 'embedded'); assert.equal(golf.holeIndex, 12);
   connect(golf);
-  assert.equal(golf.holeAddress, 'g3:embedded:12:mixed:mixed');
+  assert.equal(golf.holeAddress, 'g4:embedded:12:mixed:mixed');
   assert.equal(golf.getSnapshot().phase, 'aim');
   assert.equal(golf.children.length, 0, 'no light-DOM app children are required');
   assert.ok(golf.shadowRoot.children.includes(golf.canvas));
   assert.ok(golf.shadowRoot.children.includes(golf.hud));
-  assert.ok(golf.shadowRoot.children.includes(golf.score));
+  assert.ok(golf.shadowRoot.children.some(node => node.children.includes(golf.score)));
   assert.equal(golf.swing.textContent, 'Swing');
   golf.swing.dispatchEvent(new Event('click'));
   assert.equal(golf.getSnapshot().phase, 'power');
@@ -82,25 +82,25 @@ test('attributes and properties configure installed elements before and after in
   const golf = document.createElement('pocket-golf');
   golf.seed = 'first'; golf.holeIndex = 4;
   connect(golf);
-  assert.equal(golf.holeAddress, 'g3:first:4:mixed:mixed');
+  assert.equal(golf.holeAddress, 'g4:first:4:mixed:mixed');
   golf.seed = 'second';
-  assert.equal(golf.holeAddress, 'g3:second:4:mixed:mixed');
+  assert.equal(golf.holeAddress, 'g4:second:4:mixed:mixed');
   golf.holeIndex = 96;
-  assert.equal(golf.holeAddress, 'g3:second:96:mixed:mixed');
+  assert.equal(golf.holeAddress, 'g4:second:96:mixed:mixed');
   const before = golf.getSnapshot();
   disconnect(golf); connect(golf);
   assert.deepEqual(golf.getSnapshot(), before);
   disconnect(golf);
   golf.seed = 'detached'; golf.holeIndex = 2;
   connect(golf);
-  assert.equal(golf.holeAddress, 'g3:detached:2:mixed:mixed');
+  assert.equal(golf.holeAddress, 'g4:detached:2:mixed:mixed');
   assert.equal(golf.getSnapshot().phase, 'aim');
   disconnect(golf);
 });
 
 test('the website example reproduces all five course fields even with an unrelated saved game', () => {
   const golf = document.createElement('pocket-golf');
-  values.set(progressKey, JSON.stringify({ version: 1, address: 'g3:other:12:mixed:mixed', strokes: 0 }));
+  values.set(progressKey, JSON.stringify({ version: 1, address: 'g4:other:12:mixed:mixed', strokes: 0 }));
   golf.setAttribute('version', 'g1');
   connect(golf);
   assert.equal(golf.holeAddress, 'g1:greenskeeper:0:mixed:mixed');
@@ -116,7 +116,7 @@ test('the website example reproduces all five course fields even with an unrelat
   golf.removeAttribute('version');
   golf.setAttribute('layout', 'unknown');
   golf.setAttribute('hazards', 'none');
-  assert.equal(golf.holeAddress, 'g3:greenskeeper:4:mixed:none');
+  assert.equal(golf.holeAddress, 'g4:greenskeeper:4:mixed:none');
   disconnect(golf);
 });
 
@@ -146,7 +146,7 @@ test('a host can finish a hole, receive events, and remount without an app or du
   golf.updateFrame(2.2); golf.updateFrame(0.56);
   assert.equal(golf.holeIndex, 1);
   assert.equal(golf.getSnapshot().phase, 'aim');
-  assert.ok(changes.includes('g3:greenskeeper:1:mixed:mixed'));
+  assert.ok(changes.includes('g4:greenskeeper:1:mixed:mixed'));
   disconnect(golf);
   const reloaded = document.createElement('pocket-golf');
   connect(reloaded);
@@ -186,7 +186,7 @@ test('a round resumes from the settled lie across gallery and standalone mounts,
   resumed.launch(resumed.targetPower, 0);
   resumed.updateFrame(5);
   assert.equal(resumed.getSnapshot().phase, 'complete');
-  const next = 'g3:greenskeeper:1:mixed:mixed';
+  const next = 'g4:greenskeeper:1:mixed:mixed';
   assert.deepEqual(addresses, [next]);
   const fresh = document.createElement('pocket-golf');
   fresh.resumeCourse({}, next);
@@ -215,7 +215,7 @@ test('penalties, explicit course changes, invalid links and the review lab respe
   const record = values.get(progressKey);
   assert.equal(JSON.parse(record).strokes, 2);
   assert.deepEqual(JSON.parse(record).ball, golf.hole.tee);
-  assert.equal(golf.resumeCourse({}, 'g4:invalid:0:mixed:none'), false);
+  assert.equal(golf.resumeCourse({}, 'g5:invalid:0:mixed:none'), false);
   assert.equal(golf.resumeCourse({}, ''), false);
   assert.equal(values.get(progressKey), record);
   const lab = document.createElement('pocket-golf');
@@ -341,4 +341,221 @@ test('keyboard aiming, meter cancellation and settling leave the tee and scores 
   key('ArrowRight');
   assert.deepEqual(golf.target, target);
   disconnect(golf);
+});
+
+test('installed club controls remember the requested target, lock during swings and work from the keyboard', () => {
+  const golf = document.createElement('pocket-golf');
+  golf.setAttribute('seed', '2026');
+  connect(golf);
+  const { caddie } = golf;
+  assert.equal(golf.selectedClub, 'Driver');
+  assert.equal(caddie.weather.hidden, false);
+  const initial = structuredClone(golf.prediction);
+  assert.ok(golf.selectClub('Sand wedge'));
+  assert.notDeepEqual(golf.prediction.end, initial.end);
+  assert.ok(golf.selectClub('Driver'));
+  assert.deepEqual(golf.prediction, initial);
+  golf.swing.dispatchEvent(Object.assign(new Event('keydown'), { key: 'c' }));
+  assert.equal(golf.selectedClub, '3 wood');
+  golf.swing.dispatchEvent(new Event('click'));
+  assert.equal(golf.selectClub('8 iron'), false);
+  assert.equal(caddie.club.hidden, true);
+  golf.pause();
+  assert.equal(golf.selectClub('5 iron'), false);
+  golf.play();
+  assert.equal(golf.selectedClub, '3 wood');
+  assert.equal(golf.getSnapshot().strokes, 0);
+  disconnect(golf);
+});
+
+test('the installed putter has independent direction and pace, then rolls the preview on one press', () => {
+  const golf = document.createElement('pocket-golf');
+  connect(golf);
+  golf.startCourse({ seed: 'greenskeeper' });
+  golf.launch(golf.targetPower, 0);
+  golf.updateFrame(5);
+  golf.updateFrame(.6);
+  assert.equal(golf.getSnapshot().view, 'green');
+  assert.equal(golf.selectedClub, 'Putter');
+  assert.equal(golf.selectClub('Driver'), false);
+  assert.equal(golf.meter.hidden, true);
+  const { left, right, pace, club, weather } = golf.caddie;
+  assert.equal(club.hidden, true);
+  assert.equal(pace.hidden, false);
+  assert.match(weather.getAttribute('aria-label'), /downhill/);
+  const angle = () => Math.atan2(golf.target.y - golf.ball.y, golf.target.x - golf.ball.x);
+  const original = angle(), power = golf.targetPower;
+  right.dispatchEvent(new Event('click'));
+  assert.ok(Math.abs(angle() - original - Math.PI / 180) < 1e-8);
+  assert.ok(Math.abs(golf.targetPower - power) < 1e-8);
+  left.dispatchEvent(new Event('click'));
+  pace.valueAsNumber = 70;
+  pace.dispatchEvent(new Event('input'));
+  assert.ok(Math.abs(golf.targetPower - .07) < 1e-8);
+  assert.ok(Math.abs(angle() - original) < 1e-8);
+  const end = structuredClone(golf.prediction.end);
+  golf.swing.dispatchEvent(new Event('click'));
+  assert.equal(golf.getSnapshot().phase, 'travel');
+  golf.updateFrame(5);
+  assert.deepEqual(golf.getSnapshot().ball, end);
+  assert.equal(golf.getSnapshot().lastShot.club, 'Putter');
+  assert.equal(golf.getSnapshot().strokes, 2);
+  disconnect(golf);
+});
+
+test('old links retain their swing, scenery rules and exact generator across replays', () => {
+  const golf = document.createElement('pocket-golf');
+  connect(golf);
+  for (const version of ['g1', 'g2', 'g3']) {
+    const address = version + ':greenskeeper:0:mixed:mixed';
+    assert.ok(golf.resumeCourse({}, address));
+    assert.equal(golf.selectedClub, null);
+    assert.equal(golf.caddie.weather.hidden, true);
+    assert.equal(golf.caddie.club.hidden, true);
+    const before = golf.getSnapshot();
+    golf.restart();
+    assert.deepEqual(golf.getSnapshot(), before);
+    assert.equal(golf.holeAddress, address);
+  }
+  disconnect(golf);
+});
+
+function finishRoundHole(golf, strokes) {
+  assert.equal(golf.getSnapshot().phase, 'aim');
+  golf.strokes = strokes;
+  golf.shot = { outcome: 'cup', end: { ...golf.hole.cup }, samples: [] };
+  golf.finishShot();
+  golf.updateFrame(2.21);
+  golf.updateFrame(.56);
+}
+
+test('a scored round resumes at its last lie, carries penalties and saves the next tee before the fade', () => {
+  const golf = document.createElement('pocket-golf');
+  golf.seed = 'greenskeeper';
+  assert.ok(golf.startRound(9));
+  connect(golf);
+  assert.equal(golf.getRound().start, 'g4:greenskeeper:0:mixed:mixed');
+  assert.equal(golf.getRound().best, null);
+  assert.equal(golf.startRound(10), false);
+  assert.equal(golf.showScorecard(10), false);
+  golf.swing.dispatchEvent(new Event('click'));
+  assert.equal(golf.getSnapshot().phase, 'power');
+  assert.ok(golf.showScorecard());
+  golf.swing.dispatchEvent(new Event('click'));
+  assert.equal(golf.getSnapshot().phase, 'aim', 'the open card cancels the meter and blocks shots');
+  golf.book.overlay.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  golf.strokes = 1;
+  golf.shot = { outcome: 'water', samples: [golf.hole.tee] };
+  golf.finishShot();
+  golf.launch(golf.targetPower, 0);
+  golf.updateFrame(5);
+  const ball = golf.getSnapshot().ball;
+  disconnect(golf);
+  const putting = document.createElement('pocket-golf');
+  connect(putting);
+  assert.equal(putting.selectedClub, 'Putter');
+  assert.deepEqual(putting.getSnapshot().ball, ball);
+  assert.equal(putting.getSnapshot().strokes, 3);
+  assert.deepEqual(putting.getRound().scores, []);
+  putting.launch(putting.targetPower, 0);
+  putting.updateFrame(5);
+  assert.equal(putting.getSnapshot().phase, 'complete');
+  assert.deepEqual(putting.getRound().scores, [4]);
+  disconnect(putting);
+  const next = document.createElement('pocket-golf');
+  assert.ok(next.resumeCourse({}, 'g4:greenskeeper:1:mixed:mixed'));
+  connect(next);
+  assert.equal(next.holeIndex, 1);
+  assert.equal(next.getSnapshot().strokes, 0);
+  const card = next.getRound();
+  assert.equal(card.strokes, 4);
+  assert.equal(card.toPar, 4 - card.pars[0]);
+  card.scores.length = 0;
+  assert.deepEqual(next.getRound().scores, [4], 'callers get an independent snapshot');
+  next.restart();
+  assert.equal(next.holeIndex, 0);
+  assert.deepEqual(next.getRound().scores, []);
+  assert.equal(next.getTotals().holes, 1);
+  assert.equal(next.getRound().best, null);
+  disconnect(next);
+});
+
+test('the last hole holds the card through reload and replay restores every tee and condition', () => {
+  const golf = document.createElement('pocket-golf');
+  connect(golf);
+  const settings = { seed: 'Salt & sky', index: 999996, layout: 'dogleg', hazards: 'sand' };
+  assert.ok(golf.startRound(9, settings));
+  const first = golf.holeAddress;
+  const course = [];
+  const scores = [4, 3, 2, 5, 6, 3, 3, 4, 4];
+  for (const strokes of scores) {
+    course.push({ address: golf.holeAddress, conditions: golf.hole.conditions, par: golf.hole.par });
+    finishRoundHole(golf, strokes);
+  }
+  assert.equal(golf.holeIndex, 4, 'sequence wraps after tee 1000000');
+  assert.equal(golf.book.open, true);
+  assert.equal(golf.getSnapshot().phase, 'complete');
+  const result = golf.getRound();
+  assert.deepEqual(result.pars, course.map(h => h.par));
+  assert.equal(result.complete, true);
+  assert.equal(result.strokes, 34);
+  assert.equal(result.toPar, 34 - result.pars.reduce((a, b) => a + b));
+  assert.deepEqual(result.best, scores);
+  assert.equal(result.previousBest, null);
+  assert.equal(result.vsBest, null);
+  const totals = golf.getTotals();
+  assert.equal(totals.holes, 9);
+  disconnect(golf);
+
+  const replay = document.createElement('pocket-golf');
+  connect(replay);
+  assert.equal(replay.book.open, true);
+  assert.deepEqual(replay.getRound(), result);
+  replay.closeScorecard();
+  replay.swing.dispatchEvent(new Event('click'));
+  replay.updateFrame(5);
+  assert.equal(replay.holeIndex, 4);
+  assert.deepEqual(replay.getTotals(), totals);
+  assert.ok(replay.replayRound());
+  assert.equal(replay.holeAddress, first);
+  assert.deepEqual(replay.getRound().best, scores);
+  const improved = [5, 3, 2, 5, 4, 3, 3, 4, 4];
+  for (const [i, strokes] of improved.entries()) {
+    assert.deepEqual({ address: replay.holeAddress, conditions: replay.hole.conditions, par: replay.hole.par }, course[i]);
+    finishRoundHole(replay, strokes);
+    assert.equal(replay.getRound().vsBest, i < 4 ? 1 : -1);
+  }
+  assert.deepEqual(replay.getRound().previousBest, scores);
+  assert.deepEqual(replay.getRound().best, improved);
+  assert.equal(replay.getTotals().holes, 18);
+  replay.startCourse(settings);
+  assert.equal(replay.getRound(), null);
+  assert.equal(replay.replayRound(), false);
+  replay.startRound(18);
+  assert.equal(replay.getRound().best, null);
+  for (let i = 1; i <= 18; i++) {
+    finishRoundHole(replay, 4);
+    assert.equal(replay.getRound().complete, i === 18);
+  }
+  assert.equal(replay.getRound().strokes, 72);
+  replay.startRound(9, settings);
+  assert.deepEqual(replay.getRound().best, improved);
+  disconnect(replay);
+});
+
+test('a review session cannot start scored play or replace a saved round', () => {
+  const golf = document.createElement('pocket-golf');
+  connect(golf);
+  golf.startRound(18, { seed: '2026' });
+  finishRoundHole(golf, 4);
+  const saved = values.get(progressKey);
+  disconnect(golf);
+  const lab = document.createElement('pocket-golf');
+  lab.setAttribute('review', '');
+  connect(lab);
+  assert.equal(lab.showScorecard(), false);
+  assert.equal(lab.startRound(9), false);
+  assert.equal(lab.getRound(), null);
+  assert.equal(values.get(progressKey), saved);
+  disconnect(lab);
 });

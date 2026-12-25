@@ -46,8 +46,9 @@ Provision any new package separately before adding it to this workflow.
    keyboard access, reduced motion, WebGL fallback, save/resume, rating export
    and clearing data in a disposable profile. Check `/licenses.txt`.
 5. Inspect the sanitized snapshot identified by `outputs/release/source-export.json`.
-   Only the snapshot contents belong in the public repository. Never push the
-   private checkout's history or upload the reports, which contain local paths.
+   Only the snapshot contents belong in the public repository. Never push
+   private development history to the public repository. Keep reports local
+   because they contain local paths.
    Review the diff against public main in a separate clone. Preserve unrelated
    upstream work. Set `git config --local user.email` in the public clone to
    the GitHub no-reply address shown in [email settings](https://github.com/settings/emails).
@@ -67,8 +68,9 @@ reports private.
 ## GitHub Actions owner setup
 
 Set these controls on the **public** `StevenPartridge/screenjoy` repository.
-The private development checkout stays local. Avoid putting credentials in
-chat, source, artifacts, repository-wide secrets or pull request jobs.
+Keep private development history separate from public releases. Avoid putting
+credentials in chat, source, artifacts, repository-wide secrets or pull request
+jobs.
 
 ### GitHub
 

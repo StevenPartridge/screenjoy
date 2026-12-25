@@ -7,7 +7,7 @@ import { syncProgress } from './progress';
 export function GolfDemoElement({ course, paused, onHoleChange, onNotice }: {
   course: HoleSettings;
   paused: boolean;
-  onHoleChange: (settings: HoleSettings, address: string) => void;
+  onHoleChange: (settings: HoleSettings, address: string, scored: boolean) => void;
   onNotice: (notice: string) => void;
 }) {
   const element = useRef<PocketGolfElement>(null);
@@ -20,7 +20,7 @@ export function GolfDemoElement({ course, paused, onHoleChange, onNotice }: {
     if (!game) return;
     const syncHole = (event: Event) => {
       const { settings, address } = (event as CustomEvent<{ settings: HoleSettings; address: string }>).detail;
-      callbacks.current.onHoleChange(settings, address);
+      callbacks.current.onHoleChange(settings, address, !!game.getRound());
     };
     const syncStorage = (event?: Event) => syncProgress(game, callbacks.current.onNotice, event);
     import('@screenjoy/pocket-golf/element').then(service => {

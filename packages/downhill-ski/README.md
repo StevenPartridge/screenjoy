@@ -8,7 +8,7 @@ The only dependency is `@screenjoy/runtime`.
 ## Install
 
 ```bash
-npm install @screenjoy/downhill-ski@0.2.2
+npm install @screenjoy/downhill-ski@0.3.0
 ```
 
 ```js

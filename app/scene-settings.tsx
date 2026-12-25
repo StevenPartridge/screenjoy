@@ -22,7 +22,7 @@ type Props = {
   roll: () => void;
   dialog: RefObject<HTMLDialogElement | null>;
   stage: RefObject<HTMLDivElement | null>;
-  hole: { settings: HoleSettings; address: string };
+  hole: { settings: HoleSettings; address: string; scored: boolean };
   startCourse: (course: HoleSettings) => void;
 };
 
@@ -94,11 +94,13 @@ export function SceneSettings({ dialog, name, values, update, roll, stage, hole,
                   type="button"
                   className="secondary-button"
                   onClick={() => {
-                    stage.current?.querySelector<PocketGolfElement>("pocket-golf")?.restart?.();
+                    const game = stage.current?.querySelector<PocketGolfElement>("pocket-golf");
                     close();
+                    if (hole.scored) game?.showScorecard();
+                    else game?.restart?.();
                   }}
                 >
-                  Replay hole
+                  {hole.scored ? "Scorecard" : "Replay hole"}
                 </button>
                 <button type="submit" className="primary-button">
                   Play course

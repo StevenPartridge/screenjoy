@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TEE, CUP, PAR, PRACTICE_HOLE, surfaceAt, rangeAt, aimAt, distance, simulateShot, accuracyAngle, meterPosition, powerAtMeter, meterAtPower } from '../packages/pocket-golf/dist/course.js';
+import { bag, carryYards, recommend } from '../packages/pocket-golf/dist/clubs.js';
+import { blob, TEE, CUP, PAR, PRACTICE_HOLE, surfaceAt, rangeAt, aimAt, distance, simulateShot, accuracyAngle, meterPosition, powerAtMeter, meterAtPower } from '../packages/pocket-golf/dist/course.js';
 import { PocketGolfElement } from '../packages/pocket-golf/dist/pocket-golf.js';
 
 function game(overrides = {}) {
@@ -202,4 +203,82 @@ test('power target markers match the playable percentage on both passes', () => 
       assert.ok(Math.abs(element.lockedPower - power) < 1e-9);
     }
   }
+});
+
+
+function tourHole(conditions = {}) {
+  return {
+    ...PRACTICE_HOLE, version: 'g4', water: [], sand: [], fairway: [blob(128, 128, 125, 125)],
+    conditions: { wind: { x: 0, y: 0 }, slope: { x: 0, y: 0 }, speed: 'Medium', yardsPerUnit: 2, ...conditions },
+  };
+}
+
+test('every club has a distinct carry, matches the wind-bent preview and respects a bad lie', () => {
+  const start = { x: 40, y: 135 };
+  const windy = tourHole({ wind: { x: 0, y: 16 } });
+  const carries = new Set();
+  for (const club of bag) {
+    const target = aimAt(start, { x: 400, y: start.y }, windy, club);
+    carries.add(target.x);
+    assert.equal(distance(start, target) * 2, club.carry);
+    const preview = simulateShot(start, target, undefined, 0, windy, club);
+    assert.deepEqual(preview, simulateShot(start, target, 1, 0, windy, club));
+    assert.ok(preview.landing.y > start.y);
+    const still = simulateShot(start, target, 1, 0, tourHole(), club);
+    assert.equal(still.landing.y, start.y);
+    assert.ok(carryYards(club, 'rough') < club.carry);
+    assert.ok(carryYards(club, 'sand') < club.carry);
+  }
+  assert.equal(carries.size, 6);
+  const wedge = recommend('sand', 100);
+  assert.equal(wedge.name, 'Sand wedge');
+  assert.ok(carryYards(wedge, 'sand') > carryYards(bag[0], 'sand'));
+  const target = { x: 70, y: 135 };
+  const hit = club => simulateShot(start, target, undefined, 0, tourHole(), club);
+  assert.ok(hit(bag[0]).end.x > hit(wedge).end.x);
+});
+
+test('a hot 3 wood skips water once, with an ordinary penalty if the second contact is wet', () => {
+  const hole = tourHole();
+  const a = { x: 40, y: 128 }, b = { x: 135, y: 128 };
+  const wood = bag[1];
+  hole.water = [blob(133, 128, 9, 12)];
+  const shot = simulateShot(a, b, undefined, 0, hole, wood);
+  assert.equal(surfaceAt(shot.skip, hole), 'water');
+  assert.equal(shot.outcome, 'rest');
+  assert.ok(shot.landing.x > shot.skip.x);
+  assert.deepEqual(shot, simulateShot(a, b, 95 * 2 / wood.carry, 0, hole, wood));
+  assert.equal(simulateShot(a, b, undefined, 0, hole, bag[0]).outcome, 'water');
+  hole.water = [blob(133, 128, 26, 12)];
+  assert.equal(simulateShot(a, b, undefined, 0, hole, wood).outcome, 'water');
+  const soft = simulateShot(a, b, .74, 0, hole, wood);
+  assert.equal(soft.outcome, 'water');
+  assert.equal(soft.skip, undefined);
+});
+
+test('the fringe slows roll and a fast strip boosts the ball once on contact', () => {
+  const hole = tourHole();
+  assert.equal(surfaceAt({ x: 174, y: 88 }, hole), 'fringe');
+  const start = { x: 40, y: 150 }, target = { x: 105, y: 150 };
+  const plain = simulateShot(start, target, undefined, 0, hole);
+  hole.fastTurf = blob(106, 150, 12, 9);
+  const fast = simulateShot(start, target, undefined, 0, hole);
+  assert.ok(fast.boosted);
+  assert.ok(fast.end.x > plain.end.x + 8);
+  assert.ok(fast.duration < 3);
+  assert.equal(simulateShot(start, { x: 141, y: 150 }, undefined, 0, hole).boosted, false);
+});
+
+test('a putt follows the fall line and green speed, ignoring wind and the previous club', () => {
+  const start = { x: 149, y: 62 }, target = { x: 168, y: 62 };
+  const roll = conditions => simulateShot(start, target, undefined, 0, tourHole(conditions));
+  const slope = { x: 0, y: 3 };
+  const downhill = roll({ slope });
+  assert.ok(downhill.end.y > target.y + 2);
+  assert.ok(downhill.samples.every(sample => sample.height === 0));
+  assert.deepEqual(downhill, simulateShot(start, target, undefined, 0, tourHole({ slope, wind: { x: 19, y: 8 } }), bag[5]));
+  assert.ok(roll({ speed: 'Fast' }).end.x > roll({ speed: 'Slow' }).end.x);
+  const flat = tourHole();
+  assert.equal(simulateShot(start, CUP, undefined, 0, flat).outcome, 'cup');
+  assert.equal(simulateShot(start, CUP, undefined, 0, tourHole({ slope })).outcome, 'rest');
 });
