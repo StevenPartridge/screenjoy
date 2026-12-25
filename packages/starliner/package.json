@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/starliner",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "A seeded passenger window onto a drifting starfield, in cruise or FTL.",
   "type": "module",
   "files": [
@@ -31,7 +31,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.2.2"
+    "@screenjoy/runtime": "0.3.0"
   },
   "license": "MIT",
   "publishConfig": {

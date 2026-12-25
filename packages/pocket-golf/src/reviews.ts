@@ -15,7 +15,7 @@ export type HoleReview = {
 export function holeFingerprint(hole: Hole) {
   const { tee, cup, green, fairway, water, sand, par } = hole;
   const terrainRules = hole.waterRoughBuffer ? { waterRoughBuffer: hole.waterRoughBuffer } : {};
-  return seedFrom(JSON.stringify({ tee, cup, green, fairway, water, sand, par, ...terrainRules })).toString(16).padStart(8, '0');
+  return seedFrom(JSON.stringify({ tee, cup, green, fairway, water, sand, par, ...terrainRules, fastTurf: hole.fastTurf, conditions: hole.conditions })).toString(16).padStart(8, '0');
 }
 export function createReview(hole: Hole, snapshot: HoleSnapshot | null, verdict: Verdict, tags: string[], note: string): HoleReview {
   return {

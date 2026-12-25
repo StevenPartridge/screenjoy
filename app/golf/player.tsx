@@ -1,11 +1,22 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { PocketGolfElement } from '@screenjoy/pocket-golf/element';
+import type { PocketGolfElement, RoundLength, RoundSnapshot } from '@screenjoy/pocket-golf/element';
 import { syncProgress } from './progress';
 import { returnToGallery, watchGameReset } from '../saved-data';
 
 type GolfAPI = typeof import('@screenjoy/pocket-golf/element');
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
+
+function roundStanding({ strokes, toPar, best, vsBest, complete }: RoundSnapshot) {
+  const score = [strokes + (strokes === 1 ? ' stroke' : ' strokes'), toPar > 0 ? '+' + toPar : toPar || 'Even'];
+  if (best) {
+    if (vsBest === null) score.push('Best ' + best.reduce((a, b) => a + b, 0));
+    else if (vsBest === 0) score.push('Tied with best');
+    else if (vsBest > 0) score.push(vsBest + ' behind best');
+    else score.push(complete ? 'New best!' : -vsBest + ' ahead of best');
+  }
+  return score.join(' · ');
+}
 
 export function GolfPlayer() {
   useEffect(() => watchGameReset(window, returnToGallery), []);
@@ -17,6 +28,7 @@ export function GolfPlayer() {
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [seed, setSeed] = useState('');
+  const [round, setRound] = useState<RoundSnapshot | null>(null);
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -26,11 +38,16 @@ export function GolfPlayer() {
   useEffect(() => {
     let disposed = false;
     let game: PocketGolfElement | undefined;
+    let previousSeed = '';
     const syncHole = () => {
       if (!game) return;
+      if (previousSeed !== game.seed) { previousSeed = game.seed; setSeed(previousSeed); }
+      setRound(game.getRound());
       setAddress(game.holeAddress); setCopyFallback(''); setNotice('');
     };
-    const syncStorage = (event?: Event) => { if (game) syncProgress(game, setStorageNotice, event); };
+    const syncStorage = (event?: Event) => {
+      if (game) { syncProgress(game, setStorageNotice, event); setRound(game.getRound()); }
+    };
     import('@screenjoy/pocket-golf/element').then(service => {
       if (disposed) return;
       api.current = service; service.registerPocketGolf();
@@ -64,8 +81,17 @@ export function GolfPlayer() {
     const url = new URL(window.location.href);
     url.searchParams.set('hole', service.holeAddress(service.normalizeSettings(settings)));
     if (!element.current) { window.location.assign(url); return; }
+    if (round && !round.complete && !window.confirm('Leave the unfinished round and start a new course?')) return;
     element.current.startCourse(settings); element.current.play();
     setSeed(element.current.seed); setPaused(false); setError('');
+  }
+  function playRound(length: RoundLength) {
+    const game = element.current;
+    if (!game) return;
+    const { strokes, phase } = game.getSnapshot();
+    if (strokes || phase !== 'aim') { game.showScorecard(length); return; }
+    game.startRound(length);
+    game.play(); setPaused(false);
   }
   async function copyHole() {
     const url = new URL('/golf', window.location.origin); url.searchParams.set('hole', address);
@@ -86,11 +112,23 @@ export function GolfPlayer() {
         <span className="fullscreen-icon" aria-hidden="true"><span/><span/><span/><span/></span>
       </button>
     </div>
-    <p className="golf-instructions">Drag the amber target to aim. Click Swing, choose power on either pass, then click in the green zone on the return.</p>
+    <div className="golf-round">
+      {round ? <div className="golf-standing">
+        <strong>{round.complete ? 'Round complete' : `Hole ${round.scores.length + 1} of ${round.length}`}</strong>
+        <span>{roundStanding(round)}</span>
+      </div> : <>
+        <button type="button" disabled={!address} onClick={() => playRound(9)}>Play 9 holes</button>
+        <button type="button" disabled={!address} onClick={() => playRound(18)}>Play 18 holes</button>
+      </>}
+      <button type="button" className="golf-card-button" disabled={!address} onClick={() => element.current?.showScorecard()}>Scorecard</button>
+    </div>
+    <p className="golf-instructions">{address && !address.startsWith('g4:') ?
+      'Classic course. Drag to aim, then time power and accuracy. Choose New course to play the island tour with clubs, wind and sloped greens.' :
+      'Choose a club and drag the amber target. Tap Swing, then tap at gold for power and green for accuracy. On the green, read the arrows, adjust pace and tap Putt.'}</p>
     <div className="golf-controls">
       <div className="golf-actions">
         <button type="button" disabled={!address} onClick={() => { const next = !paused; if (element.current) element.current.paused = next; setPaused(next); }} aria-pressed={paused}>{paused ? 'Resume' : 'Pause'}</button>
-        <button type="button" disabled={!address} onClick={() => element.current?.restart()}>Replay hole</button>
+        {!round && <button type="button" disabled={!address} onClick={() => element.current?.restart()}>Replay hole</button>}
         <button type="button" disabled={!address} onClick={() => void copyHole()}>Copy hole link</button>
         <button type="button" disabled={!ready} onClick={() => startCourse(randomSeed())}>New course</button>
       </div>
@@ -98,7 +136,7 @@ export function GolfPlayer() {
         <label htmlFor="golf-seed">Seed or hole address</label>
         <div className="golf-seed-row"><input id="golf-seed" value={seed} maxLength={300} onChange={event => setSeed(event.target.value)} autoComplete="off" spellCheck={false}/><button disabled={!ready} type="submit">Play</button></div>
       </form>
-      <p className="golf-caption">Your browser remembers where the ball stopped. Completed holes count toward your saved score. Hover over the score to see holes played.</p>
+      <p className="golf-caption">Your browser remembers where the ball stopped. Completed holes count toward your saved score. Open Scorecard to replay a course from Best rounds.</p>
       {storageNotice && <p role="status" className="golf-notice">{storageNotice}</p>}
       {notice && <p role="status" className="golf-notice">{notice}</p>}
       {copyFallback && <input className="golf-copy-link" aria-label="Hole link to copy" value={copyFallback} readOnly onFocus={event => event.target.select()}/>}

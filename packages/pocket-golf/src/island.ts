@@ -19,7 +19,8 @@ import {
 } from './illustration.js';
 
 export function courseView(width: number, height: number, hole: Hole, putting: boolean) {
-  const span = putting ? 98 : 256;
+  const greenSpan = Math.max(hole.green.rx, hole.green.ry) * 2.3 + 12;
+  const span = putting ? (hole.conditions ? greenSpan : 98) : 256;
   const scale = Math.min(width / (span * 1.13), (height * 0.95) / span);
   const sy = Math.min(scale, (height * 0.69) / span);
   return {
@@ -27,6 +28,7 @@ export function courseView(width: number, height: number, hole: Hole, putting: b
     y: height * 0.46 - (putting ? hole.cup.y : 128) * sy,
     scale,
     sy,
+    putting,
   };
 }
 
@@ -92,7 +94,8 @@ function meadow(c: Brush, island: Island, random: Random) {
 function fairway(c: Brush, hole: Hole) {
   cut(c, hole.fairway, '#206f4855', 2.4);
   cut(c, hole.fairway, '#74cb4a', 1.35);
-  cut(c, hole.fairway, gradient(c, 0, 230, ['#c7ea59', '#8fd63c', '#b1e850']));
+  const twilight = islandFor(hole).name === 'Moonrise';
+  cut(c, hole.fairway, gradient(c, 0, 230, twilight ? ['#83e6a0', '#32b998', '#7dd782'] : ['#c7ea59', '#8fd63c', '#b1e850']));
   c.save();
   c.clip();
   c.translate(128, 128);
@@ -106,14 +109,69 @@ function fairway(c: Brush, hole: Hole) {
   c.restore();
 }
 
-function puttingGreen(c: Brush, hole: Hole) {
+function fastTurf(c: Brush, hole: Hole) {
+  const patch = hole.fastTurf;
+  if (!patch) return;
+  c.save();
+  outline(c, hole.fairway);
+  c.clip();
+  cut(c, [patch], '#fff6a8', .8);
+  cut(c, [patch], '#228c70');
+  cut(c, [patch], '#49d7a4', -1);
+  c.translate(patch.x, patch.y);
+  c.rotate(patch.rotation);
+  for (const x of [-6, 0, 6]) {
+    line(c, '#258c74', 2.9, x - 2, -3, x + 1, 0, x - 2, 3);
+    line(c, '#f3ffd0', 1.75, x - 2, -3, x + 1, 0, x - 2, 3);
+  }
+  c.restore();
+}
+
+function puttingGreen(c: Brush, hole: Hole, close: boolean) {
   const patches = [hole.green];
-  cut(c, patches, '#276a4d77', 2.5);
-  cut(c, patches, '#68c949', 1.7);
+  if (hole.conditions) {
+    cut(c, patches, '#396d4c', 3.35);
+    cut(c, patches, '#69c64d', 3);
+  }
+  if (!hole.conditions) {
+    cut(c, patches, '#276a4d77', 2.5);
+    cut(c, patches, '#68c949', 1.7);
+  }
   cut(c, patches, '#ebff94', 0.55);
-  cut(c, patches, gradient(c, hole.green.y - 25, hole.green.y + 25, ['#e6f97b', '#b6eb49']));
+  cut(c, patches, gradient(c, hole.green.y - 25, hole.green.y + 25, close ? ['#a3e874', '#50c580'] : ['#e6f97b', '#b6eb49']));
   c.save();
   c.clip();
+  if (close && hole.conditions) {
+    const { slope } = hole.conditions;
+    c.save();
+    c.translate(hole.green.x, hole.green.y);
+    c.rotate(.55);
+    for (let u = -35; u <= 35; u += 4) {
+      c.fillStyle = '#ffffc20f';
+      c.fillRect(u, -35, 2, 70);
+    }
+    c.restore();
+    c.translate(hole.cup.x, hole.cup.y);
+    // A grid cut to the green. The little chevrons follow the same fall
+    // line as the simulated ball and remain readable with motion disabled.
+    for (let i = -7; i <= 7; i++) {
+      const u = i * 4;
+      line(c, '#196d6052', .085, -32, u, 32, u);
+      line(c, '#196d6052', .085, u, -32, u, 32);
+      for (let j = -7; j <= 7; j++) {
+        oval(c, u, j * 4, .096, .096, '#fffedfdb');
+        if ((i + j) % 2) continue;
+        c.save();
+        c.translate(u + 2, j * 4 + 2);
+        c.rotate(Math.atan2(slope.y, slope.x));
+        const size = 1.1 + Math.hypot(slope.x, slope.y) * .23;
+        c.scale(size, size);
+        line(c, '#196952bb', .13, -.2, -.32, .16, 0, -.2, .32);
+        line(c, '#f3ffd6bb', .09, -.29, -.32, .07, 0, -.29, .32);
+        c.restore();
+      }
+    }
+  }
   for (let r = 14; r < 45; r += 6) {
     c.beginPath();
     c.arc(hole.green.x, hole.green.y, r, 0, TAU);
@@ -453,11 +511,22 @@ export function paintIsland(c: Brush, hole: Hole, view: View, width: number, hei
     fairway(c, hole);
     pond(c, hole, random);
   }
+  fastTurf(c, hole);
   bunker(c, hole, random);
-  puttingGreen(c, hole);
+  puttingGreen(c, hole, !!hole.conditions && view.putting);
   const building = garden(c, hole, island, random);
   // A pair of lacquered course markers flanks the actual teeing spot.
   c.translate(hole.tee.x, hole.tee.y);
+  if (hole.conditions) {
+    c.fillStyle = '#1e764d66';
+    c.fillRect(-10.5, -4.7, 21, 10.5);
+    c.fillStyle = '#87cf42';
+    c.fillRect(-10, -4.2, 20, 9);
+    for (const x of [-10, -2, 6]) {
+      c.fillStyle = '#b0e94d';
+      c.fillRect(x, -4, 4, 8.6);
+    }
+  }
   for (const x of [-9, 9]) {
     oval(c, x + 1, 1, 2.6, 1.1, '#27694795');
     oval(c, x, 0, 1.95, 1.98, '#aa3d3d');

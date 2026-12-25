@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/game-of-life",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "A deterministic Conway's Game of Life screensaver web component.",
   "type": "module",
   "files": [
@@ -27,7 +27,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.2.2"
+    "@screenjoy/runtime": "0.3.0"
   },
   "license": "MIT",
   "publishConfig": {

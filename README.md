@@ -7,7 +7,7 @@ or Vue.
 
 [Source and issues](https://github.com/StevenPartridge/screenjoy) · [MIT license](LICENSE)
 
-This checkout targets **0.2.2** across all ten scenes and the shared runtime.
+This checkout targets **0.3.0** across all ten scenes and the shared runtime.
 To try it before publication, use the local gallery or build the workspace.
 See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
 
@@ -33,7 +33,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.2.2
+npm install @screenjoy/starliner@0.3.0
 ```
 
 ```js
@@ -142,10 +142,11 @@ need modern custom elements, Shadow DOM, ResizeObserver and IntersectionObserver
 WebGL scenes also need an available GPU context. Reduced motion may produce a
 static scene. Interactive scenes need visible instructions and accessible host
 controls. Pocket Golf supports pointer and touch input. With Swing or Putt
-focused, use the arrow keys to aim and Enter or Space to play. The course
-and timing meter rely on visual cues.
+focused, use the arrow keys to aim and Enter or Space to play. Open
+**Scorecard** to play 9 or 18 holes, see your pace against your best, or
+replay a saved course. The course and timing meter rely on visual cues.
 
-Your browser stores Ski records, Golf totals, the latest round, Golf lab notes
+Your browser stores Ski records, Golf totals, the latest round, course bests, Golf lab notes
 and Quest bookmarks and ratings in local storage for the host site.
 Screenjoy does not upload this data. Choose **About → Clear saved data** in
 the gallery to remove these records on that origin. Open Screenjoy games

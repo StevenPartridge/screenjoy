@@ -13,12 +13,15 @@ const islands = [
   { name: 'Petal Falls', sea: ['#78dadb', '#526db7'], turf: ['#78c98c', '#279a80'], tree: ['#a34e75', '#ea7496', '#ffabc0', '#ffe1d5'] },
   { name: 'Timber Sound', sea: ['#5ad6d5', '#285b9a'], turf: ['#62c383', '#208976'], tree: ['#154954', '#186b61', '#279975', '#7bcc86'] },
   { name: 'Beacon Bay', sea: ['#44decd', '#087bb1'], turf: ['#83d35d', '#2c9f61'], tree: ['#125652', '#137b59', '#30aa5a', '#8ad84f'] },
+  { name: 'Palm Cove', sea: ['#7ef2d7', '#129eca'], turf: ['#aadd59', '#2bad71'], tree: ['#065058', '#038a68', '#48be63', '#c0f268'] },
+  { name: 'Moonrise', sea: ['#614994', '#243676'], turf: ['#44869c', '#205172'], tree: ['#34396d', '#784794', '#ba72ca', '#febaee'] },
 ];
-const [honeyhill, petals, timber, beacon] = islands;
+const [honeyhill, petals, timber, beacon, palms, moon] = islands;
 export type Island = (typeof islands)[number];
 
 export function islandFor(hole: Hole) {
-  return islands[(seedFrom(hole.settings.seed) + hole.settings.index) % islands.length];
+  const count = hole.version === 'g4' ? islands.length : 4;
+  return islands[(seedFrom(hole.settings.seed) + hole.settings.index) % count];
 }
 
 export function gradient(c: Brush, y: number, end: number, colors: string[]) {
@@ -95,7 +98,26 @@ function crown(c: Brush, colors: string[]) {
   }
 }
 
+function palm(c: Brush) {
+  line(c, '#693e43', 2.8, 0, 0, -1.8, -6, -1.2, -11, 1, -15);
+  line(c, '#ea9756', 1.4, -.5, -.3, -2.2, -6, -1.5, -11, .55, -15);
+  for (const y of [-4, -7, -10]) line(c, '#8e5443', .72, -2.6, y, -.6, y + .35);
+  c.translate(.6, -14);
+  for (let i = 0; i < 7; i++) {
+    c.rotate(TAU / 7);
+    const length = i % 2 ? 8 : 10;
+    polygon(c, '#075253', 0, 0, 3, -2.5, 7, -2.3, length, 2, 5, .3, 5.5, 1.4, 2, 1);
+    polygon(c, '#1c9c5d', 0, -.75, 3, -3.4, 7, -3, length, 1.3, 4, 0, 4.5, .8, 2, 0);
+    line(c, '#b9ef60', .78, 0, -.75, 4, -2.3, 6.5, -2.2, length - .6, .2);
+  }
+  for (const x of [-2, 1]) {
+    oval(c, x, 2, 1.5, 1.8, '#723832');
+    oval(c, x - .3, 1.5, 1, 1.2, '#ef8a2f');
+  }
+}
+
 export function tree(c: Brush, island: Island, variety: number) {
+  if (island === palms && variety < .84) { palm(c); return; }
   const pineColors = timber.tree;
   if (island === timber || variety < 0.26) {
     pine(c, pineColors, island === timber);
@@ -186,6 +208,43 @@ export function landmark(c: Brush, island: Island) {
   oval(c, 6, 2, 21, 7, '#14435045');
   oval(c, 0, 0, 18, 5, '#d6b374');
   oval(c, 0, -1, 18, 5, '#f8df95');
+  if (island === palms) {
+    c.save();
+    c.translate(-8, -2);
+    c.scale(1.45, 1.74);
+    palm(c);
+    c.restore();
+    for (let i = 0; i < 2; i++) {
+      c.save();
+      c.translate(i * 6 - 1, -2);
+      c.rotate(.2 + i * .15);
+      oval(c, 0, -4, 2.8, 9, ink);
+      oval(c, 0, -4.4, 2.55, 8.9, i ? '#ff735d' : '#ffbc42');
+      line(c, cream, 1, -2, -6, 2, -8);
+      line(c, cream, .7, -2.3, -4, 2.2, -6);
+      c.restore();
+    }
+    line(c, cream, 1.4, 11, 0, 11, -15);
+    for (let i = 0; i < 6; i++) {
+      const x = i * 4.4 - 2;
+      polygon(c, i % 2 ? cream : red, 11, -21, x, -12, x + 2.2, -10.6, x + 4.4, -12);
+    }
+    oval(c, 11, -21, 1.5, 1.4, '#ffbb43');
+  }
+  if (island === moon) {
+    oval(c, 0, -1, 17, 6, '#372c64');
+    c.fillStyle = '#8675bf';
+    c.fillRect(-15, -15, 30, 14);
+    oval(c, 0, -2, 15, 4, '#8675bf');
+    for (let i = -12; i <= 12; i += 6) {
+      line(c, '#342d60', 3.7, i, -10, i, -6);
+      line(c, '#ffe581', 2.1, i, -10, i, -6);
+    }
+    oval(c, 0, -15, 16, 5, '#382b65');
+    oval(c, 0, -19, 15, 14, gradient(c, -31, -12, ['#eadbff', '#aa9ae4', '#5c62ae']));
+    oval(c, -2, -20, 6, 12, '#2c3567');
+    line(c, '#ffca7d', 1.3, -15, -15, -8, -13, 8, -13, 15, -15);
+  }
   if (island === beacon) lighthouse(c);
   if (island === petals) pagoda(c);
   if (island === timber) {
@@ -211,6 +270,34 @@ export function landmark(c: Brush, island: Island) {
 export function animateLandmark(c: Brush, island: Island, location: Point, time: number) {
   c.save();
   c.translate(location.x, location.y);
+  if (island === moon) {
+    c.save();
+    c.translate(-1, -21);
+    c.rotate(-.78 + Math.sin(time * .85) * .24);
+    line(c, '#242452', 10, 0, 0, 22, 0);
+    line(c, '#ffb363', 7, 0, 0, 22, 0);
+    line(c, cream, 1.6, 0, -2, 22, -2);
+    for (const x of [7, 19]) line(c, '#535087', 2.6, x, -4, x, 4);
+    oval(c, 23, 0, 2, 5, '#392753');
+    oval(c, 23.5, 0, 1.4, 3.5, '#81fafa');
+    c.restore();
+    for (let i = 0; i < 11; i++) {
+      const a = i * 4.2 + time * .18;
+      const x = Math.cos(a) * 25, y = -20 + Math.sin(a) * 26;
+      c.globalAlpha = .56 + .44 * Math.sin(i * 4 + time * 3);
+      oval(c, x, y, 3, 3, '#ffed6936');
+      oval(c, x, y, 1, 1, '#fff189');
+    }
+  }
+  if (island === palms) {
+    for (let i = 0; i < 4; i++) {
+      const x = Math.cos(i * 5 + time * .8) * 16;
+      const y = -37 + Math.sin(time * 1.2 + 3 * i) * 6 + i * 3;
+      const wing = Math.sin(time * 7 + i) * 1.5;
+      line(c, ink, 1.7, x - 3, y - wing, x, y, x + 3, y - wing);
+      line(c, cream, 1.2, x - 3, y - wing - .4, x, y - .4, x + 3, y - wing - .4);
+    }
+  }
   if (island === honeyhill) {
     c.translate(0, -25);
     c.rotate(0.62 + time * 0.77);

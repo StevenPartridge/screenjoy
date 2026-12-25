@@ -12,7 +12,7 @@ Only the live cells count toward survival and cycle detection.
 ## Install
 
 ```sh
-npm install @screenjoy/game-of-life@0.2.2
+npm install @screenjoy/game-of-life@0.3.0
 ```
 
 ```js

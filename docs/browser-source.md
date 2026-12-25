@@ -49,7 +49,7 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 | `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
-Golf additionally accepts `version=g1/g2/g3`, `layout=mixed/straight/bend/dogleg/islands`,
+Golf additionally accepts `version=g1/g2/g3/g4` (default `g4`), `layout=mixed/straight/bend/dogleg/islands`,
 `hazards=mixed/none/water/sand`, and a shared `hole` address. A hole address takes
 precedence over seed, index, version, layout, and hazards. Golf requires input;
 there is no autoplay. OBS's Interact window can operate interactive scenes,

@@ -4,6 +4,7 @@
 .golf-header small { display: block; color: #a5bfaa; font-size: 12px; margin-top: 4px; text-align: right; }
 .golf-frame { width: min(76svh, 680px, 100%); aspect-ratio: 1; border: 1px solid #4a7255; box-shadow: 0 16px 60px #071a2070; }
 .golf-mount, .golf-mount pocket-golf { display: block; width: 100%; height: 100%; }
+.golf-mount pocket-golf { --golf-card-edge: 36px; }
 .golf-instructions { max-width: 570px; text-align: center; font-size: 14px; line-height: 1.7; margin: 20px 0 0; }
 .golf-caption { color: #a5bfaa; font-size: 12px; margin-top: 8px; }
 .golf-frame:fullscreen { border: 0; }
@@ -99,3 +100,18 @@
 }
 
 .golf-frame { position:relative; background:#112c23; }
+
+.golf-round {
+  display:flex; align-items:stretch; gap:8px; margin-top:14px;
+  width:min(76svh,680px,100%); font-size:clamp(12px,2.6vw,15px);
+}
+.golf-round button {
+  flex:1; padding:11px 4px; background:#d4efab; color:#102f28;
+  font:700 1em/1.3 monospace; border:1px solid #c1e4a1; border-radius:5px; cursor:pointer;
+}
+.golf-round button:hover { filter:brightness(1.1); }
+.golf-round button:disabled { opacity:.55; cursor:default; }
+.golf-round button:focus-visible { outline:3px solid #f3cb73; outline-offset:3px; }
+.golf-round .golf-card-button { background:#234736; color:#effad8; border-color:#84a888; }
+.golf-standing { flex:2; display:flex; flex-direction:column; justify-content:center; gap:3px; }
+.golf-standing span { color:#bcd4be; font-size:.9em; }

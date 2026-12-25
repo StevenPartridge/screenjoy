@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-24
+
+- Pocket Golf adds a six-island tour with seeded wind, par 3–5 holes, club
+  selection, new playing surfaces and a close-up putting view with slope
+  guides and pace controls. Existing hole links keep their original courses.
+- Play 9 or 18 holes, resume from the last settled lie and compare your
+  score against your best round on the same course. The scorecard saves
+  completed course records in this browser. Free play remains available.
+- All ten scenes pin the shared 0.3.0 runtime. Upgrade them together.
+
 ## 0.2.2 — 2026-12-24
 
 - All ten scenes pin runtime 0.2.2. Scene behavior and public APIs are unchanged.

@@ -78,7 +78,7 @@ function LiveScene({
 }
 
 const firstCourse: HoleSettings = {
-  version: "g3",
+  version: "g4",
   seed: "2026",
   index: 0,
   layout: "mixed",
@@ -96,7 +96,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     () => false,
   );
   const [course, setCourse] = useState(firstCourse);
-  const [hole, setHole] = useState({ settings: firstCourse, address: "" });
+  const [hole, setHole] = useState({ settings: firstCourse, address: "", scored: false });
   const [golfNotice, setGolfNotice] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const customize = useRef<HTMLDialogElement>(null);
@@ -111,7 +111,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     if (stillPlayable || name === "ski") return watchGameReset(window, returnToGallery);
     if (hole.address) return watchGameReset(window, () => {
       setCourse(firstCourse);
-      setHole({ settings: firstCourse, address: "" });
+      setHole({ settings: firstCourse, address: "", scored: false });
     });
   }, [stillPlayable, name, hole.address]);
   const paused = stopped || (!stillPlayable && ((reduceMotion && !allowMotion) || values.speed === "0"));
@@ -121,7 +121,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
         "hole-index": String(hole.settings.index),
         layout: hole.settings.layout,
         hazards: hole.settings.hazards,
-        version: hole.settings.version ?? "g3",
+        version: hole.settings.version ?? "g4",
       }
     : values;
 
@@ -151,6 +151,8 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
   }
 
   function startCourse(settings: HoleSettings) {
+    const round = stage.current?.querySelector("pocket-golf")?.getRound?.();
+    if (round && !round.complete && !window.confirm("Leave the unfinished round and start a new course?")) return;
     setCourse(settings);
     setStopped(false);
   }
@@ -176,7 +178,9 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
           ? "Julia set"
           : "Mandelbrot set",
     ski: "Tap to ski · Arrows to steer · Space to jump",
-    golf: golfNotice || "Drag to aim · Swing to set power and accuracy",
+    golf: golfNotice || (hole.settings.version === "g4"
+      ? "Drag to aim · Swing to shoot · Scorecard for 9 or 18 holes"
+      : "Classic golf · Choose New course for the island tour"),
   };
   function openShare() {
     const path = golf ? "/golf?hole=" + encodeURIComponent(hole.address) : galleryPath(name, values);
@@ -255,7 +259,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
             <GolfDemoElement
               course={course}
               paused={paused}
-              onHoleChange={(settings, address) => setHole({ settings, address })}
+              onHoleChange={(settings, address, scored) => setHole({ settings, address, scored })}
               onNotice={setGolfNotice}
             />
           ) : (
