@@ -2,8 +2,10 @@
 
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HoleSettings } from "@screenjoy/pocket-golf/element";
+import type { CodeRainElement } from "@screenjoy/code-rain/element";
 import type { FishTankElement } from "@screenjoy/fishtank/element";
-import { flightLabel, sceneForGallery } from "./scene-config";
+import { releaseLabel } from "./releases";
+import { flightLabel, playerSettings, sceneForGallery, selectedVersion, versionLabel } from "./scene-config";
 import {
   descriptions,
   galleryPath,
@@ -20,6 +22,10 @@ import { Guide, Share } from "./guide";
 import { Icon } from "./icons";
 import { SceneMark } from "./scene-mark";
 import { returnToGallery, watchGameReset } from "./saved-data";
+
+function randomSeed() {
+  return String(Math.floor(1000 + Math.random() * 999000));
+}
 
 const reduced = "(prefers-reduced-motion: reduce)";
 function subscribeMotion(callback: () => void) {
@@ -41,37 +47,40 @@ function LiveScene({
   motion: string;
   onSeed: (seed: string) => void;
 }) {
-  const scene = sceneForGallery(name);
+  const scene = sceneForGallery(name,values.release);
+  const player = selectedVersion(scene, values) ?? scene;
   const [error, setError] = useState(false);
   useEffect(() => {
     let disposed = false;
-    scene.load().catch(() => {
+    player.load().catch(() => {
       if (!disposed) setError(true);
     });
     return () => {
       disposed = true;
     };
-  }, [scene]);
+  }, [player]);
 
   if (error)
     return (
       <p className="screen-message" role="alert">
-        Couldn’t load {scene.title}. Try refreshing the page.
+        Couldn’t load {player.title}. Try refreshing the page.
       </p>
     );
   return (
     <>
-      {createElement(scene.tag, {
-        ...values,
+      {createElement(player.tag, {
+        ...playerSettings(scene, values),
         speed: Number(values.speed).toFixed(2),
         paused,
         motion,
-        "aria-label": scene.title,
+        "data-archive": scene.release ? name : undefined,
+        "data-archive-game": name === "quest" || name === "ski" ? name : undefined,
+        "aria-label": player.title,
         "aria-hidden": false,
         onseedchange: (event: CustomEvent<{ seed: number }>) => onSeed(String(event.detail.seed)),
       })}
       <p className="loading screen-message" role="status">
-        Loading {scene.title}…
+        Loading {player.title}…
       </p>
     </>
   );
@@ -95,18 +104,22 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     () => matchMedia(reduced).matches,
     () => false,
   );
-  const [course, setCourse] = useState(firstCourse);
+  const [course, setCourse] = useState<HoleSettings>(() => ({
+    ...firstCourse, version: initial.name === "golf" && initial.settings.release !== "0.3.0" ? "g3" : "g4",
+  }));
   const [hole, setHole] = useState({ settings: firstCourse, address: "", scored: false });
   const [golfNotice, setGolfNotice] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const customize = useRef<HTMLDialogElement>(null);
   const share = useRef<HTMLDialogElement>(null);
   const [shareUrl, setShareUrl] = useState("");
-  const scene = sceneForGallery(name);
   const values = settings[name] ?? gallerySettings(name);
+  const scene = sceneForGallery(name,values.release);
+  const edition = selectedVersion(scene, values);
+  const player = edition ?? scene;
   const golf = name === "golf";
-  // Golf and Atlas Quest remain playable when animation is turned off.
-  const stillPlayable = golf || name === "quest";
+  // Turn-based games remain playable when animation is turned off.
+  const stillPlayable = golf || name === "quest" || name === "poker";
   useEffect(() => {
     if (stillPlayable || name === "ski") return watchGameReset(window, returnToGallery);
     if (hole.address) return watchGameReset(window, () => {
@@ -117,6 +130,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
   const paused = stopped || (!stillPlayable && ((reduceMotion && !allowMotion) || values.speed === "0"));
   const current = golf
     ? {
+        release: values.release,
         seed: hole.settings.seed,
         "hole-index": String(hole.settings.index),
         layout: hole.settings.layout,
@@ -131,15 +145,40 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
     setStopped(false);
     setAllowMotion(false);
     if (next === "golf") setCourse(hole.settings);
-    const route = next === "quest" ? settings.quest : undefined;
+    const route = next==="poker" || next==="quest" || next==="golf" ? settings[next]
+      : settings[next]?.release ? {release:settings[next].release} : undefined;
     window.history.replaceState(window.history.state, "", galleryPath(next, route));
   }
 
   function update(changes: Settings) {
-    const updated = { ...values, ...changes };
-    setSettings((previous) => ({ ...previous, [name]: updated }));
-    // A reload needs the current seed to find the corresponding gate bookmark.
-    if (name === "quest") window.history.replaceState(window.history.state, "", galleryPath(name, updated));
+    // Start a new version on the same seed. When revisiting one, resume the last
+    // seed and speed selected for that version in this gallery session.
+    const switching = edition && changes.version && changes.version !== edition.version;
+    const saved = switching ? settings[name + "@" + changes.version] : undefined;
+    const updated = { ...(saved ?? values), ...changes };
+    setSettings((previous) => ({
+      ...previous,
+      ...(switching && { [name + "@" + edition.version]: values }),
+      [name]: updated,
+    }));
+    // A reload needs the current seed to find the corresponding saved game.
+    if(name==="poker" || name==="quest") window.history.replaceState(window.history.state, "", galleryPath(name, updated));
+  }
+
+  function changeRelease(release: string) {
+    if (release === values.release) return;
+    const previous = golf && hole.address ? {...values,hole:hole.address} : values;
+    const restored = settings[name + "@" + release];
+    const params = new URLSearchParams(golf ? {release} : {...values,release});
+    const next = restored ?? gallerySettings(name,params);
+    setSettings(all => ({ ...all, [name + "@" + values.release]:previous, [name]:next }));
+    if (golf) {
+      const fresh: HoleSettings = {...firstCourse, version:release==="0.3.0" ? "g4" : "g3"};
+      setCourse(fresh);
+      setHole({settings:fresh,address:"",scored:false});
+      setGolfNotice("");
+    }
+    window.history.replaceState(window.history.state,"",galleryPath(name,next));
   }
 
   function togglePlayback() {
@@ -158,19 +197,20 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
   }
 
   function regenerate() {
-    const seed = String(Math.floor(1000 + Math.random() * 999000));
-    if (golf) startCourse({ ...firstCourse, seed });
+    const seed = randomSeed();
+    if (golf) startCourse({ ...firstCourse, version:values.release==="0.3.0"?"g4":"g3",seed });
     else update({ seed });
   }
 
   const roll = golf ? "New course" : "Randomize seed";
-  const feed = () => stage.current?.querySelector<FishTankElement>("fish-tank")?.feed?.();
+  const feed = () => stage.current?.querySelector<FishTankElement>(scene.tag)?.feed?.();
   const captions = {
+    poker: "Tap a portrait to talk · No time limit",
     quest: "Solve each gate · No time limit",
-    life: "Tap for a glider. Drag to paint.",
-    pipes: values.mode === "classic" ? "Six colors, one loop" : "One continuous pipe",
-    maze: Number(values.speed) < 0 ? "Looking back" : "Rooftop labyrinth",
-    rain: "A downpour of glowing glyphs",
+    life: values.release==="0.1.0" ? "Conway’s original grid" : "Tap for a glider. Drag to paint.",
+    pipes: values.release==="0.1.0" ? (values.mode==="single" ? "One continuous pipe" : "Classic pipes") : values.mode === "classic" ? "Six colors, one loop" : "One continuous pipe",
+    maze: values.release==="0.1.0" ? "Original brick labyrinth" : Number(values.speed) < 0 ? "Looking back" : "Rooftop labyrinth",
+    rain: values.release==="preview" ? "Continuous code" : values.release==="0.1.0" ? "Original falling code" : "Ripples and reflections",
     fractal:
       values.mode === "burning-ship"
         ? "Burning Ship"
@@ -178,12 +218,12 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
           ? "Julia set"
           : "Mandelbrot set",
     ski: "Tap to ski · Arrows to steer · Space to jump",
-    golf: golfNotice || (hole.settings.version === "g4"
+    golf: golfNotice || (values.release !== "0.3.0" ? "Drag to aim · Swing to shoot" : hole.settings.version === "g4"
       ? "Drag to aim · Swing to shoot · Scorecard for 9 or 18 holes"
       : "Classic golf · Choose New course for the island tour"),
   };
   function openShare() {
-    const path = golf ? "/golf?hole=" + encodeURIComponent(hole.address) : galleryPath(name, values);
+    const path = galleryPath(name,golf ? {release:values.release,hole:hole.address} : values);
     setShareUrl(new URL(path, window.location.href).href);
     share.current?.showModal();
   }
@@ -193,11 +233,34 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
       <Guide name={name} values={current} />
       <div ref={stage} className="stage">
         <DemoWindow
-          title={scene.title}
+          title={player.title}
+          releasePicker={scene.releases && (
+            <label className="release-picker">
+              <select aria-label={scene.title+" release"} title="Choose a release" value={scene.release}
+                onChange={event=>changeRelease(event.target.value)}>
+                {scene.releases.map(item=><option key={item} value={item}>{releaseLabel(item)}</option>)}
+              </select>
+            </label>
+          )}
           name={name}
           paused={paused}
           caption={
-            name === "starliner" ? (
+            edition ? (
+              <div role="group" aria-label="Poker version" className="version-picker">
+                {scene.versions?.map(item => (
+                  <button
+                    type="button"
+                    key={item.version}
+                    title={item.title + " · " + versionLabel(item)}
+                    aria-label={versionLabel(item)}
+                    aria-pressed={item === edition}
+                    onClick={() => update({ version: item.version })}
+                  >
+                    {item.label} <span>{item.version}</span>
+                  </button>
+                ))}
+              </div>
+            ) : name === "starliner" ? (
               <button
                 type="button"
                 className="caption-action"
@@ -206,11 +269,19 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
               >
                 {values.mode === "ftl" ? "Enter orbit" : "Jump to warp"} <Icon name="arrow" />
               </button>
+            ) : name === "rain" && values.release==="preview" && values.signals !== "off" ? (
+              <button
+                type="button"
+                className="caption-action"
+                onClick={() => stage.current?.querySelector<CodeRainElement>("code-rain")?.reveal?.()}
+              >
+                Reveal signal <Icon name="arrow" />
+              </button>
             ) : name === "tank" ? (
               <button type="button" className="caption-action" disabled={paused} onClick={feed}>
                 Feed the fish <Icon name="arrow" />
               </button>
-            ) : golf || name === "ski" || name === "quest" ? (
+            ) : golf || name === "ski" || name === "quest" || name === "poker" ? (
               <p className="game-tip" role="status">
                 {captions[name]}
               </p>
@@ -256,7 +327,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
           }
         >
           {golf ? (
-            <GolfDemoElement
+            <GolfDemoElement key={scene.tag} scene={scene}
               course={course}
               paused={paused}
               onHoleChange={(settings, address, scored) => setHole({ settings, address, scored })}
@@ -264,7 +335,7 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
             />
           ) : (
             <LiveScene
-              key={name}
+              key={player.tag}
               name={name}
               paused={paused}
               motion={allowMotion ? "allow" : "auto"}
@@ -272,10 +343,10 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
               onSeed={(seed) => update({ seed })}
             />
           )}
-          <span className="sr-only">{descriptions[name]}</span>
+          <span className="sr-only">{edition?.description ?? descriptions[name]}</span>
 
           <SceneSettings
-            key={name + "-settings"}
+            key={scene.tag + "-settings"}
             dialog={customize}
             name={name}
             values={values}
@@ -285,21 +356,22 @@ export function ScreensaverDemo({ initial }: { initial: { name: SaverName; setti
             startCourse={startCourse}
             stage={stage}
           />
-          <Share dialog={share} name={name} text={shareUrl} />
+          <Share dialog={share} name={name} title={player.title} text={shareUrl} />
         </DemoWindow>
       </div>
       <nav className="scene-index" aria-label="Choose a scene">
         {order.map((item, index) => {
-          const entry = sceneForGallery(item);
-          const label = item === "fractal" ? "Fractals" : entry.title;
+          const entry = sceneForGallery(item,settings[item]?.release);
+          const selected = selectedVersion(entry, settings[item] ?? {}) ?? entry;
+          const label = item === "fractal" ? "Fractals" : item === "poker" ? "Poker" : entry.title;
           return (
             <a
               key={item}
-              href={galleryPath(item) + "#demo"}
+              href={galleryPath(item, entry.versions || (settings[item]?.release && settings[item]?.release !== sceneForGallery(item).release) ? settings[item] : undefined) + "#demo"}
               aria-current={name === item ? "true" : undefined}
               aria-keyshortcuts={sceneKeys[index]}
-              title={`${entry.title} (${sceneKeys[index]})`}
-              onPointerEnter={() => void entry.load().catch(() => {})}
+              title={`${selected.title} (${sceneKeys[index]})`}
+              onPointerEnter={() => void selected.load().catch(() => {})}
               onClick={(event) => {
                 if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
                   return;

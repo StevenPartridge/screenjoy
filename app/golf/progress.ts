@@ -9,5 +9,5 @@ export function syncProgress(game: PocketGolfElement, notice: (message: string) 
   if (url.href !== window.location.href) {
     window.history.replaceState(window.history.state, '', url);
   }
-  notice(game.scoreSaved && game.progressSaved ? '' : 'Browser storage is unavailable. Your game may only last for this session.');
+  notice(game.scoreSaved && game.progressSaved !== false ? '' : 'Browser storage is unavailable. Your game may only last for this session.');
 }

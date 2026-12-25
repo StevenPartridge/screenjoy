@@ -75,7 +75,7 @@ await writeFile(join(consumer, 'ssr.mjs'), `
   }
 `);
 run('node',['ssr.mjs'],consumer);
-const tags = ['atlas-quest','brick-maze','code-rain','downhill-ski','fish-tank','fractal-generator','game-of-life','pipes-saver','pocket-golf','star-liner'];
+const tags = ['atlas-quest','brick-maze','code-rain','downhill-ski','fish-tank','fractal-generator','game-of-life','night-train-poker','pipes-saver','pocket-golf','star-liner'];
 await writeFile(join(consumer,'index.html'),`<!doctype html><html lang="en"><meta charset="UTF-8"><title>Installed Screenjoy consumer</title><body>${tags.map(t=>`<${t} seed="2026" style="width:320px;height:240px"></${t}>`).join('\n')}<div id="vue-root"></div><div id="react-root"></div><script type="module" src="/main.ts"></script></body></html>`);
 await writeFile(join(consumer,'main.ts'),all.map(p=>`import ${JSON.stringify(p.manifest.name)};`).join('\n')+'\nconst scene = document.querySelector("star-liner"); scene?.pause(); scene?.play();\n');
 await writeFile(join(consumer,'tsconfig.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'ESNext',moduleResolution:'Bundler',lib:['DOM','ES2022'],types:[],skipLibCheck:false,jsx:'react-jsx',esModuleInterop:true},include:['main.ts','react.tsx','vue.d.ts']},null,2));
@@ -88,6 +88,7 @@ await writeFile(join(consumer,'main.ts'), main + `import {createApp} from 'vue';
 run('node',['node_modules/typescript/bin/tsc','--noEmit'],consumer);
 run('node',['node_modules/vite/bin/vite.js','build'],consumer);
 const assets = await readdir(join(consumer,'dist/assets'));
+assert.equal(assets.filter(f=>f.endsWith('.webp')).length,2,'consumer must emit both poker illustrations');
 assert.equal(assets.filter(f=>f.endsWith('.glb')).length,7,'consumer must emit all seven fish models');
 // Reuse existing behavioral tests against the installed archives, without workspace links.
 const testSource = await readFile(resolve(root,'tests/pocket-golf-package.test.mjs'),'utf8');

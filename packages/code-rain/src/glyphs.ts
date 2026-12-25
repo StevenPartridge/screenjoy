@@ -1,3 +1,5 @@
+import type { RainSettings } from "./settings.js";
+
 // Single-stroke lettering on a 14 × 16 grid. The breaks in the strokes leave
 // small windows of negative space even when two layers of type cross.
 const letters = {
@@ -58,6 +60,9 @@ const letters = {
   "8": "M3 6V3L5 1H11V6L3 10V15H9L11 13V10Z",
   "9": "M4 15H6L11 9V3L9 1H4L2 3V8H10",
   A: "M2 15V6L7 1L12 6V15M3 10H9",
+  B: "M3 1H10L12 3V6L10 8H3M10 8L12 10V13L10 15H3V1",
+  C: "M12 4V3L10 1H5L2 4V12L5 15H10L12 13V12",
+  D: "M3 1H8L12 5V11L8 15H3Z",
   E: "M11 1H3V15H11M4 8H9",
   F: "M11 1H3V15M4 8H9",
   H: "M2 1V15M12 1V15M2 8H12",
@@ -75,16 +80,24 @@ const letters = {
   "⌬": "M2 5L7 1L12 5V11L7 15L2 11ZM5 7L7 5L9 7",
 };
 
-const paths = Object.values(letters);
-export const inks = [
-  "#315bff", "#00a4ff", "#00f5ff", "#00ffb5", "#4cff63",
-  "#caff68", "#ff6c18", "#ffcc4a", "#f1fff9",
-];
+const keys = Object.keys(letters);
+const kana = keys.filter(key => /[ア-ン]/.test(key));
+function indices(chars: string) {
+  return Array.from(chars, key => keys.indexOf(key));
+}
+
+export const alphabets = {
+  cipher: indices(kana.join("") + "0123456789AEKX+#%≠⟩∴⟐⌬"),
+  katakana: indices(kana.join("")),
+  binary: indices("01"),
+  hex: indices("0123456789ABCDEF"),
+  symbols: indices("+#%≠⟩∴⟐⌬"),
+};
 
 // One block per ink, with a reusable soft light in the last cell. Keep the
 // sheet small enough for mobile and avoid per-glyph blur or font fallback.
-const side = 9;
-const tile = 48;
+const side = 10;
+const tile = 40;
 const block = side * tile;
 
 function halfSize(source: HTMLCanvasElement) {
@@ -96,11 +109,11 @@ function halfSize(source: HTMLCanvasElement) {
 
 export type Atlas = ReturnType<typeof createKatakanaAtlas>;
 
-export function createKatakanaAtlas() {
+export function createKatakanaAtlas(inks: string[], alphabet: RainSettings["glyphs"]) {
   const sheet = document.createElement("canvas");
   sheet.width = sheet.height = 3 * block;
   const pen = sheet.getContext("2d")!;
-  const outlines = paths.map(path => new Path2D(path));
+  const outlines = Object.values(letters).map(path => new Path2D(path));
 
   pen.lineWidth = 1.85;
   pen.lineCap = "square";
@@ -112,7 +125,9 @@ export function createKatakanaAtlas() {
     outlines.forEach((path, i) => {
       const left = x + (i % side) * tile;
       const top = y + Math.floor(i / side) * tile;
-      pen.setTransform(tile / 20, 0, 0, tile / 20, left + tile * 0.15, top + tile * 0.1);
+      const flip = alphabet === "cipher" && kana.includes(keys[i]);
+      pen.setTransform((flip ? -1 : 1) * tile / 20, 0, 0, tile / 20,
+        left + tile * (flip ? 0.85 : 0.15), top + tile * 0.1);
       pen.stroke(path);
     });
 
@@ -138,7 +153,7 @@ export function light(
   ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, ink: number,
   x: number, y: number, width: number, height: number, power: number,
 ) {
-  ctx.globalAlpha = power;
+  ctx.globalAlpha = Math.min(1, power);
   ctx.drawImage(
     sheet, (ink % 3 + 1) * block - tile, (Math.floor(ink / 3) + 1) * block - tile,
     tile, tile, x - width / 2, y - height / 2, width, height,
@@ -146,30 +161,13 @@ export function light(
 }
 
 export function glyph(
-  ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, hash: number, ink: number,
-  x: number, y: number, size: number, power: number, surface = 0, time = 0,
+  ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, i: number, ink: number,
+  x: number, y: number, size: number, power: number, aspect = 1,
 ) {
   const block = sheet.width / 3;
   const tile = block / side;
-  const i = hash % paths.length;
   const sx = (ink % 3) * block + (i % side) * tile;
   const sy = Math.floor(ink / 3) * block + Math.floor(i / side) * tile;
-  ctx.globalAlpha = power;
-  ctx.drawImage(sheet, sx, sy, tile, tile, x - size / 2, y - size / 2, size, size);
-
-  // Reflect horizontal slices in reverse order, displacing them with two
-  // crossing waves. Sample the atlas directly, without reading back pixels.
-  const offset = surface - y;
-  if (!surface || offset < 0 || power < 0.08) return;
-  const band = size * 0.115;
-  const reach = Math.min(1, offset / (size * 3));
-  for (let i = 0; i < 6; i++) {
-    const level = surface + offset * 0.69 + (i - 3) * band;
-    const wave = Math.sin(level * 0.74 + time * 2.3) + Math.sin(level * 1.4 - time * 3.2 + x);
-    const dx = size * wave * (0.05 + reach * 0.18);
-    const w = size * (1.1 + 0.3 * wave);
-    ctx.globalAlpha = power * (0.42 - 0.23 * reach + 0.09 * wave);
-    ctx.drawImage(sheet, sx, sy + (5 - i) * tile / 6, tile, tile / 6,
-      x + dx - w / 2, level, w, band * 0.86);
-  }
+  ctx.globalAlpha = Math.min(1, power);
+  ctx.drawImage(sheet, sx, sy, tile, tile, x - size * aspect / 2, y - size / 2, size * aspect, size);
 }

@@ -1,18 +1,38 @@
 # Screenjoy release procedure
 
-Screenjoy publishes one shared runtime and ten scenes. One protected
+Screenjoy publishes one shared runtime and eleven scenes. One protected
 GitHub environment approval authorizes both npm publication and the gallery
 rollout. The production job uses short-lived npm OIDC credentials.
 [CI](../.github/workflows/ci.yml) only checks builds. The separate
 [release workflow](../.github/workflows/release.yml) runs by manual dispatch
 and defaults to a rehearsal. No push or tag automatically publishes anything.
 
+## Deploy just the gallery
+
+Use [Screenjoy gallery](../.github/workflows/gallery.yml) for a site update
+without a package release. Follow the same checks, reviewed export, public
+PR, merge identity and main CI procedure below. Skip npm version availability
+and publisher setup for this workflow. Package versions stay fixed. After
+main CI passes, tag the reviewed commit with the workspace version and a
+new gallery sequence, for example `v0.3.0-gallery.1`. Never reuse a tag.
+Rehearse on main, compare the production manifest and files against the
+rehearsal, then review the protected deployment. This job has read-only
+GitHub permissions, no OIDC grant, and an artifact containing only the site
+and manifest. Verify the version and commit in `/release.txt` after rollout.
+
+When archiving a new release, pin each published package and its runtime
+as `archive-<name>-<version>` npm aliases in devDependencies. Compare lockfile
+integrities with the original release manifest. Add the scenes to
+`app/release-catalog.json` in chronological order. Review controls and the
+default player in `app/releases.ts`. Run the static tests and check the
+downloads, scoped saves, direct links and OBS routes for every version.
+
 ## Prepare the candidate
 
 1. Work from a clean checkout with the Node version in `.node-version` and
    npm 11.17.0. Keep the root version, all package versions, exact runtime
    pins, lockfile and installation examples aligned. Update the changelog.
-   Runtime 0.1.0 lacks `normalizeSpeed`, which nine scenes now import.
+   Runtime 0.1.0 lacks `normalizeSpeed`, which ten scenes now import.
 2. Review license and asset rights, public identity, npm scope and repository
    metadata. Use `release.config.example.json` as the template for ignored
    `release.config.json`. Record only actual owner confirmations. Keep any
@@ -36,13 +56,13 @@ npm run release:check -- --registry
 
 The default release check is offline. The registry option also reads public
 npm metadata for version conflicts. A successful result does not establish
-write access. All eleven packages, including Atlas Quest, must already exist.
+write access. All twelve packages, including Night Train Poker, must already exist.
 Provision any new package separately before adding it to this workflow.
 
-4. Review the 11 tarballs and integrities listed in
+4. Review the 12 tarballs and integrities listed in
    `outputs/release/consumer-report.json`. The consumer installs packed files,
    verifies the shared runtime, and tests imports, types, bundling and assets.
-   Test the gallery and all ten browser sources, including mobile sizing,
+   Test the gallery and all eleven browser sources, including mobile sizing,
    keyboard access, reduced motion, WebGL fallback, save/resume, rating export
    and clearing data in a disposable profile. Check `/licenses.txt`.
 5. Inspect the sanitized snapshot identified by `outputs/release/source-export.json`.
@@ -133,13 +153,13 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
    and site contents against the reviewed rehearsal. Retain the artifact
    before its 30-day expiry. It contains `manifest.json`, `npm/` and `site/`.
 3. Select **Review deployments → cloudflare-production** once. This grants
-   immediate publication authority for all eleven packages and deployment
+   immediate publication authority for all twelve packages and deployment
    authority for the gallery. No npm passkey is needed during a routine run.
 4. The job rechecks policy, verifies every file, checks the full package
    list for collisions and directly publishes the runtime tarball. It waits
    for the version endpoint, both npm index formats and a successful download
    with the reviewed SHA-512 digest. It installs and tests the runtime before
-   publishing the scenes, then checks all eleven downloads. The full clean consumer
+   publishing the scenes, then checks all twelve downloads. The full clean consumer
    test checks the registry versions, integrities, types, SSR, bundling and
    shared runtime. Install tests run in disposable containers with read-only
    inputs and no release credentials.

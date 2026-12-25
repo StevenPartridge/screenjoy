@@ -1,5 +1,24 @@
 # Changelog
 
+## Gallery update
+
+- Choose a release beside each scene title. Share the version you picked,
+  copy its embed or download a standalone HTML file.
+- Poker includes the Train and Tavern editions. The Crooked Crown adds nine
+  regulars, a story with 180 replies, keepsakes, coin piles and optional sound.
+- The redesigned Code Rain is available as a preview.
+
+## Unreleased packages
+
+- Code Rain replaces the pool and splashes with edge-to-edge code. Choose
+  Classic, Dive, Anime or Ambient, shuffle a look and share its settings.
+  Optional signals use light and shadow in the streams to suggest shapes.
+  Adjust their contrast or hide a short message in the code.
+
+- Night Train Poker adds untimed Texas Hold’em, nine illustrated opponents,
+  optional conversations, hand history and per-seed saves. Choose Poker in
+  the gallery or press **P**.
+
 ## 0.3.0 — 2026-12-24
 
 - Pocket Golf adds a six-island tour with seeded wind, par 3–5 holes, club

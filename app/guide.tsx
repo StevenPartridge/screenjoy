@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import type { SaverName, Settings } from "./gallery";
-import { sceneForGallery } from "./scene-config";
-import { SceneUrlBuilder } from "./scene-url-builder";
+import { sceneForGallery, sceneSourceUrl, selectedVersion, playerSettings } from "./scene-config";
+import { BrowserSourceOrigin, SceneUrlBuilder } from "./scene-url-builder";
 import { Icon } from "./icons";
 import { clearSavedData, returnToGallery } from "./saved-data";
 import { withReviewLock } from "./golf/lab/feedback";
@@ -39,10 +39,12 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 export function Share({
   dialog,
   name,
+  title,
   text,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   name: SaverName;
+  title: string;
   text: string;
 }) {
   const close = () => dialog.current?.close();
@@ -59,13 +61,15 @@ export function Share({
         <button type="button" className="icon-button close" aria-label="Close share" onClick={close}>
           <Icon name="close" />
         </button>
-        <h2 id="share-title">Share {sceneForGallery(name).title}</h2>
+        <h2 id="share-title">Share {title}</h2>
         <p>
           {name === "golf"
             ? "Anyone with this link can play this hole from the tee."
-            : name === "quest"
-              ? "Share this route and walking speed. Each player keeps their own progress."
-              : "Open this scene from the start with the same seed and settings."}
+            : name === "poker"
+              ? "Share this version and starting deal. Cards in progress, stats and conversations stay in this browser."
+              : name === "quest"
+                ? "Share this route and walking speed. Each player keeps their own progress."
+                : "Open this scene from the start with the same seed and settings."}
         </p>
         <input aria-label="Scene link" readOnly value={text} onFocus={(event) => event.target.select()} />
         <CopyButton
@@ -82,7 +86,7 @@ function About() {
   const [error, setError] = useState("");
   async function clear() {
     if (!window.confirm(
-      "Erase all Atlas Quest progress and ratings, Ski records, Golf progress, scores and lab notes on this site in this browser? Open games will reset. This cannot be undone.",
+      "Erase all Poker saves, Atlas Quest progress and ratings, Ski records, Golf progress, scores and lab notes on this site in this browser? Open games will reset. This cannot be undone.",
     )) return;
     try {
       await withReviewLock(() => {
@@ -97,14 +101,14 @@ function About() {
     <>
       <h2 id="about-title">About Screenjoy</h2>
       <p>
-        Ten little worlds by Steven Partridge. Unlock the gates of Atlas Quest, feed a school of fish
+        Eleven little worlds by Steven Partridge. Unlock the gates of Atlas Quest, feed a school of fish
         or squeeze in a round of golf.
       </p>
       <dl className="shortcuts">
         <div>
           <dt>Switch scenes</dt>
           <dd>
-            <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd> – <kbd>9</kbd> and <kbd>0</kbd>
+            <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd> – <kbd>9</kbd> and <kbd>0</kbd> · <kbd>P</kbd> for Poker
           </dd>
         </div>
         <div>
@@ -130,7 +134,7 @@ function About() {
         <a href="/licenses.txt">Licenses ↗</a>
       </div>
       <p>
-        This browser saves Quest progress and ratings, Ski records, Golf rounds, totals and lab notes.
+        This browser saves Poker tables, stats and stories, Quest progress and ratings, Ski records, Golf rounds, totals and lab notes.
         Review seeds, timestamps and notes before sharing exported files. Clearing data returns you to the gallery.
       </p>
       <button className="secondary-button" type="button" onClick={clear}>Clear saved data</button>
@@ -140,16 +144,27 @@ function About() {
 }
 
 function Installation({ name, values }: { name: SaverName; values: Settings }) {
-  const { slug, tag, title } = sceneForGallery(name);
+  const scene = sceneForGallery(name, values.release);
+  const edition = selectedVersion(scene, values);
+  const title = (edition ?? scene).title;
+  const tag = scene.canonicalTag ?? edition?.tag ?? scene.tag;
+  const preview = scene.release === "preview";
+  const download = edition ? `/downloads/poker-${edition.version}.html`
+    : preview ? undefined : `/downloads/${scene.slug}-${scene.release}.html`;
+  const { slug } = scene;
+  const origin = useContext(BrowserSourceOrigin);
+  const link = sceneSourceUrl(scene, values, origin);
+  const embed = `<iframe title="${title}" src="${link.replaceAll("&", "&amp;")}" style="width:100%;height:650px;border:0" allowfullscreen></iframe>`;
+  const local = origin && /^https?:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(origin);
   const pkg = "@screenjoy/" + slug;
-  const attributes = Object.entries(values)
+  const attributes = Object.entries(playerSettings(scene, values))
     .map(
       ([key, value]) =>
         `  ${key}="${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;")}"`,
     );
-  const size = name === "golf" ? "aspect-ratio: 1;" : name === "quest" ? "height: 480px;" : "height: 360px;";
+  const size = name === "golf" ? "aspect-ratio: 1;" : name === "poker" ? "height: 600px;" : name === "quest" ? "height: 480px;" : "height: 360px;";
   const snippet = [
-    `npm install ${pkg}@0.3.0`,
+    `npm install ${pkg}@${scene.release}`,
     "",
     `import "${pkg}";`,
     "",
@@ -160,6 +175,19 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
   ].join("\n");
   return (
     <>
+      {(edition || scene.release) && (
+        <>
+          <p>{title} · {edition?.version ?? (preview ? "" : scene.release)}{preview ? " preview" : ""}. {download ? "Download this version for offline use or copy its embed." : "The new look is available here for testing. Choose a numbered release to install it."}</p>
+          <div className="actions">
+            {download && <a className="primary-button" href={download} download={download.split("/").pop()}>Download HTML</a>}
+            <CopyButton text={embed} label="Copy embed" />
+          </div>
+          <p>{local ? "This embed points to your local preview server. " : ""}{download && "The offline copy starts with this release’s default settings."}</p>
+        </>
+      )}
+      {edition || preview ? (
+        <pre tabIndex={0} aria-label={title + " embed example"}><code>{embed}</code></pre>
+      ) : <>
       <p>
         Install the matching package, import it with a bundler like Vite, then add the element to your HTML.
       </p>
@@ -173,6 +201,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
           <a href={repo + "/blob/main/docs/integration.md"}>Guide ↗</a>
         </div>
       </div>
+      </>}
     </>
   );
 }
@@ -180,6 +209,8 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
 type Section = "about" | "use-it" | "source-config-title";
 
 export function Guide({ name, values }: { name: SaverName; values: Settings }) {
+  const scene = sceneForGallery(name, values.release);
+  const title = (selectedVersion(scene, values) ?? scene).title;
   const panel = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<Section>("use-it");
   function open(next: Section) {
@@ -249,7 +280,7 @@ export function Guide({ name, values }: { name: SaverName; values: Settings }) {
             <About />
           ) : (
             <>
-              <h2 id="use-it">Use {sceneForGallery(name).title}</h2>
+              <h2 id="use-it">Use {title}</h2>
               <div className="options">
                 <button
                   type="button"
@@ -271,7 +302,7 @@ export function Guide({ name, values }: { name: SaverName; values: Settings }) {
                 <Installation name={name} values={values} />
               </div>
               <div hidden={section !== "source-config-title"}>
-                <SceneUrlBuilder key={name} gallery={name} settings={values} />
+                <SceneUrlBuilder key={title + (scene.release ?? "")} gallery={name} settings={values} />
               </div>
             </>
           )}

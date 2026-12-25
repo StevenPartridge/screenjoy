@@ -52,6 +52,9 @@ test("restored pages notice a clear that happened while frozen", () => {
 test("clearing gallery saves includes all seeds and previous bookmarks and preserves other site data", () => {
   const other = ["another-app", "screenjoy:unrelated", "screenjoy:powder-run:custom", "screenjoy.atlas-quest.v20:a"];
   const keys = [
+    "screenjoy.crooked-crown.v1:play:1944",
+    "screenjoy.archive.0.2.0:screenjoy:pocket-golf:progress:v1",
+    "screenjoy.night-train-poker.v1:1944",
     "screenjoy.atlas-quest.feedback.v1",
     "screenjoy.atlas-quest.v1:1",
     "screenjoy.atlas-quest.v2:☀:test",

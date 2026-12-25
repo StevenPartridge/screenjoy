@@ -130,7 +130,7 @@ export async function verifySite(site, request = fetch) {
   for (const [file, digest] of Object.entries(site)) {
     if (file === '_headers') continue;
     const missing = file === '404.html';
-    const route = missing ? 'screenjoy-release-missing' : file.replace(/(^|\/)index\.html$/, '');
+    const route = missing ? 'screenjoy-release-missing' : file.replace(/(^|\/)index\.html$/, '').replace(/^(downloads\/[^/]+)\.html$/, '$1');
     const url = new URL(route, 'https://screenjoy.didish.art/');
     url.searchParams.set('check', digest.slice(0, 12));
     const response = await request(url, options());

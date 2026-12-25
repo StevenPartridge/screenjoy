@@ -10,6 +10,7 @@ const origin = { x: 0, y: 0 };
 
 type PlayerProps = {
   title: string;
+  releasePicker?: ReactNode;
   name: SaverName;
   children: ReactNode;
   tools: ReactNode;
@@ -21,6 +22,7 @@ type PlayerProps = {
 
 export function DemoWindow({
   title,
+  releasePicker,
   name,
   children,
   tools,
@@ -37,7 +39,7 @@ export function DemoWindow({
   const [fallback, setFallback] = useState(false);
   const [notice, setNotice] = useState("");
   const expanded = fullscreen || fallback;
-  const game = name === "golf" || name === "ski" || name === "quest";
+  const game = name === "golf" || name === "ski" || name === "quest" || name === "poker";
 
   const place = useCallback((next: Position) => {
     const node = shell.current;
@@ -60,7 +62,7 @@ export function DemoWindow({
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (expanded || window.matchMedia("(max-width: 980px)").matches || event.button !== 0) return;
-    if ((event.target as Element).closest(".caption-action")) return;
+    if ((event.target as Element).closest(".caption-action, .version-picker, .release-picker")) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, position };
   }
@@ -133,7 +135,7 @@ export function DemoWindow({
       )
         return;
       if (event.key === "Escape" && fallback) setFallback(false);
-      else if (target.closest("downhill-ski, pocket-golf, atlas-quest")) return;
+      else if (target.closest("[data-archive-game], downhill-ski, pocket-golf, atlas-quest, night-train-poker, tavern-poker")) return;
       else if (event.key === "ArrowRight") step(1);
       else if (event.key === "ArrowLeft") step(-1);
       else if (event.key.length === 1 && sceneKeys.includes(event.key))
@@ -190,7 +192,7 @@ export function DemoWindow({
           }}
           onDoubleClick={() => setPosition(origin)}
         >
-          <div className="title">
+          <div className="title-line"><div className="title">
             <h1 aria-live="polite">{title}</h1>
             {!expanded && (
               <button
@@ -216,6 +218,7 @@ export function DemoWindow({
               />
             )}
           </div>
+          {releasePicker}</div>
           {caption}
         </div>
         <div className="transport" role="group" aria-label="Playback">

@@ -6,10 +6,11 @@ import {
   parseSceneParameters,
   sceneForGallery,
   sceneSourceUrl,
+  versionLabel,
   type SceneField,
 } from "./scene-config";
 
-const primaryFields = new Set(["seed", "speed", "mode", "fullscreen", "keepalive"]);
+const primaryFields = new Set(["release", "seed", "speed", "mode", "fullscreen", "keepalive"]);
 
 // Only the static site serves /scene routes. The Vinext demo uses the public host.
 export const BrowserSourceOrigin = createContext<string | undefined>(undefined);
@@ -21,9 +22,11 @@ export function SceneUrlBuilder({
   gallery: string;
   settings: Record<string, string>;
 }) {
-  const scene = sceneForGallery(gallery);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const values = { ...defaultSceneValues(scene), ...settings, ...overrides };
+  const scene = sceneForGallery(gallery, overrides.release ?? settings.release);
+  const primary = (field: SceneField) => primaryFields.has(field.name) || (scene.versions && field.name === "version");
+  const initial = scene.release===settings.release ? settings : {seed:settings.seed};
+  const values:Record<string,string> = { ...defaultSceneValues(scene), ...initial, ...overrides };
   const [notice, setNotice] = useState("");
   const { errors } = parseSceneParameters(scene, new URLSearchParams(values));
   const url = sceneSourceUrl(scene, values, useContext(BrowserSourceOrigin));
@@ -39,6 +42,7 @@ export function SceneUrlBuilder({
   return (
     <section className="source-config" aria-labelledby="source-config-title">
       <p>Paste this URL into an OBS Browser Source and match its size to your canvas.</p>
+      {gallery === "poker" && <p className="source-note">Open Interact in OBS to play. Each version and seed has a separate table in this browser.</p>}
       {gallery === "quest" && (
         <p className="source-note">At each gate, open Interact in OBS to answer. The game waits for you.</p>
       )}
@@ -49,16 +53,16 @@ export function SceneUrlBuilder({
         }}
       >
         <div className="source-fields">
-          {scene.fields.filter((field) => primaryFields.has(field.name)).map(renderField)}
+          {scene.fields.filter(primary).map(renderField)}
         </div>
         <details className="source-advanced">
           <summary>More settings</summary>
           <div className="source-fields">
-            {scene.fields.filter((field) => !primaryFields.has(field.name)).map(renderField)}
+            {scene.fields.filter((field) => !primary(field)).map(renderField)}
           </div>
           <p className="source-note">
             For continuous sources, leave OBS’s “Shutdown source when not visible” and “Refresh browser
-            source when scene becomes active” off. Keepalive respects Pause and reduced motion. Choose
+            source when scene becomes active” off. {scene.release!=="0.1.0" && "Keepalive respects Pause and reduced motion."} Choose
             “allow” under Reduced motion to opt in.
           </p>
         </details>
@@ -103,7 +107,7 @@ export function SceneUrlBuilder({
     const { name } = field;
     const id = `source-${field.name}`;
     const update = (value: string) => {
-      setOverrides((current) => ({ ...current, [field.name]: value }));
+      setOverrides((current) => field.name==="release" ? {release:value} : ({ ...current, [field.name]: value }));
       setNotice("");
     };
     return (
@@ -129,7 +133,7 @@ export function SceneUrlBuilder({
               <select id={id} value={values[name]} onChange={(event) => update(event.target.value)}>
                 {field.options!.map((option) => (
                   <option key={option} value={option}>
-                    {gallery === "starliner" && name === "mode" ? flightLabel(option) : option}
+                    {name === "version" && scene.versions ? versionLabel(scene.versions.find(item => item.version === option)!) : gallery === "starliner" && name === "mode" ? flightLabel(option) : option}
                   </option>
                 ))}
               </select>
@@ -137,6 +141,7 @@ export function SceneUrlBuilder({
               <input
                 id={id}
                 type={field.type}
+                maxLength={field.maxLength}
                 min={field.min}
                 max={field.max}
                 step={field.step}

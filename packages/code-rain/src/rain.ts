@@ -1,246 +1,188 @@
 import { clamp, createRandom } from "@screenjoy/runtime";
-import { glyph, inks, light, type Atlas } from "./glyphs.js";
+import { alphabets, glyph, light, type Atlas } from "./glyphs.js";
+import { lightField } from "./artwork.js";
+import { drawMessage, mix, type Signal } from "./signals.js";
+import { palettes, modeColors, type RainSettings } from "./settings.js";
 
-const rippleTime = 2;
-
-function mix(value: number) {
-  let mixed = value | 0;
-  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x45d9f3b);
-  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x45d9f3b);
-  return (mixed ^ (mixed >>> 16)) >>> 0;
-}
-
+// Letters hold their places as the leading edge writes down each column.
+// Each lane has its own repeat distance, independent of the screen edges.
 export class Stream {
-  // Reuse the same state for the lighting and lettering passes.
-  age = 0;
-  code = 0;
-  head = 0;
-  tail = 0;
-  strength = 0;
-  ink = 0;
-  glow = 0;
-  mirror = 0;
-  ripple = 0;
-
   constructor(
-    readonly x: number, readonly surface: number, readonly pitch: number,
-    readonly depth: number, readonly flight: number, readonly period: number,
-    readonly phase: number, readonly seed: number,
+    readonly x: number, readonly pitch: number, readonly depth: number,
+    readonly speed: number, readonly phase: number, readonly length: number,
+    readonly gap: number, readonly seed: number,
   ) {}
-
-  // Sample the whole passage from one clock, including the impact. A missed
-  // frame or speed change cannot skip a splash or leave a stale ripple.
-  sample(time: number, width: number, height: number) {
-    const cycle = Math.floor((time + this.phase) / this.period);
-    this.age = time + this.phase - cycle * this.period;
-    this.code = mix(this.seed + cycle);
-    const tailTime = Math.max(rippleTime, this.flight * 0.78) * (0.62 + (this.code & 255) / 672);
-    const velocity = (this.surface + this.pitch) / this.flight;
-    this.head = this.age * velocity - this.pitch;
-    this.tail = tailTime * velocity;
-
-    const swell = Math.sin(11 * this.x / width - time * 0.61 + this.depth * 4);
-    this.strength = Math.min(1, (0.16 + this.depth ** 1.7 * 1.12) * (0.8 + 0.2 * swell));
-    const gold = this.depth > 0.55 && (this.code >>> 8 & 15) === 0;
-    this.ink = gold ? 7 : Math.floor(1 + this.depth * 3.5 + (this.code >>> 12 & 1) * 0.59);
-    this.glow = this.strength * clamp(this.head / this.pitch + 1, 0, 1) *
-      clamp(1 + (this.surface - this.head) / this.tail, 0, 1);
-    this.mirror = this.depth > 0.35
-      ? this.glow * clamp(1 - (this.surface - this.head) / (height * 0.4), 0, 1)
-      : 0;
-    const impact = this.age - this.flight;
-    this.ripple = impact >= 0 && impact < rippleTime && this.depth > 0.25
-      ? this.strength * (1 - impact / rippleTime) ** 1.6
-      : 0;
-  }
 }
 
-// The three curtains have different vanishing heights. Keep foreground type
-// on separate tracks, with smaller, fainter letters falling through the gaps.
-export function makeStreams(width: number, height: number, density: number, seed: number) {
+function glyphPitch(width: number, height: number, size: number) {
+  return clamp(Math.min(height / 29, width / 23), 10, 20) * size;
+}
+
+export function makeStreams(
+  width: number, height: number, { density, size, mode }: RainSettings, seed: number,
+) {
   const random = createRandom(seed);
-  const unit = clamp(Math.min(height / 23, width / 22), 12, 24);
+  const unit = glyphPitch(width, height, size);
   const streams: Stream[] = [];
-  for (let layer = 0; layer < 3; layer++) {
-    const spacing = unit * (layer === 0 ? 0.48 : 1.13);
-    // Keep the faintest layer legible when the nearer tracks pack together.
-    const packing = layer === 0 ? Math.min(density, 1) : density;
-    const count = Math.max(3, Math.round(width * packing / spacing));
+  for (const layer of [0.47, 0.72, 1]) {
+    const pitch = Math.max(5, unit * layer);
+    const spacing = pitch * (layer === 1 ? 0.88 : 1.1);
+    const span = mode === "anime" ? width + height * 0.48 : width;
+    const count = clamp(Math.round(span * density / spacing), 3, 175);
     for (let i = 0; i < count; i++) {
-      const depth = (layer + random()) / 3;
-      const offset = layer === 0 ? random() : layer === 1 ? 0.75 : 0.25;
-      const x = width * (i + offset) / count;
-      const surface = height * (0.726 + depth * depth * 0.208);
-      const pitch = Math.max(6, unit * (0.24 + depth * 0.84) / Math.max(1, packing ** 0.85));
-      const flight = (6.7 - 3.8 * depth) * (0.74 + random() * 0.5);
-      const period = flight + Math.max(rippleTime, flight * 0.78) + random() * 0.32;
-      const phase = random() * period;
-      streams.push(new Stream(x, surface, pitch, depth, flight, period, phase, random() * 0xffffffff >>> 0));
+      const depth = layer * (0.74 + 0.26 * random());
+      const length = (0.25 + random() * 0.56) * height / pitch;
+      const gap = (0.25 + random() * 0.8) * height / pitch;
+      streams.push(new Stream(
+        span * (i + 0.5) / count - (span - width) / 2, pitch, depth, 4 + random() * 10,
+        random(), length, gap, random() * 0xffffffff >>> 0,
+      ));
     }
   }
-  return streams.sort((a, b) => a.depth - b.depth);
+  return streams;
 }
 
-function mist(
-  ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, stream: Stream, time: number,
-) {
-  const { phase, pitch, x, surface } = stream;
-  const ink = 1 + (stream.seed & 1);
-  const strand = (stream.seed >>> 8 & 255) / 255;
-  const drop = (time * (0.17 + strand * 0.24) + phase) % 1;
-  const streak = pitch * (3 + 24 * strand);
-  const top = drop * (surface + streak) - streak;
-  light(ctx, sheet, ink, x, top, 1.25, streak, 0.24 * (1 - drop));
-  for (let i = 0; i < 4; i++) {
-    const mote = mix(stream.seed + i);
-    const t = (time * (0.026 + (mote & 63) / 1000) + (mote >>> 8 & 255) / 255) % 1;
-    const px = x + Math.sin(time * 0.5 + i + phase) * pitch * 2;
-    const py = surface * (1 - t);
-    const size = 0.44 + (mote >>> 16 & 255) / 254;
-    const gain = Math.sin(t * Math.PI) * (0.4 + Math.cos(mote + time * 2) * 0.34);
-    ctx.globalAlpha = gain;
-    ctx.fillStyle = inks[ink + 1];
-    ctx.fillRect(px, py, size, size);
-    if (size > 1.15) light(ctx, sheet, ink, px, py, 7, 7, gain * 0.72);
-  }
-}
-
-function splash(
-  ctx: CanvasRenderingContext2D, sheet: HTMLCanvasElement, stream: Stream, age: number,
-) {
-  const { x, surface, pitch, depth, strength, ink, code, ripple } = stream;
-  const progress = age / rippleTime;
-  const radius = pitch * (0.1 + 4.5 * Math.sqrt(progress));
-  const roll = radius * (0.05 + depth * 0.11);
-
-  ctx.lineWidth = Math.max(0.55, pitch * 0.06);
-  ctx.strokeStyle = inks[ink];
-  ctx.globalAlpha = ripple;
-  ctx.beginPath();
-  ctx.ellipse(x, surface, radius, roll, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.globalAlpha = ripple * 0.56;
-  ctx.beginPath();
-  ctx.ellipse(x, surface, radius * 0.76, roll * 0.76, 0, 0.35, 2.75);
-  ctx.stroke();
-
-  if (age > 0.7) return;
-  light(ctx, sheet, 8, x, surface, pitch * 3.6, pitch * 0.24, ripple * (1 - age / 0.7));
-  for (let i = 0; i < 15; i++) {
-    const hash = mix(code + i);
-    const t = age / (0.24 + (hash & 255) * 0.0018);
-    if (t > 1) continue;
-    const dx = ((hash >>> 8 & 255) / 127.5 - 1) * pitch * 2.4;
-    const dy = 6 * pitch * (1 - t) * t * (0.5 + (hash >>> 16 & 255) / 255);
-    const size = Math.max(0.65, pitch * 0.09);
-    ctx.fillStyle = inks[i % 3 === 0 ? 8 : ink];
-    ctx.globalAlpha = (1 - t * t) * strength;
-    ctx.fillRect(x + dx * t, surface - dy, size, size);
-  }
-}
-
-function illuminate(
-  haze: CanvasRenderingContext2D, sheet: HTMLCanvasElement, stream: Stream, height: number,
-) {
-  const { x, surface, pitch, head, tail, glow, ink, mirror, ripple } = stream;
-  if (ripple > 0.01) {
-    light(haze, sheet, ink, x, surface, pitch * 8, pitch * 0.8, ripple * 0.7);
-    light(haze, sheet, ink, x, surface, pitch * 2, pitch * 5, ripple * 0.38);
-  }
-  if (glow < 0.04) return;
-  const tip = Math.min(head, surface);
-  const span = tail + tip - head;
-  light(haze, sheet, ink, x, tip - span * 0.35, pitch * 3.8, span * 1.34, glow * 0.19);
-  light(haze, sheet, ink, x, tip, pitch * 2.2, pitch * 3.8, glow * 0.57);
-  if (mirror > 0.02) {
-    light(haze, sheet, ink, x, surface, pitch * 1.42, height * 0.44, mirror * 0.37);
-  }
-}
+type Frame = Pick<RainSettings, "mode" | "flow" | "glow" | "trail" | "mutation" | "brightness"> & {
+  alphabet: number[];
+  field?: ReturnType<typeof lightField>;
+  contrast: number;
+  persistence: number;
+  aspect: number;
+  width: number;
+  height: number;
+  time: number;
+  scale: number;
+};
 
 function drawStream(
-  ctx: CanvasRenderingContext2D, atlas: Atlas, stream: Stream,
-  time: number, height: number, scale: number, echoes: Stream[],
+  ctx: CanvasRenderingContext2D, haze: CanvasRenderingContext2D, atlas: Atlas,
+  stream: Stream, frame: Frame,
 ) {
-  const { sheet } = atlas;
-  const { x, surface, depth, pitch, flight, age, code: seed, head, tail, glow, ink, strength } = stream;
-  if (depth < 0.35) mist(ctx, sheet, stream, time);
-  if (stream.ripple > 0) splash(ctx, sheet, stream, age - flight);
-  if (glow === 0) return;
-  const trailInk = ink === 7 ? 6 : Math.max(0, ink - 2);
-  const tip = Math.min(head, surface);
-  light(ctx, sheet, ink, x, tip, pitch * 0.14, pitch * 6.5, glow * 0.56);
-  if ((seed & 3) === 0) {
-    light(ctx, sheet, ink, x, tip, pitch * 4.3, pitch * 0.11, glow * 0.6);
-  }
-  if (stream.mirror > 0.02) {
-    light(ctx, sheet, ink, x, surface, pitch * 4, pitch * 0.15, stream.mirror * 0.7);
-  }
+  const { depth, seed, speed, phase, gap } = stream;
+  const { mode, time, width, height, scale, alphabet, flow, glow, trail, mutation } = frame;
+  let { pitch, x } = stream;
+  let strength = Math.min(1, depth ** 2.8 * 1.44);
+  let slope = 0;
+  let center = height / 2 + (depth > 0.73 ? 0 : pitch * (phase - 0.5));
+  let accent = (seed & 7) === 0;
 
-  // A travelling pulse writes the column. Letters drift more slowly, so the
-  // eye can follow one as the next forms. Hash by row to keep the ink stable.
-  const scroll = surface - pitch * 0.42 + (head - surface) * 0.18;
+  if (mode === "dive") {
+    // Project whole lanes towards the viewer. Fade at both clipping planes
+    // so the lane can wrap back to the vanishing point without a cut.
+    const distance = ((seed >>> 0) / 4294967296 + time * 0.084) % 1;
+    const zoom = 1 / (2.75 - distance * 2.45);
+    x = width / 2 + ((x - width / 2) * 2.55 + width * 0.09 * Math.sin(time * 0.37)) * zoom;
+    pitch *= zoom * 1.4;
+    if (x < -pitch || x > width + pitch || pitch < 2) return;
+    center += height * 0.12 * zoom * Math.cos(time * 0.24);
+    strength = Math.min(1, zoom ** 1.35 * (0.45 + depth), distance * 2, (1 - distance) * 9);
+  } else if (mode === "anime") {
+    // Two planes of cels cut across one another. Short horizontal dislocations
+    // ride a slow scan line without flickering the whole screen.
+    accent = depth > 0.73;
+    slope = accent ? -0.43 : 0.17;
+    strength = Math.min(1, strength * 1.48);
+  } else if (mode === "ambient") {
+    x += pitch * 0.52 * Math.sin(phase * Math.PI * 2 + time * 0.19);
+  }
+  // A lit fragment still fades with its lane at the camera's clip planes.
+  const retention = frame.brightness * (mode === "dive" ? Math.min(1, strength * 6) : 1);
+  strength *= frame.brightness;
+  const direction = flow === "up" || (flow === "mixed" && (seed & 256)) ? -1 : 1;
+  const length = Math.max(2, stream.length * trail);
+  const period = gap + length;
+  const head = phase * period + time * speed;
   const pixels = pitch * scale;
-  const letters = pixels < 12 ? atlas.small : pixels < 24 ? atlas.medium : sheet;
-  const last = Math.floor((tip - scroll + pitch * 0.5) / pitch);
-  const first = Math.ceil((Math.max(-pitch, head - tail) - scroll) / pitch);
-  for (let row = first; row <= last; row++) {
-    const y = row * pitch + scroll;
-    const behind = (head - y) / pitch;
-    const hash = mix(seed ^ Math.imul(row, 0x9e3779b1));
-    const opacity = (hash & 15) < 2 ? clamp(2.6 - behind, 0, 1) : 1;
-    if (!opacity) continue;
-    const life = clamp(1 - (head - y) / tail, 0, 1);
-    const brightness = strength * life ** 1.18 * (0.79 + (hash & 255) / 480);
-    const focus = clamp(1.55 - behind, 0, 1);
-    const power = opacity * Math.min(1, brightness * (1 + focus * 0.64)) *
-      clamp(behind * 1.3 + 0.65, 0, 1) * clamp((surface - y) / pitch + 0.5, 0, 1);
-    if (power < 0.045) continue;
-    const shift = Math.floor(age * (0.3 + (hash & 15) * 0.06) + (hash >>> 16) / 65536);
-    const code = mix(hash + shift);
-    const color = life < 0.45 ? trailInk : life < 0.72 ? ink - 1 : ink;
-    const reflect = depth > 0.46 && y > surface - (height - surface) * 1.5;
-    glyph(ctx, letters, code, color, x, y, pitch * 0.94, power, reflect ? surface : 0, time);
-    if (focus > 0) glyph(ctx, letters, code, 8, x, y, pitch * 0.94, power * focus);
-
-    // A golden impact sends a crest of light back up through other columns.
-    for (const echo of echoes) {
-      const progress = (echo.age - echo.flight) / rippleTime;
-      const distance = Math.sqrt((x - echo.x) ** 2 + (y - echo.surface) ** 2);
-      const crest = 1 - Math.abs(distance / height - progress * 0.72) / 0.07;
-      if (crest > 0) {
-        const gleam = crest * (1 - progress) * Math.min(power * 2, strength);
-        glyph(ctx, letters, code, 7, x, y, pitch * 0.94, gleam);
+  const letters = pixels < 12 ? atlas.small : pixels < 24 ? atlas.medium : atlas.sheet;
+  const half = height * 0.5 / pitch;
+  const offset = (height * 0.5 - center) / pitch * direction;
+  const top = offset - half - 0.5;
+  const bottom = offset + half + 0.5;
+  // Let a few letters persist after the normal tail has passed, only where
+  // the stencil catches light. Never reach into the following passage.
+  const hold = frame.field ? Math.min(gap, frame.persistence * speed) : 0;
+  for (let cycle = Math.floor((head - top) / period); ; cycle--) {
+    const tip = head - cycle * period;
+    if (tip - length - hold > bottom) break;
+    const code = mix(seed + cycle);
+    const start = Math.ceil(Math.max(top, tip - length - hold));
+    const end = Math.floor(Math.min(tip, bottom));
+    const y = center + (tip - 0.5) * pitch * direction;
+    const lead = x + slope * (y - center);
+    const color = accent ? 6 : 2;
+    if (glow > 0 && tip - length <= bottom) {
+      light(haze, atlas.sheet, color, lead, y, pitch * 3.4, pitch * 4.5, glow * strength * 0.45);
+      if (mode === "anime") {
+        light(ctx, atlas.sheet, color, lead, y, pitch * 6, pitch * 0.14, glow * strength * 0.88);
+      } else {
+        light(haze, atlas.sheet, color, x, y - length * pitch * direction * 0.33,
+          pitch * 4.4, length * pitch, glow * strength * 0.22);
       }
+    }
+    for (let row = start; row <= end; row++) {
+      const py = center + row * pitch * direction;
+      let px = x + slope * (py - center);
+      if (mode === "anime") {
+        const scan = Math.abs(py / height - ((time * 0.14) % 1.2 - 0.1));
+        if (scan < 0.034) px += (0.034 - scan) * width * (scan > 0.012 ? -0.6 : 1);
+      }
+      const behind = tip - row;
+      const exposure = frame.field ? frame.field(px, py) * frame.contrast : 0;
+      if (behind >= length && exposure <= 0) continue;
+      const hash = mix(code ^ Math.imul(row, 0x9e3779b1));
+      const focus = clamp(2 - behind, 0, 1);
+      const life = Math.max(0, 1 - behind / length);
+      const gain = (hash & 15) === 0 ? 0.09 : 0.68 + (hash & 255) / 420;
+      let power = strength * life ** 0.84 * (gain + focus * 0.84);
+      let clock = time;
+      if (exposure < 0) {
+        power *= 1 + exposure;
+      } else if (exposure > 0) {
+        const linger = clamp((length + hold - behind) / Math.min(5, gap), 0, 1);
+        const trace = exposure * linger * retention * (0.55 + 0.22 * depth + exposure * 0.34);
+        power += trace * Math.max(0, 1 - power);
+        // Freeze the actual character from this lane as it fades. Its clock
+        // is reconstructed from the row's age, so skipped frames agree.
+        if (behind > length * 0.65 && (hash & 255) / 255 < exposure) {
+          clock -= Math.min(frame.persistence, (behind - length * 0.65) / speed);
+        }
+      }
+      power = Math.min(1, power) * Math.min(1, behind * 3);
+      if (power < 0.025) continue;
+      const shift = Math.floor(clock * mutation * (0.25 + (hash & 7) * 0.16) + (hash >>> 16) / 65536);
+      const index = alphabet[mix(hash + shift) % alphabet.length];
+      const ink = focus > 0.52 && mode !== "ambient" ? 8 : accent
+        ? behind < 3 ? 7 : life < 0.52 ? 5 : 6
+        : behind < 3 ? 4 : life < 0.52 ? 1 : 3;
+      const size = pitch * 0.94 * (1 + 0.18 * exposure);
+      glyph(ctx, letters, index, ink, px, py, size, power, frame.aspect);
     }
   }
 }
 
 export function drawRain(
   ctx: CanvasRenderingContext2D, haze: CanvasRenderingContext2D, atlas: Atlas,
-  streams: Stream[], time: number, width: number, height: number,
+  streams: Stream[], elapsed: number, width: number, height: number, settings: RainSettings, signal?: Signal,
 ) {
-  const { sheet } = atlas;
-  haze.globalCompositeOperation = "source-over";
-  haze.globalAlpha = 1;
-  haze.fillStyle = "#01030d";
-  haze.fillRect(0, 0, width, height);
-  haze.globalCompositeOperation = "lighter";
-  const tide = Math.sin(time * 0.15);
-  light(haze, sheet, 0, width * (0.74 - tide * 0.3), height * 0.38, width * 1.5, height * 1.6, 0.12);
-  light(haze, sheet, 1, width * 0.5, height * 0.74, width * 2.4, height * 0.86, 0.16);
-  light(haze, sheet, 2, width * (0.4 + tide * 0.26), height * 0.74, width * 1.8, height * 0.18, 0.17);
-
-  const echoes: Stream[] = [];
-  for (const stream of streams) {
-    stream.sample(time, width, height);
-    illuminate(haze, sheet, stream, height);
-    if (stream.ink === 7 && stream.ripple > 0) echoes.push(stream);
+  const { mode, glyphs, flow, trail, mutation, glow, contrast } = settings;
+  const brightness = settings.brightness * (mode === "ambient" ? 0.43 : 1);
+  const rate = mode === "ambient" ? 0.38 : mode === "anime" ? 1.42 : 1;
+  const time = elapsed * rate;
+  const field = signal && contrast && signal.kind !== "message"
+    ? lightField(signal.kind, signal.seed, width, height) : undefined;
+  const frame: Frame = {
+    mode, flow, trail, mutation, glow, time, width, height,
+    brightness, field, contrast: contrast * (signal?.strength ?? 0),
+    persistence: (signal?.age ?? 0) * rate,
+    // Condense the type as the user packs more lanes into the same width.
+    aspect: Math.min(0.96, 1.04 / settings.density),
+    scale: ctx.canvas.width / width, alphabet: alphabets[glyphs],
+  };
+  for (const stream of streams) drawStream(ctx, haze, atlas, stream, frame);
+  if (signal?.kind === "message" && contrast) {
+    const palette = settings.palette === "auto" ? modeColors[mode] : settings.palette;
+    const pitch = glyphPitch(width, height, settings.size);
+    drawMessage(ctx, signal, width, height, pitch, palettes[palette][4],
+      brightness * contrast);
   }
-
-  ctx.save();
-  ctx.drawImage(haze.canvas, 0, 0, width, height);
-  ctx.globalCompositeOperation = "lighter";
-  const scale = ctx.canvas.width / width;
-  for (const stream of streams) drawStream(ctx, atlas, stream, time, height, scale, echoes);
-  ctx.restore();
 }
