@@ -23,7 +23,7 @@ const heaps=[
 ] as const;
 export function coins(gp:number) {
   if(gp<1)return "";
-  const [tier,body]=heaps.findLast(([amount])=>gp>=amount)!;
+  const [tier,body]=[...heaps].reverse().find(([amount])=>gp>=amount)!;
   return `<span class="coins" data-tier="${tier}" aria-hidden="true">${sprite(body,32,26)}</span>`;
 }
 const crown=px('M1 4h3v2h2v2h2V6h2V2h4v4h2v2h2V6h2V4h3v7h-1v7h-1v3H3v-3H2v-7H1z',dark)+px("M2 5h1v2h2v2h2v1h2V7h2V3h2v4h2v3h2V9h2V7h2V5h1v6h-1v5H3v-5H2zM4 17h16v3H4z",shade)+px('M2 5h1v2h2v2h2v1h3V7h1V4h2v3h1v3h3V9h2V7h2V5h1v5h-2v4H4v-4H2zM4 17h16v2H4z',gold)+px('M2 5h1v2H2zM11 4h2v3h-2zM4 10h3v2H4zM4 17h13v1H4zM20 8h1v2h-1z',light)+px('M11 10h2v1h1v3h-1v1h-2v-1h-1v-3h1z',red)+px('M11 11h1v1h-1z','ffaca0');

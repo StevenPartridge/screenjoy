@@ -1,16 +1,23 @@
-import { seedFrom } from "@screenjoy/runtime";
+import { seedFrom, browserStorage, type GameStorage } from "@screenjoy/runtime";
 import { validMemory } from "./memory.js";
 import { resumeJourney, start, type Journey } from "./journey.js";
 import { passengers } from "./passengers.js";
 
-export const keyFor = (seed: string) => "screenjoy.night-train-poker.v1:" + seed;
+export const keyFor = (seed = "1944") => "screenjoy.night-train-poker.v1:" + seed;
+
+export const tavernKey = (seed = "1944", tour = false) =>
+  "screenjoy.crooked-crown.v1:" + (tour ? "tour:" : "play:") + seed;
 
 // The checksum catches partial or damaged local records. Never silently replace
 // an unreadable bookmark with a new table.
-function decode(raw: string): Journey | undefined {
+export function parseBookmark(raw: string): Journey | undefined {
   const split = raw.indexOf("/");
   const payload = raw.slice(split + 1);
   if (split < 1 || String(seedFrom(payload)) !== raw.slice(0, split)) return;
+  return parseSnapshot(payload);
+}
+
+export function parseSnapshot(payload: string): Journey | undefined {
   try {
     const game: Journey = JSON.parse(payload);
     const { hand, regulars, queue, stats, recent } = game;
@@ -54,16 +61,14 @@ function decode(raw: string): Journey | undefined {
 export class Bookmark {
   game: Journey;
   warning = "";
-  readonly key: string;
   private last: string | null = null;
 
-  constructor(readonly seed: string) {
-    this.key = keyFor(seed);
+  constructor(readonly seed: string, private storage: GameStorage = browserStorage, readonly key = keyFor(seed)) {
     this.game = start(seed);
     try {
-      this.last = localStorage.getItem(this.key);
+      this.last = this.storage.getItem(this.key);
       if (this.last !== null) {
-        const saved = decode(this.last);
+        const saved = parseBookmark(this.last);
         if (saved) this.game = saved;
         else this.warning = "Unreadable save · Playing without saving";
       }
@@ -74,9 +79,9 @@ export class Bookmark {
   refresh() {
     if (this.warning) return false;
     try {
-      const raw = localStorage.getItem(this.key);
+      const raw = this.storage.getItem(this.key);
       if (raw === this.last) return false;
-      const saved = raw === null ? start(this.seed) : decode(raw);
+      const saved = raw === null ? start(this.seed) : parseBookmark(raw);
       if (!saved) this.warning = "Save changed · This session only";
       else this.game = saved;
       this.last = raw;
@@ -92,7 +97,7 @@ export class Bookmark {
     try {
       const payload = JSON.stringify(this.game);
       const raw = seedFrom(payload) + "/" + payload;
-      localStorage.setItem(this.key, raw);
+      this.storage.setItem(this.key, raw);
       this.last = raw;
     } catch { this.warning = "Couldn’t save · This session only"; }
   }

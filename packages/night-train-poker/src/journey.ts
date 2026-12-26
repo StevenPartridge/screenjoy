@@ -35,9 +35,10 @@ export function unlocked(game: Journey, id: number) {
   return milestones.filter(at => game.regulars[id].hands + Number(current) >= at).length;
 }
 
-export function readLine(game: Journey, id: number, line: number) {
+export function readLine(game: Journey, id: number, line: number, tour = false) {
+  if (!Number.isSafeInteger(id) || !game.regulars[id]) return false;
   const read = game.regulars[id].read;
-  if (!Number.isInteger(line) || line < 0 || line >= unlocked(game, id) * 4 || read.includes(line)) return false;
+  if (!Number.isInteger(line) || line < 0 || line >= (tour ? milestones.length : unlocked(game, id)) * 4 || read.includes(line)) return false;
   if (line % 2 && !read.includes(line - 1)) return false;
   read.push(line);
   return true;
@@ -66,6 +67,10 @@ export function start(seed: string): Journey {
   };
 }
 
+// Gallery v1 saves used the Tavern names directly. Keep those historical
+// witnesses when a table predates opponent memory.
+const tavernNames = ["Nettle", "Borin", "Zahra", "Pip", "Grub", "Maud", "Orrin", "Rattle", "Vesper"];
+
 // Upgrade in memory. Persist through the usual save on the next real action.
 // Each name in a settled log identifies a passenger who was actually seated.
 export function resumeJourney(game: Journey) {
@@ -75,7 +80,7 @@ export function resumeJourney(game: Journey) {
     const observation = legacyActions(lines);
     if (!observation) continue;
     passengers.forEach((person, id) => {
-      if (lines.some(line => line.startsWith(shortName(id) + " · "))) {
+      if (lines.some(line => line.startsWith(shortName(id) + " · ") || line.startsWith(tavernNames[id] + " · "))) {
         remember(game.memories[id], observation, person.style.recall);
       }
     });

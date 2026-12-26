@@ -13,7 +13,7 @@ motion. The channel narrows on phones and
 widens in panoramic windows while the fish keep their proportions.
 
 ```sh
-npm install @screenjoy/fishtank@0.4.0
+npm install @screenjoy/fishtank@0.5.0
 ```
 
 ```js

@@ -47,8 +47,11 @@ export function ScenePage({ scene, query }: { scene: SceneDefinition; query: str
           (element as InstanceType<typeof api.PocketGolfElement>).startCourse(settings);
         }
         if (disposed) return;
-        mount.current?.append(element);
         setState({ loading: false, error: '' });
+        element.addEventListener('unavailable', () => {
+          if (!disposed) setState({ loading: false, error: player.title + ' could not render in this browser.' });
+        }, { once: true });
+        mount.current?.append(element);
       } catch (error) {
         element?.remove();
         if (!disposed) setState({ loading: false, error: error instanceof Error ? error.message : 'Scene could not load. Refresh to retry.' });

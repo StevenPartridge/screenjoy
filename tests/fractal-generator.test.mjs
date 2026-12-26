@@ -98,7 +98,7 @@ test("the static fallback draws the seeded family at both aspect ratios", () => 
     paintStill(
       {
         canvas: { width, height },
-        createImageData: () => ({ data: new Uint8ClampedArray(width * height * 4) }),
+        createImageData: () => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
         putImageData: ({ data }) => {
           pixels = data;
         },

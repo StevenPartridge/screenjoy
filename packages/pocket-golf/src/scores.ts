@@ -42,7 +42,6 @@ export class GolfScores {
   }
 }
 
-export const lifetimeScores = new GolfScores(() => globalThis.localStorage);
 export function holeResult(strokes: number, par: number) {
   const delta = strokes - par;
   const name = strokes === 1 ? 'Hole in one' : delta === -3 ? 'Albatross' : delta === -2 ? 'Eagle' :

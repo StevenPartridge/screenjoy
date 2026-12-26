@@ -7,7 +7,7 @@ faceted crystals, a circuit board or flowing contours.
 ## Install
 
 ```sh
-npm install @screenjoy/game-of-life@0.4.0
+npm install @screenjoy/game-of-life@0.5.0
 ```
 
 ```js

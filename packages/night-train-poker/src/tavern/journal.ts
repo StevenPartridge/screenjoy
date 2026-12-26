@@ -1,10 +1,9 @@
 import {chest,chestButton,ending} from "./quest.js";
 import {gifts} from "./keepsakes.js";
-import {tour,tourLink} from "./tour.js";
 import {icon,coins,thresholds} from "./art.js";
-import { tendencies as readPlayer } from "../../packages/night-train-poker/src/memory";
-import { categories, handName, score } from "../../packages/night-train-poker/src/cards";
-import { type Journey, logLines, signed, unlocked, type RecordBook } from "./journey.js";
+import { tendencies as readPlayer } from "../memory.js";
+import { categories, handName, score } from "../cards.js";
+import { type Journey, tavernText, logLines, signed, unlocked, type RecordBook } from "./journey.js";
 import { milestones, passengers } from "./passengers.js";
 import { card, escape, face } from "./table.js";
 
@@ -35,21 +34,21 @@ function history(game: Journey) {
   if (!game.hand.awards.length) logs.unshift({ number: game.number, result: "In play", net: 0, lines: logLines(game.hand) });
   return `<h2 id="heading">Hand history</h2><p>This deal and your last 30 results. The last number on each line shows your profit or loss in GP.</p>
     ${logs.map((l, i) => `<details ${!i ? "open" : ""}>
-      <summary>#${l.number} · ${escape(l.result)} ${l.result === "In play" ? "" : " · " + signed(l.net)+" GP"}</summary>
-      <ol>${l.lines.map(line => `<li>${escape(line)}</li>`).join("")}</ol></details>`).join("")}`;
+      <summary>#${l.number} · ${escape(tavernText(l.result))} ${l.result === "In play" ? "" : " · " + signed(l.net)+" GP"}</summary>
+      <ol>${l.lines.map(line => `<li>${escape(tavernText(line))}</li>`).join("")}</ol></details>`).join("")}`;
 }
 
-function people(game: Journey) {
+function people(game: Journey, tour: boolean, link?: string) {
   const read = game.regulars.reduce((n, r) => n + r.read.length, 0);
   return `<h2 id="heading">${tour ? "Story tour" : "Tavern regulars"}</h2>
     <p class="intro">At midnight the drowned bell rings thirteen times. Nine people in this room know why, and at least one of them is lying.</p>
     <p>${read} / ${passengers.length * milestones.length * 4} replies · ${game.regulars.filter(r => r.visits).length} of ${passengers.length} met</p>
     <p>${tour ? "Every conversation is open. This tour uses a separate save." : "Play together to unlock chapters. Every path stays open, even after a regular leaves."}
-      <a href="${tourLink()}">${tour?"Return to your table":"Tour all stories"}</a></p>
+      ${link ? `<a href="${link}">${tour ? "Return to your table" : "Tour all stories"}</a>` : ""}</p>
     ${chestButton(game)}<div class="roster">${passengers.map((person, id) => {
       const r = game.regulars[id];
       const aboard = game.hand.players.some(p => p.id === id);
-      const count = unlocked(game, id) * 4 - r.read.length;
+      const count = (tour ? milestones.length : unlocked(game, id)) * 4 - r.read.length;
       return `<button data-go="person-${id}" ${tour || r.visits ? "" : "disabled"}>
         ${face(id)}<span><strong>${person.name}</strong><small>${aboard ? "At the table" : r.visits ? r.hands + " hands" : "Yet to meet"}</small></span>
         <em>${count ? count + " new" : r.visits ? r.read.length + " / 20" : ""}</em></button>`;
@@ -99,9 +98,9 @@ function tableNotes(game:Journey,id:number){
       (seat.stay - 1) + " more hands planned after this one"}.</p>` : ""}
     ${tendencies(r)}<p>You beat ${p.name.split(" ")[0]} at ${r.beaten} of ${r.faced} shared showdowns.</p>`;
 }
-function person(game: Journey, id: number) {
+function person(game: Journey, id: number, tour: boolean) {
   const p = passengers[id], r = game.regulars[id];
-  const open = unlocked(game, id);
+  const open = (tour ? milestones.length : unlocked(game, id));
   return `<button class="backlink" data-go="people">‹ Regulars</button>
     <div class="bio">${face(id)}<div><h2 id="heading">${p.name}</h2><p>${p.job} · ${tour?"Story tour":r.visits+(r.visits===1?" visit":" visits")}</p>
       <div class="shortcuts"><button data-go="examine-${id}">Examine</button><button data-go="study-${id}">Table notes</button></div></div></div>
@@ -135,7 +134,7 @@ function topic(game: Journey, id: number, index: number, line?: number) {
 }
 
 const help = `<h2 id="heading">Texas Hold’em</h2>
-  <p>GP is play money. Your table saves in this browser. Pick up mid-hand or wait as long as you like.</p>
+  <p>GP is play money. There’s no time limit. Pick up mid-hand or wait as long as you like.</p>
   <h3>Win the pot</h3>
   <p>Make the best five-card hand from your two cards and five shared cards, or get everyone else to fold. You can use both, one or neither of your cards.</p>
   <p>The dealer button (D) moves clockwise. The next two seats post 1 and 2 GP. Heads up, the dealer posts 1. Play begins after the big blind, then left of the dealer after the flop.</p>
@@ -148,7 +147,7 @@ const help = `<h2 id="heading">Texas Hold’em</h2>
   <h3>At the Crooked Crown</h3>
   <p>Tap a portrait to talk or examine a regular. Right-click a portrait for shortcuts. Table notes show their read on you. They remember your bets across visits. Only cards shown at showdown can give a bluff away. A gold speech bubble means unread replies. Regulars stay for 20–30 hands or until broke. Fresh seats fill between deals. If you go broke, take another 200 GP. Your record stays.</p>`;
 
-export function journal(game: Journey, page: string) {
+export function journal(game: Journey, page: string, tour = false, link?: string) {
   const [section, ...args] = page.split("-");
   const [id, chapter, line] = args.map(Number);
   switch (section) {
@@ -162,8 +161,8 @@ export function journal(game: Journey, page: string) {
       <div class="bio">${face(id)}<div><h2 id="heading">${passengers[id].name}</h2><p>${passengers[id].job}</p></div></div>
       ${section==="study"?tableNotes(game,id):`<blockquote>${clues[id]}</blockquote>`}
       <button class="topic" data-go="${section==="study"?"examine":"study"}-${id}">${section==="study"?"Examine":"Table notes"}<em>›</em></button>`;
-    case "chest": return chest(game,id);
-    case "ending": return ending(game);
+    case "chest": return chest(game,id,tour);
+    case "ending": return ending(game,tour);
     case "purse": {
       const you=game.hand.players[0];
       return `<h2 id="heading">Your gold pouch</h2>
@@ -172,8 +171,8 @@ export function journal(game: Journey, page: string) {
         <p>Each heap shows the smallest bet that makes it appear. Slide your bet up or down to count out the gold.</p>
         <div class="guide">${thresholds.map((n,i)=>`<div class="${you.stack>=n && !(you.stack>=thresholds[i+1])?"current":""}">${coins(n)}${n} GP</div>`).join("")}</div>`;
     }
-    case "people": return people(game);
-    case "person": return person(game, id);
+    case "people": return people(game, tour, link);
+    case "person": return person(game, id, tour);
     case "topic": return topic(game, id, chapter, line);
     case "history": return history(game);
     case "stats": return stats(game);

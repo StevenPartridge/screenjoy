@@ -29,7 +29,7 @@ function startingCamera(heading = 0) {
 
 export class BrickMazeElement extends CanvasSaverElement {
   static observedAttributes = [
-    ...CanvasSaverElement.observedAttributes,
+    ...CanvasSaverElement.backgroundAttributes,
     "seed",
     "speed",
   ];
@@ -53,10 +53,12 @@ export class BrickMazeElement extends CanvasSaverElement {
     this.setAttribute("seed", String(seed ?? Math.floor(Math.random() * 99999)));
   }
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "1995"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.55, 0.8, 1, 1.2, 1.5]),
+      seed: randomSeed(random),
+      speed: pickRandom([0.55, 0.8, 1, 1.2, 1.5], random),
     };
   }
 
@@ -66,6 +68,11 @@ export class BrickMazeElement extends CanvasSaverElement {
     else this.setAttribute("speed", String(normalizeSpeed(value, 1, true)));
   }
   protected get animationStopped() { return this.speed === 0; }
+
+  // The raycaster writes ImageData directly, bypassing the 2D scale transform.
+  protected get canvasWidth() { return this.canvas.width; }
+  protected get canvasHeight() { return this.canvas.height; }
+  protected get coverPixelBudget() { return 1280 * 800; }
 
   protected get fullscreenPixelBudget() {
     return null;
@@ -84,7 +91,7 @@ export class BrickMazeElement extends CanvasSaverElement {
   }
 
   protected resetScene() {
-    const seed = seedFrom(this.getAttribute("seed") ?? "1995");
+    const seed = seedFrom(this.seed);
     this.random = createRandom(seed);
     // Dressing the opening must not advance the generator for the walk.
     const decor = createRandom(seed);

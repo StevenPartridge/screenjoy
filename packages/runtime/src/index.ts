@@ -34,15 +34,39 @@ export function createRandom(seed: number) {
 }
 
 /** Choose setup values once, outside the seeded simulation. */
-export function pickRandom<T>(options: readonly T[]): T {
-  return options[Math.floor(Math.random() * options.length)];
+export function pickRandom<T>(options: readonly T[], random = Math.random): T {
+  return options[Math.floor(random() * options.length)];
 }
 
-export function randomSeed() {
-  return String(Math.floor(Math.random() * 1_000_000));
+export function randomSeed(random = Math.random) {
+  return String(Math.floor(random() * 1_000_000));
 }
+
+/** Synchronous cache. Throw on a failed operation. Hosts own asynchronous replication. */
+export interface GameStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  messages?: { progress?: string; rating?: string; rounds?: string };
+}
+
+// Delay even the property access so blocked storage and SSR imports are safe.
+export const browserStorage: GameStorage = {
+  getItem: key => globalThis.localStorage.getItem(key),
+  setItem: (key, value) => globalThis.localStorage.setItem(key, value),
+  removeItem: key => globalThis.localStorage.removeItem(key),
+  messages: {
+    progress: "Progress saved in this browser",
+    rating: "Rating saved in this browser",
+    rounds: "Saved in this browser",
+  },
+};
+
+export type SceneSettings = Record<string, string | number | boolean | null | undefined>;
 
 export type CanvasSizeOptions = {
+  fit?: "preview" | "cover";
+  pixelBudget?: number;
   width: number;
   height: number;
   resolutionScale: number;
@@ -60,6 +84,8 @@ export function resolveCanvasSize({
   maxHeight,
   devicePixelRatio,
   fullscreenPixelBudget = null,
+  fit = "preview",
+  pixelBudget = 1600 * 1000,
 }: CanvasSizeOptions) {
   const aspect =
     rectWidth > 0 && rectHeight > 0 ? rectWidth / rectHeight : 1.6;
@@ -78,6 +104,12 @@ export function resolveCanvasSize({
     layoutHeight = Math.max(64, Math.round(layoutWidth / aspect));
   }
 
+  if (fit === "cover" && rectWidth > 0 && rectHeight > 0) {
+    layoutWidth = Math.max(1, Math.round(rectWidth));
+    layoutHeight = Math.max(1, Math.round(rectHeight));
+    fullscreenPixelBudget = pixelBudget;
+  }
+
   let renderWidth = layoutWidth;
   let renderHeight = layoutHeight;
 
@@ -91,8 +123,8 @@ export function resolveCanvasSize({
       const budgetScale = Math.sqrt(
         fullscreenPixelBudget / requestedPixels,
       );
-      renderWidth = Math.max(1, Math.round(renderWidth * budgetScale));
-      renderHeight = Math.max(1, Math.round(renderHeight * budgetScale));
+      renderWidth = Math.max(1, Math.min(fullscreenPixelBudget, Math.floor(renderWidth * budgetScale)));
+      renderHeight = Math.max(1, Math.min(Math.floor(fullscreenPixelBudget / renderWidth), Math.floor(renderHeight * budgetScale)));
     }
   }
 
@@ -101,6 +133,8 @@ export function resolveCanvasSize({
 
 export abstract class SaverElement extends HTMLElementBase {
   static observedAttributes = ["fps", "paused", "motion", "keepalive", "fullscreen"];
+  static backgroundAttributes = [...SaverElement.observedAttributes, "fit", "pixel-budget", "pixel-ratio"];
+  static gpuAttributes = [...SaverElement.backgroundAttributes, "power-preference"];
 
   protected readonly canvas: HTMLCanvasElement;
 
@@ -111,6 +145,10 @@ export abstract class SaverElement extends HTMLElementBase {
   private lastFrame = 0;
   private nextPaint = 0;
   private active = false;
+  private failed = false;
+  protected canvasError?: unknown;
+  private provider?: GameStorage;
+  private storageLocked = false;
   private randomized = false;
   private visible = true;
   private animationSettled = false;
@@ -131,6 +169,8 @@ export abstract class SaverElement extends HTMLElementBase {
         background: #050505;
       }
 
+      :host([fit="cover"]) { min-width: 0; min-height: 0; }
+      :host([fit="cover"]) canvas { object-fit: cover; image-rendering: auto !important; }
       canvas {
         display: block;
         width: 100%;
@@ -146,14 +186,28 @@ export abstract class SaverElement extends HTMLElementBase {
 
   connectedCallback() {
     if (this.active) return;
+    // Replay properties assigned to an unresolved custom element before its upgrade.
+    for (const key of ["storage", "snapshot", "settings", "randomize", "seed"]) {
+      if (Object.hasOwn(this, key) && key in Object.getPrototypeOf(this)) {
+        const value = Reflect.get(this, key);
+        Reflect.deleteProperty(this, key);
+        Reflect.set(this, key, value);
+      }
+    }
+    this.storageLocked = true;
+    this.failed = false;
     // Resolve setup before any drawing, save lookup or seeded initialization.
     if (this.randomize) this.fillMissingSettings();
     this.active = true;
     if (!this.hasAttribute("aria-hidden")) this.setAttribute("aria-hidden", "true");
 
+    if (this.canvasError) return this.unavailable(this.canvasError);
     this.elementDidConnect();
+    if (this.failed || !this.active) return;
     this.resetScene();
+    if (this.failed || !this.active) return;
     this.resizeObserver = new ResizeObserver(() => {
+      if (!this.active || this.failed) return;
       this.resizeCanvas();
       this.drawNow();
     });
@@ -189,7 +243,7 @@ export abstract class SaverElement extends HTMLElementBase {
       this.handleFullscreenChange,
     );
     this.stopAnimation();
-    this.elementDidDisconnect();
+    if (!this.canvasError) this.elementDidDisconnect();
     this.canvas.width = 1;
     this.canvas.height = 1;
   }
@@ -199,11 +253,75 @@ export abstract class SaverElement extends HTMLElementBase {
     previousValue: string | null,
     nextValue: string | null,
   ) {
-    if (!this.active || previousValue === nextValue) return;
-    if (name === "fullscreen") this.resizeCanvas();
+    if (!this.active || this.failed || previousValue === nextValue) return;
+    if (["fullscreen", "fit", "pixel-budget", "pixel-ratio"].includes(name)) this.resizeCanvas();
     this.attributeDidChange(name, previousValue, nextValue);
     this.drawNow();
     this.syncAnimation();
+  }
+
+  /** Assign before first connection. Remount with a new element to change accounts. */
+  get storage(): GameStorage { return this.provider ?? browserStorage; }
+  set storage(value: GameStorage | undefined) {
+    if (this.storageLocked && value !== this.provider) throw new Error("Set storage before connecting the game.");
+    this.provider = value;
+  }
+
+  protected get defaultSeed() { return ""; }
+  get seed(): string { return this.getAttribute("seed") ?? this.defaultSeed; }
+  set seed(value: string | number | null | undefined) {
+    if (value == null) this.removeAttribute("seed");
+    else this.setAttribute("seed", String(value));
+  }
+
+  /** Only scene attributes. Never copy identity, style, handlers, or a storage provider. */
+  get settings(): Record<string, string> {
+    const values: Record<string, string> = {};
+    for (const name of (this.constructor as typeof SaverElement).observedAttributes) {
+      const value = this.getAttribute(name);
+      if (value !== null) values[name] = value;
+    }
+    return values;
+  }
+  set settings(options: SceneSettings) {
+    for (const name of (this.constructor as typeof SaverElement).observedAttributes) {
+      if (!Object.hasOwn(options, name)) continue;
+      const value = options[name];
+      if (value == null || value === false) this.removeAttribute(name);
+      else this.setAttribute(name, value === true ? "" : String(value));
+    }
+    if (Object.hasOwn(options, "randomize")) {
+      this.randomize = options.randomize != null && options.randomize !== false && options.randomize !== "false";
+    }
+  }
+
+  get fit(): "preview" | "cover" { return this.getAttribute("fit") === "cover" ? "cover" : "preview"; }
+  set fit(value: "preview" | "cover") { this.setAttribute("fit", value); }
+
+  protected get coverPixelBudget() { return 1600 * 1000; }
+  get pixelBudget() {
+    const pixels = Number(this.getAttribute("pixel-budget"));
+    return Number.isSafeInteger(pixels) && pixels > 0 ? pixels : this.coverPixelBudget;
+  }
+  set pixelBudget(value: number) { this.setAttribute("pixel-budget", String(value)); }
+
+  get pixelRatio() {
+    const ratio = Number(this.getAttribute("pixel-ratio"));
+    return clamp(ratio > 0 ? ratio : window.devicePixelRatio || 1, 1, 2);
+  }
+  set pixelRatio(value: number) { this.setAttribute("pixel-ratio", String(value)); }
+
+  get powerPreference(): WebGLPowerPreference {
+    const value = this.getAttribute("power-preference");
+    return value === "low-power" || value === "default" ? value : "high-performance";
+  }
+  set powerPreference(value: WebGLPowerPreference) { this.setAttribute("power-preference", value); }
+
+  protected unavailable(error: unknown) {
+    if (this.failed || !this.active) return;
+    this.failed = true;
+    this.stopAnimation();
+    this.dispatchEvent(new CustomEvent("unavailable", { detail: error, bubbles: true, composed: true }));
   }
 
   /** A setup option. The chosen attributes remain readable and editable. */
@@ -213,14 +331,16 @@ export abstract class SaverElement extends HTMLElementBase {
     if (this.active && this.randomize) this.fillMissingSettings();
   }
 
-  protected randomSettings(): Record<string, string | number> {
+  protected randomSettings(_random: () => number): Record<string, string | number> {
     return {};
   }
 
   private fillMissingSettings() {
     if (this.randomized) return;
     this.randomized = true;
-    for (const [name, value] of Object.entries(this.randomSettings())) {
+    const seed = this.getAttribute("seed");
+    const random = seed === null ? Math.random : createRandom(seedFrom("settings/" + seed));
+    for (const [name, value] of Object.entries(this.randomSettings(random))) {
       if (!this.hasAttribute(name)) this.setAttribute(name, String(value));
     }
   }
@@ -340,7 +460,7 @@ export abstract class SaverElement extends HTMLElementBase {
     const reduceMotion =
       this.motionQuery?.matches && this.getAttribute("motion") !== "allow";
     return (
-      this.active &&
+      this.active && !this.failed &&
       (this.keepalive || this.visible) &&
       !this.animationSettled &&
       (this.keepalive || document.visibilityState !== "hidden") &&
@@ -386,7 +506,9 @@ export abstract class SaverElement extends HTMLElementBase {
       resolutionScale: this.resolutionScale,
       maxWidth: this.maxCanvasWidth,
       maxHeight: this.maxCanvasHeight,
-      devicePixelRatio: window.devicePixelRatio,
+      devicePixelRatio: this.pixelRatio,
+      fit: this.fit,
+      pixelBudget: this.pixelBudget,
       fullscreenPixelBudget: this.isInFullscreen
         ? this.fullscreenPixelBudget
         : null,
@@ -410,7 +532,12 @@ export abstract class SaverElement extends HTMLElementBase {
   }
 
   private drawNow() {
-    this.drawFrame();
+    if (this.failed) return;
+    try { this.drawFrame(); }
+    catch (error) {
+      if (this.fit !== "cover" || !this.active) throw error;
+      this.unavailable(error);
+    }
   }
 
   private tick = (time: number) => {
@@ -461,15 +588,16 @@ export abstract class SaverElement extends HTMLElementBase {
 }
 
 export abstract class CanvasSaverElement extends SaverElement {
-  protected readonly context: CanvasRenderingContext2D;
+  protected readonly context!: CanvasRenderingContext2D;
 
   constructor() {
     super();
-    const context = this.canvas.getContext("2d", { alpha: false });
-    if (!context) {
-      throw new Error("This screensaver requires a 2D canvas context.");
-    }
-    this.context = context;
+    // Report initialization failures on connection, after hosts can attach listeners.
+    try {
+      const context = this.canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("This screensaver requires a 2D canvas context.");
+      this.context = context;
+    } catch (error) { this.canvasError = error; }
   }
 
   protected get canvasWidth() {

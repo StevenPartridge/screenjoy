@@ -84,6 +84,7 @@ function LiveScene({
         "data-archive-game": name === "quest" || name === "ski" ? name : undefined,
         "aria-label": player.title,
         "aria-hidden": false,
+        onunavailable: () => setError(true),
         onseedchange: (event: CustomEvent<{ seed: number }>) => onSeed(String(event.detail.seed)),
       })}
       <p className="loading screen-message" role="status">

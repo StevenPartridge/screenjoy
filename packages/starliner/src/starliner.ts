@@ -11,7 +11,7 @@ import { buildExterior, drawExterior, drawRunningLights, type ExteriorModel } fr
 export type { FlightMode } from "./scene.js";
 
 export class StarlinerElement extends CanvasSaverElement {
-  static observedAttributes = [...CanvasSaverElement.observedAttributes, "seed", "speed", "mode"];
+  static observedAttributes = [...CanvasSaverElement.backgroundAttributes, "seed", "speed", "mode"];
   private scene: Scene = createScene("2026");
   private distance = 0;
   private elapsed = 0;
@@ -23,11 +23,13 @@ export class StarlinerElement extends CanvasSaverElement {
   private lights?: ReturnType<typeof buildLights>;
   private exteriorModel: ExteriorModel = [];
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "2026"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.5, 0.7, 0.9, 1, 1.25]),
-      mode: pickRandom(["cruise", "ftl"]),
+      seed: randomSeed(random),
+      speed: pickRandom([0.5, 0.7, 0.9, 1, 1.25], random),
+      mode: pickRandom(["cruise", "ftl"], random),
     };
   }
 
@@ -51,7 +53,7 @@ export class StarlinerElement extends CanvasSaverElement {
   protected get maxCanvasWidth() { return 1600; }
   protected get maxCanvasHeight() { return 1100; }
   protected resetScene() {
-    this.scene = createScene(this.getAttribute("seed") ?? "2026");
+    this.scene = createScene(this.seed);
     this.exteriorModel = buildExterior(this.scene);
     this.distance = 0;
     this.elapsed = 0;

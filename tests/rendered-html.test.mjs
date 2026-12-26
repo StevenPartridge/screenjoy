@@ -182,7 +182,7 @@ test("every gallery selection has a stable server-rendered URL and usable window
     assert.match(html, /Copy source URL/);
     const slug = packageByTag[tag] ?? tag;
     assert.ok(html.includes("Copy embed"));
-    const packageVersion = name === "poker" ? "0.3.0" : "0.4.0";
+    const packageVersion = name === "poker" ? "0.3.0" : "0.5.0";
     assert.ok(html.includes(`npm install @screenjoy/${slug}@${packageVersion}`));
     assert.ok(html.includes(`import &quot;@screenjoy/${slug}&quot;`));
     const navigation = html.match(/<nav [^>]*aria-label="Choose a scene"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
@@ -200,16 +200,16 @@ test("every gallery selection has a stable server-rendered URL and usable window
 test("shared gallery links update the live scene, installation example, and source fields", async () => {
   const quest = await (await render("/?saver=quest&seed=872&speed=0.5")).text();
   assert.match(quest, /<atlas-quest[^>]*seed="872"[^>]*speed="0.50"/);
-  assert.match(quest, /scene\/atlas-quest\?release=0\.4\.0&amp;seed=872&amp;speed=0.5/);
+  assert.match(quest, /scene\/atlas-quest\?release=0\.5\.0&amp;seed=872&amp;speed=0.5/);
   assert.match(quest, /No time limit/);
-  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.4\.0/);
+  assert.match(quest, /npm install @screenjoy\/atlas-quest@0\.5\.0/);
   const defaultMaze = await (await render("/?saver=maze")).text();
   assert.match(defaultMaze, /<brick-maze[^>]*seed="1995"[^>]*speed="1.00"/);
-  assert.match(defaultMaze, /scene\/brick-maze\?release=0\.4\.0&amp;seed=1995&amp;speed=1&amp;/);
+  assert.match(defaultMaze, /scene\/brick-maze\?release=0\.5\.0&amp;seed=1995&amp;speed=1&amp;/);
   const maze = await (await render("/?saver=maze&seed=55&speed=-2.5")).text();
   assert.match(maze, /<brick-maze[^>]*seed="55"[^>]*speed="-2.50"/);
   assert.match(maze, /speed=&quot;-2.5&quot;/);
-  assert.match(maze, /scene\/brick-maze\?release=0\.4\.0&amp;seed=55&amp;speed=-2.5/);
+  assert.match(maze, /scene\/brick-maze\?release=0\.5\.0&amp;seed=55&amp;speed=-2.5/);
   const rain = await (await render("/?saver=rain&release=0.3.0&density=1.55&speed=0")).text();
   assert.match(rain, /<code-rain[^>]*density="1.55"[^>]*paused=""/);
   assert.match(rain, /aria-label="Resume scene"/);

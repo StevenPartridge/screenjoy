@@ -1,5 +1,6 @@
 import { pickRandom, randomSeed, normalizeSpeed, CanvasSaverElement, clamp, createRandom, seedFrom } from "@screenjoy/runtime";
 
+import { recordKey, parseRecord } from "./saves.js";
 import { gondolas, panorama, piste, rush, Slope } from "./alpine.js";
 import { hud, results } from "./hud.js";
 import { gold, line, noise, oval, poly } from "./paint.js";
@@ -107,11 +108,13 @@ export class DownhillSkiElement extends CanvasSaverElement {
     this.canvas.style.touchAction = "none";
   }
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "1991"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.8, 0.9, 1, 1.1, 1.2]),
-      mode: pickRandom(MODES),
+      seed: randomSeed(random),
+      speed: pickRandom([0.8, 0.9, 1, 1.1, 1.2], random),
+      mode: pickRandom(MODES, random),
     };
   }
 
@@ -206,7 +209,7 @@ export class DownhillSkiElement extends CanvasSaverElement {
   }
 
   protected resetScene() {
-    this.random = createRandom(seedFrom(`${this.getAttribute("seed") ?? "1991"}:${this.mode}`));
+    this.random = createRandom(seedFrom(`${this.seed}:${this.mode}`));
     this.obstacles = [];
     this.woods = [];
     this.keys.clear();
@@ -264,16 +267,14 @@ export class DownhillSkiElement extends CanvasSaverElement {
 
   private updateBest(score: number) {
     const mode = this.mode;
-    const key = `screenjoy:powder-run:${mode}`;
+    const key = recordKey(mode);
     const records = this.sessionBests ??= new Map();
     this.best = Math.max(records.get(mode) ?? 0, score);
     try {
       // A second tab can raise the record while this run is in progress.
-      const raw = localStorage.getItem(key);
-      const stored = raw && /^\d+$/.test(raw) ? Number(raw) : 0;
-      const previous = Number.isSafeInteger(stored) ? stored : 0;
+      const previous = parseRecord(this.storage.getItem(key)) ?? 0;
       this.best = Math.max(this.best, previous);
-      if (score > previous) localStorage.setItem(key, String(this.best));
+      if (score > previous) this.storage.setItem(key, String(this.best));
     } catch {
       // The element keeps its records across restarts even if storage is blocked.
     }

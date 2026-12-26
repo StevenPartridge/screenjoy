@@ -1,29 +1,42 @@
+import { browserStorage, type GameStorage } from "@screenjoy/runtime";
 import type { Question } from "./questions.js";
 
-const key = "screenjoy.atlas-quest.feedback.v1";
+export const FEEDBACK_KEY = "screenjoy.atlas-quest.feedback.v1";
 export type Rating = "up" | "down";
-type Vote = {
+export type Vote = {
   id: string; prompt: string; answer: string | null; category: string; family: string | null;
   rating: Rating; seed: string; index: number; legacy?: number; ratedAt: string;
 };
 
-function parse(raw: string | null) {
+function parse(raw: string | null, strict: boolean) {
   const votes = new Map<string, Vote>();
   try {
     const data = JSON.parse(raw ?? "[]");
-    if (Array.isArray(data)) for (const item of data) {
+    if (!Array.isArray(data)) return null;
+    for (const item of data) {
       if (typeof item?.id !== "string" || !/^(card|puzzle):./.test(item.id) ||
           typeof item.prompt !== "string" || !(item.answer === null || typeof item.answer === "string") || typeof item.category !== "string" ||
           !(item.family === null || typeof item.family === "string") || !["up", "down"].includes(item.rating) ||
           typeof item.seed !== "string" || !Number.isSafeInteger(item.index) || item.index < 0 ||
-          typeof item.ratedAt !== "string" || !Number.isFinite(Date.parse(item.ratedAt))) continue;
+          typeof item.ratedAt !== "string" || !Number.isFinite(Date.parse(item.ratedAt)) ||
+          (item.legacy !== undefined && (!Number.isSafeInteger(item.legacy) || item.legacy < 0 || item.legacy > item.index))) {
+        if (strict) return null;
+        continue;
+      }
+      if (strict && votes.has(item.id)) return null;
       votes.set(item.id, item);
     }
-  } catch { /* Ignore unreadable data without interrupting play. */ }
-  return votes;
+    return votes;
+  } catch { return null; }
+}
+
+export function parseRatings(raw: string) {
+  const votes = parse(raw, true);
+  return votes && [...votes.values()];
 }
 
 export class Feedback {
+  constructor(private storage: GameStorage = browserStorage) {}
   private votes = new Map<string, Vote>();
   private saved = true;
 
@@ -31,7 +44,7 @@ export class Feedback {
   // blocked, keep the live collection available for editing and download.
   private read() {
     if (!this.saved) return;
-    try { this.votes = parse(localStorage.getItem(key)); }
+    try { this.votes = parse(this.storage.getItem(FEEDBACK_KEY), false) ?? new Map(); }
     catch { this.saved = false; }
   }
 
@@ -41,7 +54,7 @@ export class Feedback {
 
   private save(id: string) {
     if (this.saved) {
-      try { localStorage.setItem(key, JSON.stringify([...this.votes.values()])); }
+      try { this.storage.setItem(FEEDBACK_KEY, JSON.stringify([...this.votes.values()])); }
       catch { this.saved = false; }
     }
     return this.status(id);

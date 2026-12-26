@@ -128,7 +128,7 @@ function lerpAngle(from: number, to: number, amount: number) {
 }
 
 export class FishTankElement extends SaverElement {
-  static observedAttributes = [...SaverElement.observedAttributes, "seed", "speed", "population"];
+  static observedAttributes = [...SaverElement.gpuAttributes, "seed", "speed", "population"];
 
   private renderer?: WebGLRenderer;
   private scene?: Scene;
@@ -149,11 +149,13 @@ export class FishTankElement extends SaverElement {
   private elapsed = 0;
   private sceneGeneration = 0;
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "728"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.5, 0.65, 0.8, 1, 1.15]),
-      population: pickRandom([5, 7, 9, 11, 14, 17]),
+      seed: randomSeed(random),
+      speed: pickRandom([0.5, 0.65, 0.8, 1, 1.15], random),
+      population: pickRandom([5, 7, 9, 11, 14, 17], random),
     };
   }
 
@@ -200,8 +202,12 @@ export class FishTankElement extends SaverElement {
     return 800;
   }
 
+  private contextLost = (event: Event) => this.unavailable(event);
+
   protected elementDidConnect() {
-    this.initializeRenderer();
+    try { this.initializeRenderer(); }
+    catch (error) { return this.unavailable(error); }
+    this.canvas.addEventListener("webglcontextlost", this.contextLost);
     this.canvas.addEventListener("pointerdown", this.handlePointerDown);
   }
 
@@ -210,7 +216,7 @@ export class FishTankElement extends SaverElement {
 
     this.sceneGeneration += 1;
     this.disposeScene();
-    this.random = createRandom(seedFrom(this.getAttribute("seed") ?? "728"));
+    this.random = createRandom(seedFrom(this.seed));
     this.elapsed = 0;
     this.fish = [];
     this.stock = undefined;
@@ -272,6 +278,7 @@ export class FishTankElement extends SaverElement {
   }
 
   protected elementDidDisconnect() {
+    this.canvas.removeEventListener("webglcontextlost", this.contextLost);
     this.sceneGeneration += 1;
     this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
     this.disposeScene();
@@ -306,7 +313,8 @@ export class FishTankElement extends SaverElement {
 
   protected drawFrame() {
     if (!this.renderer || !this.scene || !this.camera) return;
-    this.renderer.render(this.scene, this.camera);
+    try { this.renderer.render(this.scene, this.camera); }
+    catch (error) { this.unavailable(error); }
   }
 
   private initializeRenderer() {
@@ -316,7 +324,7 @@ export class FishTankElement extends SaverElement {
       canvas: this.canvas,
       antialias: true,
       alpha: false,
-      powerPreference: "high-performance",
+      powerPreference: this.powerPreference,
     });
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -495,6 +503,8 @@ export class FishTankElement extends SaverElement {
         populate();
       })
       .catch((error: unknown) => {
+        if (this.sceneGeneration !== generation) return;
+        this.unavailable(error);
         this.dispatchEvent(
           new CustomEvent("fish-model-error", {
             detail: error,
@@ -504,7 +514,7 @@ export class FishTankElement extends SaverElement {
   }
 
   private createFish(index: number): Fish {
-    this.stock ??= stockTank(this.getAttribute("seed") ?? "728", this.population);
+    this.stock ??= stockTank(this.seed, this.population);
     const entry = this.stock[index];
     const { type: archetype, direction, school } = entry;
     const position = entry.position.clone();

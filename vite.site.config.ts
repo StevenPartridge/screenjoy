@@ -4,11 +4,11 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
-const currentSlugs = catalog[currentRelease].filter(slug => slug !== "night-train-poker");
+const currentSlugs = catalog[currentRelease];
 export default defineConfig({
   root: fileURLToPath(new URL("./site", import.meta.url)),
   publicDir: fileURLToPath(new URL("./public", import.meta.url)),
-  // Build 0.4.0 from the source being packed. The original Train edition
+  // Build the current release from the source being packed. The original Train edition
   // stays pinned to its first published package and matching runtime.
   plugins: [
     react(),

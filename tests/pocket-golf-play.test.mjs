@@ -14,7 +14,11 @@ function game(index = 0, review = false) {
   const hole = generateHole({ seed: 'greenskeeper', index });
   const element = Object.create(PocketGolfElement.prototype);
   const events = [];
-  Object.assign(element, { hole, ball: { ...hole.tee }, target: aimAt(hole.tee, hole.cup, hole), strokes: 0,
+  Object.assign(element, {
+    lifetimeScores: new GolfScores(() => element.storage),
+    progress: new GolfProgress(() => element.storage),
+    bestRounds: new BestRounds(() => element.storage),
+    hole, ball: { ...hole.tee }, target: aimAt(hole.tee, hole.cup, hole), strokes: 0,
     total: 0, holes: 0, phase: 'aim', green: false, result: '', elapsed: 0, initialized: true,
     events, dispatchEvent(event) { events.push(event); }, cancelInput() {}, syncUI() {}, requestDraw() {}, setAnimationSettled() {},
     getAttribute() { return null; }, hasAttribute(name) { return name === 'review' && review; } });

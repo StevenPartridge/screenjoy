@@ -9,7 +9,7 @@ function sculpture(mode = "classic", seed = "95", density = 1) {
   const attributes = new Map(Object.entries({ mode, seed, density: String(density) }));
   pipes.getAttribute = (key) => attributes.get(key) ?? null;
   pipes.setAttribute = (key, value) => attributes.set(key, String(value));
-  pipes.canvas = { width: 640, height: 360, style: {} };
+  pipes.canvas = { removeEventListener() {}, width: 640, height: 360, style: {} };
   pipes.initializeSculpture();
   pipes.resetScene();
   return pipes;

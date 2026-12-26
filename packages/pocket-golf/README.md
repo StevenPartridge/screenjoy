@@ -7,7 +7,7 @@ Watch the windmill at Honeyhill, falling blossoms at Petal Falls, chalet smoke a
 ## Install and embed
 
 ```sh
-npm install @screenjoy/pocket-golf@0.4.0
+npm install @screenjoy/pocket-golf@0.5.0
 ```
 
 ```js
@@ -109,3 +109,15 @@ when offscreen or the document is hidden. `motion="allow"` explicitly overrides
 reduced motion; leave it unset by default.
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
+
+## Optional host storage
+
+Set `game.storage` before insertion to supply synchronous `getItem`,
+`setItem` and `removeItem` methods. Throw on failure. Omit this property for
+browser storage. The host handles network confirmation and synchronization.
+
+The same provider handles progress, lifetime totals and best rounds.
+Import `PROGRESS_STORAGE_KEY`, `SCORE_STORAGE_KEY`, `BEST_ROUNDS_KEY`,
+`parseProgress`, `parseTotals`, `parseRound`, `roundFinished` and
+`settingsFromAddress` from `@screenjoy/pocket-golf/saves`. Check each
+card in the JSON array of best rounds with `parseRound` and `roundFinished`.

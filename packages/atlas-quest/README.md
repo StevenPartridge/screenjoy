@@ -8,7 +8,7 @@ reveals an explanation. Choose **Pass through** when you’re ready to walk on.
 Use a bundler such as Vite to resolve the package import.
 
 ```sh
-npm install @screenjoy/atlas-quest@0.4.0
+npm install @screenjoy/atlas-quest@0.5.0
 ```
 
 ```js
@@ -87,3 +87,14 @@ retains a bounded canvas resolution in fullscreen while the controls and
 text scale with the element.
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
+
+## Optional host storage
+
+Set `game.storage` before insertion to supply synchronous `getItem`,
+`setItem` and `removeItem` methods. Throw on failure. Omit this property for
+browser storage. The host handles network confirmation and synchronization.
+
+This covers both gate bookmarks and ratings. Import `bookmarkKey`,
+`legacyBookmarkKey`, `parseBookmark`, `FEEDBACK_KEY` and `parseRatings` from
+`@screenjoy/atlas-quest/saves`. For a reproducible question, import
+`question` from `@screenjoy/atlas-quest/questions`.

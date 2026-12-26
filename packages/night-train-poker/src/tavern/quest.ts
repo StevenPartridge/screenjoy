@@ -1,12 +1,11 @@
 import {gifts} from "./keepsakes.js";
 import {type Journey,shortName} from "./journey.js";
 import {passengers} from "./passengers.js";
-import {tour} from "./tour.js";
 import {icon} from "./art.js";
 
 const collected=(game:Journey)=>game.regulars.filter(r=>r.read.length===20).length;
 export const chestButton=(game:Journey)=>`<button data-go="chest" class="topic chest-link">${icon("pouch")} Keepsakes <em>${collected(game)} / 9 ›</em></button>`;
-export function chest(game:Journey,id?:number){
+export function chest(game:Journey,id?:number,tour=false){
  const n=collected(game);
  const selected=(id!==undefined&&(tour||game.regulars[id].read.length===20))?id:undefined;
  return `<button class="backlink" data-go="people">‹ Regulars</button>
@@ -24,7 +23,7 @@ export function chest(game:Journey,id?:number){
     ${n===9||tour?`<button class="topic" data-go="ending">${n===9?"Ring the bell":"Preview the ending"}<em>›</em></button>`:""}`;
 }
 
-export function ending(game:Journey){
+export function ending(game:Journey,tour=false){
  if(!tour&&collected(game)<9)return chest(game);
  return `<button class="backlink" data-go="chest">‹ Keepsakes</button>
   <div class="ending">${icon("crown")}<h2 id="heading">A seat by the window</h2>

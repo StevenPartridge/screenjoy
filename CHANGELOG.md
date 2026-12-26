@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 — 2026-12-25
+
+- All eleven scenes accept a `seed` property. With `randomize` an explicit
+  seed also repeats omitted settings. Copy `scene.settings` to replay a setup.
+- Games accept an optional synchronous `storage` provider before connection.
+  Quest, Ski and Golf expose save readers and keys through `/saves`. Quest
+  also exports its seeded question helper through `/questions`.
+- Seven backgrounds support `fit="cover"`, a pixel budget and a pixel ratio.
+  WebGL scenes accept a power preference and emit `unavailable` on failure.
+  Fractals can animate in a worker during WebGL loss and return on restoration.
+- Night Train Poker includes The Crooked Crown through `/tavern`. Both editions
+  support host snapshots and `poker-action`. The DOM-free `/engine` entry
+  validates turns and resumes v1 tables. The gallery uses the packaged Tavern.
+  Existing 0.4.0 Tavern URLs and save slots continue to work.
+- The gallery keeps 0.4.0 players alongside 0.5.0. Clearing saved data
+  now includes archived Ski, Quest and Golf records from 0.3.0 and 0.4.0.
+
 ## 0.4.0 — 2026-12-25
 
 - Code Rain replaces the pool and splashes with edge-to-edge code. Choose

@@ -1,9 +1,8 @@
-import { bestFive, code, describe, handName, ranks, score } from "../../packages/night-train-poker/src/cards";
-import { buyIn, options, pot, showdown, street, type Hand } from "./holdem.js";
-import { type Journey, leaving, result, shortName, signed, unlocked, winningHand } from "./journey.js";
+import { bestFive, code, describe, handName, ranks, score } from "../cards.js";
+import { buyIn, options, pot, showdown, street, type Hand } from "../holdem.js";
+import { type Journey, tavernText, leaving, result, shortName, signed, unlocked, winningHand } from "./journey.js";
 import { passengers } from "./passengers.js";
 import {icon,coins,pip} from "./art.js";
-import {tour} from "./tour.js";
 
 export const escape = (value:string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 export const face = (id:number) => `<span aria-hidden="true" class="face" style="background-position:${id%3*50}% ${Math.floor(id/3)*50}%"></span>`;
@@ -16,9 +15,9 @@ export function card(c:number,lit=false) {
    ${corner}<i>${pip(suit)}</i>${corner}</span>`;
 }
 
-function guest(game:Journey,i:number,best:number[]){
+function guest(game:Journey,i:number,best:number[],tour:boolean){
  const h=game.hand, p=h.players[i], {id,folded}=p;
- const fresh=unlocked(game,id)*4>game.regulars[id].read.length;
+ const fresh=(tour?5:unlocked(game,id))*4>game.regulars[id].read.length;
  const won=h.awards.some(a=>a.winners.includes(i));
  const shown=!folded&&showdown(h);
  const status=h.actor===i?"Thinking…":won?"Winner":folded?"Folded":
@@ -32,7 +31,7 @@ function guest(game:Journey,i:number,best:number[]){
         '<i class="back"></i><i class="back"></i>'}</span>`}
     </span>
     <span class="plaque"><strong>${shortName(id)}<span>${passengers[id].name.slice(shortName(id).length)}</span></strong><span>${coins(p.stack)}${p.stack} GP</span></span>
-    <span class="action">${escape(status)}</span>
+    <span class="action">${escape(tavernText(status))}</span>
   </button>`;
 }
 function status(game: Journey) {
@@ -40,13 +39,13 @@ function status(game: Journey) {
   if (h.awards.length) {
     const net = game.recent[0].net;
     const rank = winningHand(h);
-    return `<button data-go="history" class="summary"><strong>${result(h)}</strong><span>${rank} · You ${signed(net)} GP</span></button>`;
+    return `<button data-go="history" class="summary"><strong>${tavernText(result(h))} GP</strong><span>${rank} · You ${signed(net)} GP</span></button>`;
   }
   if (h.actor < 0) return "Dealing…";
   if (h.actor) return shortName(h.players[h.actor].id) + " to act";
   const previous = h.log.at(-1)!;
   const text = previous.seat > 0 ? shortName(h.players[previous.seat].id) + " · " + previous.text : street(h);
-  return `<div class="summary"><strong>Your turn</strong><span>${escape(text)}</span></div>`;
+  return `<div class="summary"><strong>Your turn</strong><span>${escape(tavernText(text))}</span></div>`;
 }
 
 function actions(game: Journey) {
@@ -81,11 +80,11 @@ function aside(game: Journey) {
     const i = h.awards[0].winners[0] || 1;
     const id = h.players[i].id;
     if (game.number % 4 === 1) return shortName(id) + " · “" + (h.awards[0].winners[0] ? passengers[id].win : passengers[id].loss) + "”";
-  } else if (!h.board.length && news.length) return news.join(" · ");
+  } else if (!h.board.length && news.length) return tavernText(news.join(" · "));
   return "";
 }
 
-export function table(game: Journey, warning: string, sound=false) {
+export function table(game: Journey, warning: string, sound=false, tour=false) {
  const h=game.hand, you=h.players[0], winner=h.players[h.awards[0]?.winners[0]];
  const best=showdown(h)?bestFive([...winner.hole,...h.board]):[];
  const message=aside(game);
@@ -103,7 +102,7 @@ export function table(game: Journey, warning: string, sound=false) {
     </nav>
     </header>
     <div class="field">
-      <div class="seats">${h.players.slice(1).map((_,i)=>guest(game,i+1,best)).join("")}</div>
+      <div class="seats">${h.players.slice(1).map((_,i)=>guest(game,i+1,best,tour)).join("")}</div>
       <div class="pot">${coins(pot(h))}<span>Pot</span><b>${pot(h)} GP</b></div>
       <div class="board" aria-label="Community cards">${Array.from({length:5},(_,i)=>i<h.board.length?
         card(h.board[i],best.includes(h.board[i])):'<span class="space" aria-hidden="true"><i></i></span>').join("")}</div>

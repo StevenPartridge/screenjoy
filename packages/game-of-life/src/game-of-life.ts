@@ -141,7 +141,7 @@ export function stepLifeGrid(
 
 export class GameOfLifeElement extends CanvasSaverElement {
   static observedAttributes = [
-    ...CanvasSaverElement.observedAttributes,
+    ...CanvasSaverElement.backgroundAttributes,
     "seed",
     "speed",
     "density",
@@ -214,8 +214,10 @@ export class GameOfLifeElement extends CanvasSaverElement {
     this.requestDraw();
   }
 
-  protected randomSettings() {
-    return shuffleLife({}, this.hasAttribute("rule") ? this.rule : undefined);
+  protected get defaultSeed() { return "1970"; }
+
+  protected randomSettings(random: () => number) {
+    return shuffleLife({}, this.hasAttribute("rule") ? this.rule : undefined, random);
   }
 
   private writeChoice(name: keyof LifeSettings, value: string | null | undefined) {
@@ -251,7 +253,7 @@ export class GameOfLifeElement extends CanvasSaverElement {
   }
 
   protected resetScene() {
-    this.sceneSeed = seedFrom(this.getAttribute("seed") ?? "1970");
+    this.sceneSeed = seedFrom(this.seed);
     if (this.cells.length) this.seedColony();
     else this.rebuildGrid();
   }
@@ -343,6 +345,7 @@ export class GameOfLifeElement extends CanvasSaverElement {
     const { layoutWidth, layoutHeight } = resolveCanvasSize({
       width: rect.width,
       height: rect.height,
+      fit: this.fit,
       maxWidth: GRID_WIDTH,
       maxHeight: GRID_HEIGHT,
       resolutionScale: 1,
@@ -567,7 +570,7 @@ export class GameOfLifeElement extends CanvasSaverElement {
   }
 
   private advanceSeed() {
-    const currentValue = this.getAttribute("seed") ?? "1970";
+    const currentValue = this.seed;
     const numericSeed = Number(currentValue);
     const nextSeed =
       (Number.isFinite(numericSeed)
