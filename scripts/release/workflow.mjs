@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assemble, candidate, releaseIdentity, verifiedCandidate } from './candidate.mjs';
+import { assemble, candidate, packageTagVersion, releaseIdentity, verifiedCandidate } from './candidate.mjs';
 import { published, indexed } from './verify-release.mjs';
 import { registryStatus } from './readiness.mjs';
 
@@ -14,7 +14,7 @@ export function checkRef(env, resolve) {
   if (env.GALLERY_ONLY === 'true') {
     assert.equal(env.GITHUB_WORKFLOW_REF, 'StevenPartridge/screenjoy/.github/workflows/gallery.yml@refs/heads/main');
     assert.match(env.RELEASE_TAG, /^v\d+\.\d+\.\d+-gallery\.[1-9]\d*$/);
-  } else assert.match(env.RELEASE_TAG, /^v\d+\.\d+\.\d+$/);
+  } else packageTagVersion(env.RELEASE_TAG);
   for (const ref of ['HEAD', 'refs/remotes/origin/main', 'refs/tags/' + env.RELEASE_TAG + '^{commit}']) {
     assert.equal(resolve(ref), env.GITHUB_SHA, 'Unexpected release commit for ' + ref);
   }
@@ -101,7 +101,14 @@ async function main(command) {
     case 'build': {
       const report = identity.galleryOnly ? { packages: [] } : JSON.parse(await readFile('outputs/release/consumer-report.json'));
       const digest = await assemble(candidate, identity, report, 'dist/site');
-      if (!identity.galleryOnly) await publicationPlan(report.packages, false);
+      if (!identity.galleryOnly) {
+        await publicationPlan(report.packages, false);
+        // Rehearse the same read-only mounts, fixtures and install checks
+        // used after publication, while npm writes are still impossible.
+        execFileSync('bash', ['scripts/release/check-installed.sh', 'candidate'], {
+          stdio: 'inherit', env: { ...env, MANIFEST_SHA256: digest },
+        });
+      }
       await appendFile(env.GITHUB_OUTPUT, 'manifest=' + digest + '\n');
       await appendFile(env.GITHUB_STEP_SUMMARY, [
         '## ' + env.RELEASE_TAG + ' at ' + identity.commit, '', 'Manifest SHA-256 `' + digest + '`', '',

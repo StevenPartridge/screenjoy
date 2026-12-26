@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, readFile, writeFile, mkdtemp, readdir, lstat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile, mkdtemp, readdir, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
-import { verifiedCandidate } from './candidate.mjs';
+import { candidate, verifiedCandidate } from './candidate.mjs';
 import { installFromRegistry } from './verify-release.mjs';
 import { root } from './packages.mjs';
 import { packageBlockers, releasePlan } from './readiness.mjs';
@@ -18,8 +18,10 @@ assert.deepEqual(packageBlockers(plan), []);
 const { all, workspace } = plan;
 const browser = process.argv.includes('--browser');
 const registry = process.argv.includes('--registry');
-if (!registry && !process.argv.includes('--skip-build')) run('npm', ['run', 'build:packages']);
-const output = registry ? await mkdtemp(join(tmpdir(), 'screenjoy-report-')) : resolve(root, 'outputs/release');
+const fromArtifact = process.argv.includes('--candidate');
+assert(!(registry && fromArtifact), 'Choose either the registry or the reviewed tarballs.');
+if (!registry && !fromArtifact && !process.argv.includes('--skip-build')) run('npm', ['run', 'build:packages']);
+const output = registry || fromArtifact ? await mkdtemp(join(tmpdir(), 'screenjoy-report-')) : resolve(root, 'outputs/release');
 await mkdir(output, {recursive:true});
 const consumer = await mkdtemp(join(tmpdir(), 'screenjoy-consumer-'));
 async function pack() {
@@ -47,7 +49,10 @@ async function pack() {
   }
   return report;
 }
-const report = registry ? (await verifiedCandidate()).packages : await pack();
+const report = registry || fromArtifact ? (await verifiedCandidate()).packages : await pack();
+if (fromArtifact) {
+  for (const { filename } of report) await copyFile(join(candidate, 'npm', filename), join(consumer, filename));
+}
 const dependencies = Object.fromEntries(report.map(p=>[p.name, registry ? p.version : `file:./${p.filename}`]));
 await writeFile(join(consumer,'package.json'), JSON.stringify({name:'screenjoy-installed-consumer',private:true,type:'module',dependencies,devDependencies:{...(browser && {playwright:'1.60.0'}),vite:workspace.devDependencies.vite,typescript:workspace.devDependencies.typescript,vue:'3.5.42','@vitejs/plugin-vue':'6.0.8',react:workspace.dependencies.react,'react-dom':workspace.dependencies['react-dom'],'@types/react':workspace.devDependencies['@types/react'],'@types/react-dom':workspace.devDependencies['@types/react-dom']}},null,2));
 if (registry) await installFromRegistry(report, consumer);

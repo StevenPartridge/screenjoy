@@ -148,6 +148,8 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
    enter that tag. Leave the release checkbox off for rehearsal. The build
    tests packages, checks npm version availability, dry-runs the static
    upload and saves a review artifact. Rehearsal cannot publish or deploy.
+   It installs the reviewed tarballs in the same isolated container and
+   runs the same consumer tests used after publication.
 2. For production, dispatch again with release enabled. Verify the new
    run's SHA, tag, manifest SHA-256 from the job summary, package integrities
    and site contents against the reviewed rehearsal. Retain the artifact
@@ -170,6 +172,13 @@ change DNS. See [Cloudflare deployment](cloudflare-deployment.md).
 
 ## Recovery
 
+- If tooling needs correction **before any package is published**, cancel
+  the pending run. Leave the original tag in place. Review the tooling
+  change through a new PR and wait for main CI. Create a new protected
+  tag such as `v0.5.0+build.1` on that commit. Repeat the rehearsal and
+  compare every package with the original candidate. The suffix identifies
+  the build only. The npm version stays `0.5.0`. Use the new tag for both
+  dispatches. For partial publication follow the retry procedure below.
 - Each install phase retries pending downloads every 15 seconds with a shared
   12-minute wait budget. An install-time 404 for the exact release tarball also
   returns to the download check. These retries stay in the approved job and
