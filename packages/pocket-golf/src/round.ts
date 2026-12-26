@@ -93,9 +93,8 @@ export class BestRounds {
   }
 }
 
-export const bestRounds = new BestRounds(() => globalThis.localStorage);
 
-export function roundSnapshot(round: Round, pars: number[]): RoundSnapshot {
+export function roundSnapshot(round: Round, pars: number[], bestRounds: BestRounds): RoundSnapshot {
   const strokes = sum(round.scores);
   const complete = roundFinished(round);
   const best = bestRounds.best(round);

@@ -50,5 +50,3 @@ export class GolfProgress {
     }
   }
 }
-
-export const progress = new GolfProgress(() => globalThis.localStorage);

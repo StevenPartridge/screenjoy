@@ -16,13 +16,19 @@ const inlineArtwork = {
       }
       return { contents };
     });
-    api.onLoad({ filter: /tavern\/styles\.ts$/ }, async ({ path }) => {
-      const dir = dirname(path);
-      let css = await read(resolve(dir, "style.css"));
-      for (const name of ["hearth", "regulars"]) {
-        css = css.replaceAll(`@${name}@`, await image(resolve(dir,"assets",name+".webp")));
+    api.onLoad({ filter: /tavern\/styles\.js$/ }, async ({ path }) => {
+      let contents = await read(path);
+      const dir = resolve(dirname(path), "../../assets/tavern");
+      for (const name of ["hearth.webp", "regulars.webp"]) {
+        contents = contents.replace('new URL("../../assets/tavern/' + name + '", import.meta.url).href',
+          JSON.stringify(await image(resolve(dir, name))));
       }
-      return { contents: "export const styles = " + JSON.stringify(css) };
+      for (const name of ["jersey-10", "jacquard-24", "ibm-plex-sans"]) {
+        const encoded = (await readFile(resolve(dir, name + ".woff2"))).toString("base64");
+        contents = contents.replace('new URL("../../assets/tavern/' + name + '.woff2", import.meta.url).href',
+          JSON.stringify("data:font/woff2;base64," + encoded));
+      }
+      return { contents };
     });
   },
 };
@@ -32,14 +38,16 @@ export async function offlinePoker(root, output, versions) {
   await mkdir(folder, { recursive:true });
   for (const { version, tag, title } of versions) {
     const train = tag === "night-train-poker";
-    const assets = resolve(root, train ? "public/fonts" : "app/tavern/assets");
-    const fonts = train ? [["DM Sans","dm-sans"]] : [["Tavern","jersey-10"],["Crown","jacquard-24"],["Reader","ibm-plex-sans"]];
-    let styles = "";
+    const assets = resolve(root, train ? "public/fonts" : "packages/night-train-poker/assets/tavern");
+    const fonts = train ? ["dm-sans"] : ["jersey-10", "jacquard-24", "ibm-plex-sans"];
     const trainRoot = resolve(root, "node_modules/archive-night-train-poker-0.3.0");
     let credits = await read(resolve(trainRoot, "LICENSE"));
-    for (const [family, name] of fonts) {
-      const encoded = (await readFile(resolve(assets, name+".woff2"))).toString("base64");
-      styles += `@font-face{font-family:"${family}";src:url(data:font/woff2;base64,${encoded}) format("woff2");${train?"font-weight:100 1000;":""}}`;
+    let styles = "";
+    if (train) {
+      const encoded = (await readFile(resolve(assets, "dm-sans.woff2"))).toString("base64");
+      styles = '@font-face{font-family:"DM Sans";src:url(data:font/woff2;base64,' + encoded + ') format("woff2");font-weight:100 1000;}';
+    }
+    for (const name of fonts) {
       credits += "\n" + await read(resolve(assets, name+(train?"-license.txt":"-LICENSE.txt")));
     }
     const result = await build({
@@ -53,5 +61,7 @@ export async function offlinePoker(root, output, versions) {
       ${tag}{display:block;width:100%;height:100dvh;max-width:220dvh}</style></head>
       <body><${tag} seed="1944"></${tag}><script>${js}</script><!--${credits.replaceAll("--","—")}--></body></html>`;
     await writeFile(resolve(folder, "poker-"+version+".html"), html);
+    // Preserve direct download links to the gallery-only Tavern.
+    if (version === "0.5.0") await writeFile(resolve(folder, "poker-0.4.0.html"), html);
   }
 }

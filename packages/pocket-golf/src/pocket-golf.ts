@@ -1,10 +1,10 @@
 import { pickRandom, randomSeed, CanvasSaverElement, clamp } from '@screenjoy/runtime';
 import { LAYOUTS, HAZARDS, generateHole, holeAddress, normalizeSettings, settingsFromAddress, DEFAULT_SETTINGS } from './generator.js';
-import { bestRounds, courseHole, coursePars, relative, roundFinished, roundSnapshot, sum, type Round, type RoundLength, type RoundSnapshot } from './round.js';
+import { BestRounds, courseHole, coursePars, relative, roundFinished, roundSnapshot, sum, type Round, type RoundLength, type RoundSnapshot } from './round.js';
 import { Scorecard } from './scorecard.js';
 import { scorecardStyles } from './scorecard-styles.js';
-import { progress, type SavedHole } from './progress.js';
-import { lifetimeScores, holeResult, type GolfTotals } from './scores.js';
+import { GolfProgress, type SavedHole } from './progress.js';
+import { GolfScores, holeResult, type GolfTotals } from './scores.js';
 import type { HoleSettings } from './course.js';
 import { bag, recommend, type Club, type ClubName } from './clubs.js';
 import { Caddie } from './caddie.js';
@@ -41,6 +41,9 @@ export class PocketGolfElement extends CanvasSaverElement {
   private strokes = 0;
   private round?: Round;
   private pars: number[] = [];
+  private readonly progress = new GolfProgress(() => this.storage);
+  private readonly lifetimeScores = new GolfScores(() => this.storage);
+  private readonly bestRounds = new BestRounds(() => this.storage);
   private readonly book: Scorecard;
   private total = 0;
   private holes = 0;
@@ -150,6 +153,7 @@ export class PocketGolfElement extends CanvasSaverElement {
     info.append(labels, this.meter, this.caddie.pace);
     this.hud.append(this.caddie.club, this.caddie.list, this.caddie.left, info, this.caddie.right, this.swing);
     this.book = new Scorecard(
+      this.bestRounds, () => this.storage.messages?.rounds ?? "Course records",
       () => this.closeScorecard(),
       (address, length) => this.startRound(length, settingsFromAddress(address)!),
       () => this.startCourse(this.phase === 'complete' ? this.nextSettings() : this.hole.settings),
@@ -165,14 +169,14 @@ export class PocketGolfElement extends CanvasSaverElement {
   private get putting() { return this.green && !!this.hole.conditions; }
   private get targetPower() { return clamp(distance(this.ball, this.target) / (rangeAt(this.ball, this.hole, this.club) || 1), 0.01, 1); }
   private get canInput() { return !this.paused && !this.book?.open && document.visibilityState !== 'hidden'; }
-  protected randomSettings() {
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(), layout: pickRandom(LAYOUTS), hazards: pickRandom(HAZARDS),
+      seed: randomSeed(random), layout: pickRandom(LAYOUTS, random), hazards: pickRandom(HAZARDS, random),
     };
   }
 
   get seed(): string { return this.initialized ? this.hole.settings.seed : this.getAttribute('seed') ?? this.hole.settings.seed; }
-  set seed(value: string | number) { this.setAttribute('seed', String(value)); }
+  set seed(value: string | number | null | undefined) { super.seed = value; }
   get holeIndex(): number { return this.initialized ? this.hole.settings.index : Number(this.getAttribute('hole-index') ?? this.hole.settings.index); }
   set holeIndex(value: number) { this.setAttribute('hole-index', String(value)); }
 
@@ -189,11 +193,11 @@ export class PocketGolfElement extends CanvasSaverElement {
       if (this.hasAttribute('review') && this.hole === PRACTICE_HOLE) {
         this.hole = generateHole(this.attributeSettings());
       } else if (!this.hasAttribute('review')) {
-        const totals = lifetimeScores.read(); this.total = totals.score; this.holes = totals.holes;
+        const totals = this.lifetimeScores.read(); this.total = totals.score; this.holes = totals.holes;
         if (this.hole === PRACTICE_HOLE) {
           const settings = this.attributeSettings();
           const explicit = courseFields.some(field => this.hasAttribute(field));
-          const saved = progress.read(explicit ? holeAddress(settings) : undefined);
+          const saved = this.progress.read(explicit ? holeAddress(settings) : undefined);
           this.generated = true;
           this.hole = saved?.hole ?? generateHole(settings);
           if (saved) {
@@ -311,7 +315,7 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
 
   getRound(): RoundSnapshot | null {
-    return this.round ? roundSnapshot(this.round, this.pars) : null;
+    return this.round ? roundSnapshot(this.round, this.pars, this.bestRounds) : null;
   }
 
   replayRound(): boolean {
@@ -354,7 +358,7 @@ export class PocketGolfElement extends CanvasSaverElement {
     const settings = address == null ? fallback : settingsFromAddress(address);
     if (!settings) return false;
     const expected = address ? holeAddress(normalizeSettings(settings)) : undefined;
-    const saved = this.hasAttribute('review') ? null : progress.read(expected);
+    const saved = this.hasAttribute('review') ? null : this.progress.read(expected);
     this.generated = true;
     this.showHole(saved?.hole ?? generateHole(settings), saved ?? undefined);
     if (!saved) this.saveProgress();
@@ -362,14 +366,14 @@ export class PocketGolfElement extends CanvasSaverElement {
   }
   private saveProgress(address = this.hole.id, strokes = this.strokes) {
     if (!this.generated || this.hasAttribute('review')) return;
-    progress.write(address, strokes, this.ball, this.round);
-    this.dispatchEvent(new CustomEvent('progresschange', { detail: { address, saved: progress.saved }, bubbles: true, composed: true }));
+    this.progress.write(address, strokes, this.ball, this.round);
+    this.dispatchEvent(new CustomEvent('progresschange', { detail: { address, saved: this.progress.saved }, bubbles: true, composed: true }));
   }
   private nextSettings() { return courseHole(this.hole.settings, 1); }
   get holeAddress() { return this.hole.id; }
   getTotals(): GolfTotals { return { version: 1, score: this.total, holes: this.holes }; }
-  get scoreSaved() { return !this.hasAttribute('review') && lifetimeScores.saved && (!this.round || bestRounds.saved); }
-  get progressSaved() { return !this.hasAttribute('review') && this.generated && progress.saved; }
+  get scoreSaved() { return !this.hasAttribute('review') && this.lifetimeScores.saved && (!this.round || this.bestRounds.saved); }
+  get progressSaved() { return !this.hasAttribute('review') && this.generated && this.progress.saved; }
   private notifyHole() {
     this.dispatchEvent(new CustomEvent('holechange', { detail: { address: this.hole.id, settings: { ...this.hole.settings } }, bubbles: true, composed: true }));
   }
@@ -585,11 +589,11 @@ export class PocketGolfElement extends CanvasSaverElement {
     if (shot.outcome === 'cup') {
       if (this.hasAttribute('review')) { this.total += this.strokes - this.hole.par; this.holes++; }
       else {
-        const totals = lifetimeScores.complete(this.strokes, this.hole.par);
+        const totals = this.lifetimeScores.complete(this.strokes, this.hole.par);
         this.total = totals.score; this.holes = totals.holes;
         if (this.round) {
           this.round.scores.push(this.strokes);
-          if (roundFinished(this.round)) this.round.previousBest = bestRounds.record(this.round);
+          if (roundFinished(this.round)) this.round.previousBest = this.bestRounds.record(this.round);
         }
         // Save the score and next tee together. On the last hole keep the final
         // address so refreshing during the celebration restores the result.

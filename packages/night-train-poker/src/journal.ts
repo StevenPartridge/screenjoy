@@ -113,7 +113,7 @@ function topic(game: Journey, id: number, index: number, line?: number) {
 }
 
 const help = `<h2 id="heading">Texas Hold’em</h2>
-  <p>No time limit. No real money. Your table saves in this browser for each seed. Pick up mid-hand or wait as long as you like.</p>
+  <p>No time limit. No real money. Pick up mid-hand or wait as long as you like.</p>
   <h3>Win the pot</h3>
   <p>Make the best five-card hand from your two cards and five shared cards, or get everyone else to fold. You can use both, one or neither of your cards.</p>
   <p>The dealer button (D) moves clockwise. The next two seats post 1 and 2 chips. Heads up, the dealer posts 1. Play begins after the big blind, then left of the dealer after the flop.</p>

@@ -559,3 +559,40 @@ test('a review session cannot start scored play or replace a saved round', () =>
   assert.equal(values.get(progressKey), saved);
   disconnect(lab);
 });
+
+test('a host owns every Golf store, including best comparisons, without touching browser data', async () => {
+  const { BEST_ROUNDS_KEY, SCORE_STORAGE_KEY, PROGRESS_STORAGE_KEY, parseRound, parseTotals, parseProgress } =
+    await import('@screenjoy/pocket-golf/saves');
+  const local = new Map(values);
+  const host = new Map([[SCORE_STORAGE_KEY, JSON.stringify({ version: 1, score: 5, holes: 1 })]]);
+  const storage = {
+    getItem: key => host.get(key) ?? null,
+    setItem: (key, value) => host.set(key, value),
+    removeItem: key => host.delete(key),
+  };
+  const mount = store => {
+    const el = document.createElement('pocket-golf');
+    el.storage = store;
+    connect(el);
+    return el;
+  };
+  const golf = mount(storage);
+  assert.equal(golf.getTotals().score, 5);
+  golf.startRound(9);
+  for (let i = 0; i < 9; i++) finishRoundHole(golf, 3);
+  assert.deepEqual(new Set(host.keys()), new Set([SCORE_STORAGE_KEY, PROGRESS_STORAGE_KEY, BEST_ROUNDS_KEY]));
+  assert.equal(parseProgress(host.get(PROGRESS_STORAGE_KEY)).round.scores.length, 9);
+  assert.equal(parseTotals(host.get(SCORE_STORAGE_KEY)).holes, 10);
+  assert.equal(parseRound(JSON.parse(host.get(BEST_ROUNDS_KEY))[0]).length, 9);
+  disconnect(golf);
+  const other = mount({ ...storage, getItem() { throw Error('offline'); } });
+  assert.equal(other.getRound(), null);
+  assert.equal(other.scoreSaved, false);
+  assert.equal(other.progressSaved, false);
+  const resumed = mount(storage);
+  assert.deepEqual(resumed.getRound().best, Array(9).fill(3));
+  assert.equal(resumed.scoreSaved, true);
+  assert.deepEqual(values, local);
+  disconnect(other);
+  disconnect(resumed);
+});

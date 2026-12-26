@@ -166,7 +166,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
   const snippet = [
     `npm install ${pkg}@${scene.release ?? edition?.version}`,
     "",
-    `import "${pkg}";`,
+    `import "${pkg}${tag === "tavern-poker" ? "/tavern" : ""}";`,
     "",
     `<${tag}`,
     ...attributes,
@@ -185,7 +185,7 @@ function Installation({ name, values }: { name: SaverName; values: Settings }) {
           <p>{local ? "This embed points to your local preview server. " : ""}{download && "The offline copy starts with this release’s default settings."}</p>
         </>
       )}
-      {(edition && edition.tag !== scene.tag) || preview ? (
+      {preview ? (
         <pre tabIndex={0} aria-label={title + " embed example"}><code>{embed}</code></pre>
       ) : <>
       <p>

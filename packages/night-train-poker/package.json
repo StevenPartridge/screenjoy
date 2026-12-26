@@ -1,7 +1,7 @@
 {
   "name": "@screenjoy/night-train-poker",
-  "version": "0.4.0",
-  "description": "Untimed Texas Hold’em with nine story-driven opponents aboard the night train.",
+  "version": "0.5.0",
+  "description": "Untimed Texas Hold’em with nine story-driven opponents aboard the night train or at The Crooked Crown.",
   "type": "module",
   "files": [
     "dist",
@@ -10,7 +10,8 @@
     "LICENSE"
   ],
   "sideEffects": [
-    "./dist/index.js"
+    "./dist/index.js",
+    "./dist/tavern/index.js"
   ],
   "exports": {
     ".": {
@@ -20,6 +21,18 @@
     "./element": {
       "types": "./dist/night-train-poker.d.ts",
       "import": "./dist/night-train-poker.js"
+    },
+    "./engine": {
+      "types": "./dist/engine.d.ts",
+      "import": "./dist/engine.js"
+    },
+    "./tavern": {
+      "types": "./dist/tavern/index.d.ts",
+      "import": "./dist/tavern/index.js"
+    },
+    "./tavern/element": {
+      "types": "./dist/tavern/element.d.ts",
+      "import": "./dist/tavern/element.js"
     }
   },
   "scripts": {
@@ -28,7 +41,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.4.0"
+    "@screenjoy/runtime": "0.5.0"
   },
   "license": "MIT",
   "publishConfig": {

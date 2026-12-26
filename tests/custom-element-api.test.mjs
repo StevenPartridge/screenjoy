@@ -885,7 +885,7 @@ test("detached Pipes elements release scene and GPU resources", async () => {
   const pipes = Object.create(PipesSaverElement.prototype);
   const disposed = [];
 
-  pipes.canvas = { style: {} };
+  pipes.canvas = { removeEventListener() {}, style: {} };
   pipes.segments = [{ from: {}, to: {} }];
   pipes.joints = [{ position: {} }];
   pipes.occupied = new Set(["0,0,0"]);

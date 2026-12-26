@@ -3,6 +3,7 @@ import { BrowserSourceOrigin } from "../app/scene-url-builder";
 import { ScreensaverDemo } from "../app/screensaver-demo";
 import { gallerySelection } from "../app/gallery";
 import { sceneForSlug } from "../app/scene-config";
+import { currentRelease } from "../app/release-players.mjs";
 import { ScenePage } from "./scene-page";
 import GolfPage from "../app/golf/page";
 import { GolfLab } from "../app/golf/lab/lab";
@@ -20,7 +21,7 @@ export function SitePage({ url }: { url: URL }) {
   if (scene) return <ScenePage key={url.href} scene={scene} query={url.search} />;
   if (path === "/poker/tales") {
     const poker = sceneForSlug("night-train-poker")!;
-    const query = new URLSearchParams({version: "0.4.0"});
+    const query = new URLSearchParams({version: currentRelease});
     for (const field of ["seed", "speed"]) {
       const value = url.searchParams.get(field);
       if (value !== null) query.set(field, value);

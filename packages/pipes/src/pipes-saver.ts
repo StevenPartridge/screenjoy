@@ -91,7 +91,7 @@ function place(mesh: InstancedMesh, index: number, matrix: Matrix4, color: numbe
 
 export class PipesSaverElement extends SaverElement {
   static observedAttributes = [
-    ...SaverElement.observedAttributes,
+    ...SaverElement.gpuAttributes,
     "seed",
     "speed",
     "density",
@@ -204,12 +204,14 @@ export class PipesSaverElement extends SaverElement {
     this.celebrationDetail = detail;
   }
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "95"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.6, 0.85, 1, 1.35, 1.7]),
-      mode: pickRandom(["classic", "single"]),
-      density: pickRandom([0.6, 0.8, 1, 1.2, 1.4]),
+      seed: randomSeed(random),
+      speed: pickRandom([0.6, 0.85, 1, 1.35, 1.7], random),
+      mode: pickRandom(["classic", "single"], random),
+      density: pickRandom([0.6, 0.8, 1, 1.2, 1.4], random),
     };
   }
 
@@ -268,13 +270,17 @@ export class PipesSaverElement extends SaverElement {
     return 420;
   }
 
+  private contextLost = (event: Event) => this.unavailable(event);
+
   protected elementDidConnect() {
-    this.initializeRenderer();
+    try { this.initializeRenderer(); }
+    catch (error) { return this.unavailable(error); }
+    this.canvas.addEventListener("webglcontextlost", this.contextLost);
     this.canvasDidResize();
   }
 
   protected resetScene() {
-    const seed = seedFrom(this.getAttribute("seed") ?? "95");
+    const seed = seedFrom(this.seed);
     this.random = createRandom(seed);
     this.segments = [];
     this.joints = [];
@@ -342,6 +348,7 @@ export class PipesSaverElement extends SaverElement {
   }
 
   protected elementDidDisconnect() {
+    this.canvas.removeEventListener("webglcontextlost", this.contextLost);
     this.segments = [];
     this.joints = [];
     this.occupied.clear();
@@ -448,7 +455,8 @@ export class PipesSaverElement extends SaverElement {
   protected drawFrame() {
     if (!this.renderer || !this.scene || !this.camera || !this.lighting) return;
     this.frameSculpture(this.camera, this.lighting.pitch.value);
-    this.renderer.render(this.scene, this.camera);
+    try { this.renderer.render(this.scene, this.camera); }
+    catch (error) { this.unavailable(error); }
   }
 
   private frameSculpture(camera: PerspectiveCamera, pitch: Vector3) {
@@ -502,7 +510,7 @@ export class PipesSaverElement extends SaverElement {
       canvas: this.canvas,
       antialias: true,
       alpha: false,
-      powerPreference: "high-performance",
+      powerPreference: this.powerPreference,
     });
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -909,7 +917,7 @@ export class PipesSaverElement extends SaverElement {
       this.celebration.style.opacity = "1";
     }
     if (this.celebrationDetail) {
-      const seed = this.getAttribute("seed") ?? "95";
+      const seed = this.seed;
       this.celebrationDetail.textContent = `Seed ${seed} went the distance`;
     }
     this.setAnimationSettled(false);
@@ -924,7 +932,7 @@ export class PipesSaverElement extends SaverElement {
   }
 
   private advanceSeed() {
-    const currentValue = this.getAttribute("seed") ?? "95";
+    const currentValue = this.seed;
     const numericSeed = Number(currentValue);
     const nextSeed =
       (Number.isFinite(numericSeed) ? Math.trunc(numericSeed) : seedFrom(currentValue)) +

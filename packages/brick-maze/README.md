@@ -6,7 +6,7 @@ stained glass, tiled stars and sundials. Look back to see the moon rise
 over the other side of the maze.
 
 ```sh
-npm install @screenjoy/brick-maze@0.4.0
+npm install @screenjoy/brick-maze@0.5.0
 ```
 
 ```js

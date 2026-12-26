@@ -44,27 +44,28 @@ export function lifeChoice<K extends keyof LifeSettings>(name: K, value: string 
 
 // Avoid consecutive near-duplicates, even when the random source repeats.
 // A fixed component rule should also guide density and starting geometry.
-export function shuffleLife(previous: Record<string, string> = {}, fixedRule?: LifeSettings["rule"]) {
+export function shuffleLife(previous: Record<string, string> = {}, fixedRule?: LifeSettings["rule"], random = Math.random) {
+  const pick = <T>(options: readonly T[]) => pickRandom(options, random);
   const other = <T extends string>(options: readonly T[], last?: string) =>
-    pickRandom(options.filter(value => value !== last));
+    pick(options.filter(value => value !== last));
   const rule = fixedRule ?? other(choices.rule, previous.rule);
   const pattern = other(rule === "maze" ? ["rings", "islands", "rosette"] :
     rule === "seeds" ? ["rosette", "mirror", "rings"] : choices.pattern, previous.pattern);
   const lens = other(choices.lens, previous.lens);
   const palette = other(choices.palette, previous.palette);
-  const scale = lens === "garden" ? pickRandom(["classic", "bold"] as const)
-    : lens === "silk" || rule === "waves" ? pickRandom(["classic", "fine"] as const)
-    : pickRandom(choices.scale);
-  const density = rule === "day-night" ? pickRandom([0.42, 0.45, 0.48]) :
-    rule === "maze" || rule === "seeds" ? pickRandom([0.13, 0.16, 0.19]) :
-    pickRandom([0.23, 0.28, 0.32, 0.36]);
-  const speed = rule === "seeds" ? pickRandom([0.45, 0.55, 0.7]) :
-    rule === "waves" || rule === "brain" ? pickRandom([1, 1.25, 1.5, 1.75]) :
-    pickRandom([0.6, 0.8, 1, 1.2, 1.4]);
+  const scale = lens === "garden" ? pick(["classic", "bold"] as const)
+    : lens === "silk" || rule === "waves" ? pick(["classic", "fine"] as const)
+    : pick(choices.scale);
+  const density = rule === "day-night" ? pick([0.42, 0.45, 0.48]) :
+    rule === "maze" || rule === "seeds" ? pick([0.13, 0.16, 0.19]) :
+    pick([0.23, 0.28, 0.32, 0.36]);
+  const speed = rule === "seeds" ? pick([0.45, 0.55, 0.7]) :
+    rule === "waves" || rule === "brain" ? pick([1, 1.25, 1.5, 1.75]) :
+    pick([0.6, 0.8, 1, 1.2, 1.4]);
   return {
-    seed: randomSeed(), rule, pattern, lens, palette,
+    seed: randomSeed(random), rule, pattern, lens, palette,
     scale,
-    trails: rule === "seeds" ? "short" : pickRandom(["short", "long"] as const),
+    trails: rule === "seeds" ? "short" : pick(["short", "long"] as const),
     density: String(density), speed: previous.speed === "0" ? "0" : String(speed),
   };
 }

@@ -15,7 +15,7 @@ const TAG_NAME = "code-rain";
 
 export class CodeRainElement extends CanvasSaverElement {
   static observedAttributes = [
-    ...CanvasSaverElement.observedAttributes,
+    ...CanvasSaverElement.backgroundAttributes,
     "seed",
     "speed",
     "message",
@@ -51,8 +51,10 @@ export class CodeRainElement extends CanvasSaverElement {
     if (this.isConnected) this.requestDraw();
   }
 
-  protected randomSettings() {
-    return shuffleRainScene();
+  protected get defaultSeed() { return "10101"; }
+
+  protected randomSettings(random: () => number) {
+    return shuffleRainScene({}, random);
   }
 
   get speed(): number { return normalizeSpeed(this.getAttribute("speed"), 1); }
@@ -128,7 +130,7 @@ export class CodeRainElement extends CanvasSaverElement {
   protected resetScene() {
     this.elapsed = 0;
     this.preview = undefined;
-    this.patternSeed = seedFrom(this.getAttribute("seed") ?? "10101");
+    this.patternSeed = seedFrom(this.seed);
     this.layoutStreams();
   }
 

@@ -1,33 +1,23 @@
-import { pickRandom, CanvasSaverElement, normalizeSpeed } from "@screenjoy/runtime";
+import { type GameStorage, pickRandom, CanvasSaverElement, normalizeSpeed } from "@screenjoy/runtime";
+import { bookmarkKey, legacyBookmarkKey, parseBookmark } from "./saves.js";
 import { Expedition } from "./expedition.js";
 import { Feedback } from "./feedback.js";
 import { districts } from "./journey.js";
 import { Panel, type Action } from "./panel.js";
 import { Renderer } from "./renderer.js";
 
-const bookmark = (seed: string) => "screenjoy.atlas-quest.v2:" + seed;
-const oldBookmark = (seed: string) => "screenjoy.atlas-quest.v1:" + seed;
-
-function read(seed: string) {
-  try {
-    const current = localStorage.getItem(bookmark(seed));
-    if (current == null) {
-      const index = Number(localStorage.getItem(oldBookmark(seed)));
-      if (Number.isSafeInteger(index) && index > 0 && index < 1e9) return { index, legacy: index };
-    } else {
-      const [index, legacy = 0] = current.split("/").map(Number);
-      if (Number.isSafeInteger(index) && index > 0 && index < 1e9 &&
-          Number.isSafeInteger(legacy) && legacy >= 0 && legacy <= index) return { index, legacy };
-    }
-  } catch { /* Third-party and private embeds can block storage. */ }
-  return { index: 0, legacy: 0 };
+function read(storage: GameStorage, seed: string) {
+  const current = storage.getItem(bookmarkKey(seed));
+  if (current != null) return parseBookmark(current);
+  const old = parseBookmark(storage.getItem(legacyBookmarkKey(seed)));
+  return old && { index: old.index, legacy: old.index };
 }
 
-function save({ seed, index, legacy }: Expedition) {
+function save(storage: GameStorage, { seed, index, legacy }: Expedition) {
   try {
-    if (read(seed).index < index) {
-      localStorage.setItem(bookmark(seed), legacy ? `${index}/${legacy}` : String(index));
-      if (legacy && index === legacy + 1) localStorage.removeItem(oldBookmark(seed));
+    if ((read(storage, seed)?.index ?? 0) < index) {
+      storage.setItem(bookmarkKey(seed), legacy ? [index, legacy].join("/") : String(index));
+      if (legacy && index === legacy + 1) storage.removeItem(legacyBookmarkKey(seed));
     }
     return true;
   } catch { return false; }
@@ -40,16 +30,12 @@ export class AtlasQuestElement extends CanvasSaverElement {
   private renderer?: Renderer;
   private preference?: MediaQueryList;
   private wide = false;
-  private panel = new Panel(this.shadowRoot!, action => this.act(action));
+  private panel = new Panel(this.shadowRoot!, action => this.act(action), () => this.storage.messages);
 
-  get seed(): string { return this.getAttribute("seed") ?? "1996"; }
-  set seed(value: string | number | null | undefined) {
-    if (value == null) this.removeAttribute("seed");
-    else this.setAttribute("seed", String(value));
-  }
-  protected randomSettings() {
+  protected get defaultSeed() { return "1996"; }
+  protected randomSettings(random: () => number) {
     return {
-      speed: pickRandom([0.75, 1, 1.25, 1.5]),
+      speed: pickRandom([0.75, 1, 1.25, 1.5], random),
     };
   }
 
@@ -90,7 +76,10 @@ export class AtlasQuestElement extends CanvasSaverElement {
 
   protected resetScene() {
     if (!this.game || this.game.seed !== this.seed) {
-      const { index, legacy } = read(this.seed);
+      let saved;
+      try { saved = read(this.storage, this.seed); }
+      catch { /* Continue in memory when storage is blocked. */ }
+      const { index, legacy } = saved ?? { index: 0, legacy: 0 };
       this.game = new Expedition(this.seed, index, legacy);
       this.renderer = undefined;
     }
@@ -122,7 +111,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
   }
 
   private showQuestion(game: Expedition) {
-    this.feedback ??= new Feedback();
+    this.feedback ??= new Feedback(this.storage);
     this.panel.show(game.challenge, game.index, this.feedback.load(game.challenge.id));
   }
 
@@ -151,7 +140,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
       else if (typeof action === "number") {
         if (!game.answer(action)) return this.panel.miss(action);
         if (this.reduced || !this.speed) game.opening = 1;
-        const saved = save(game);
+        const saved = save(this.storage, game);
         const destination = game.route.district !== game.previous ? districts[game.route.district].name : undefined;
         this.panel.solved(game.challenge, game.index - 1, saved, destination, this.feedback?.solved(game.challenge));
       }

@@ -1,5 +1,5 @@
 import { hasAdvancedControls } from "./releases";
-import { lifeFields, rainFields, sceneForGallery } from "./scene-config";
+import { lifeFields, pokerVersion, rainFields, sceneForGallery } from "./scene-config";
 
 export const order = [
   "life",
@@ -50,7 +50,8 @@ export function gallerySettings(name: SaverName, params = new URLSearchParams())
   const {release}=sceneForGallery(name,params.get("release"));
   if(release) values.release=release;
   for (const field of galleryFields(name,release)) {
-    const input = params.get(field.name);
+    const raw = params.get(field.name);
+    const input = raw && name === "poker" && field.name === "version" ? pokerVersion(raw) : raw;
     let value = field.default;
     if (input && name !== "golf") {
       if (field.name === "seed" && /^\d{1,6}$/.test(input)) value = String(Number(input));

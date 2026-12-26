@@ -8,7 +8,7 @@ The only dependency is `@screenjoy/runtime`.
 ## Install
 
 ```bash
-npm install @screenjoy/downhill-ski@0.4.0
+npm install @screenjoy/downhill-ski@0.5.0
 ```
 
 ```js
@@ -86,3 +86,13 @@ Version 0.2.0+ and hosted browser sources support `speed="0"` (stop) through
 rendering resolution. See the [browser-source guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/browser-source.md).
 
 Licensed under MIT. Copyright 2026 Steven Partridge.
+
+## Optional host storage
+
+Set `game.storage` before insertion to supply synchronous `getItem`,
+`setItem` and `removeItem` methods. Throw on failure. Omit this property for
+browser storage. The host handles network confirmation and synchronization.
+
+Read mode keys and validate stored integers with `recordKey(mode)` and
+`parseRecord(raw)` from `@screenjoy/downhill-ski/saves`. Each new high
+score may trigger a write, so batch network updates in the host.

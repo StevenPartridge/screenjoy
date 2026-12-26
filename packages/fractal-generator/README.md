@@ -14,7 +14,7 @@ direction and speed at which neighboring orbits separate.
 ## Install
 
 ```sh
-npm install @screenjoy/fractal-generator@0.4.0
+npm install @screenjoy/fractal-generator@0.5.0
 ```
 
 Import the package in a client entry point using a bundler such as Vite.
@@ -62,6 +62,21 @@ The live shader uses up to 180 iterations. Fullscreen playback targets at most
 the renderer lowers its internal resolution until the next resize. When WebGL
 is unavailable, the component draws a still of the selected fractal. A lost
 WebGL context resumes from the same shot once restored.
+
+## Animated backgrounds
+
+```html
+<fractal-generator fit="cover" fps="15" power-preference="low-power"
+  pixel-budget="1000000" mode="burning-ship" style="height:360px"></fractal-generator>
+```
+
+Cover starts Burning Ship four seconds into its flight. It also selects
+`fallback="animate"`, which moves the software painter to a worker. You can
+request `animate` or `still` independently of cover. A restored WebGL
+context continues the same flight. The worker keeps only one frame in
+flight. Lower the pixel budget for slower devices. If both renderers fail,
+the element emits `unavailable`. A restrictive content security policy
+must allow `blob:` workers for animated fallback.
 
 ## Browser playback
 

@@ -4,6 +4,31 @@ These examples assume an installed package and a bundler. The root entry
 registers the element. `/element` exports its class and registration function
 without automatic registration. Keep browser registration in client code.
 
+## Start with defaults
+
+```sh
+npm install @screenjoy/starliner
+```
+
+```js
+import '@screenjoy/starliner';
+```
+
+```html
+<star-liner style="height:360px"></star-liner>
+```
+
+For explicit registration, use this client entry instead.
+
+```js
+import { registerStarliner } from '@screenjoy/starliner/element';
+registerStarliner();
+```
+
+Use **0.5.0** for `settings`, seeded randomization, host storage, background
+options and the Tavern package entry. Install matching versions of the
+scenes. Each package pins the same runtime automatically.
+
 ## Canvas scenes without third-party dependencies
 
 Starliner, Code Rain, Brick Maze and Atlas Quest draw their own artwork in Canvas 2D.
@@ -19,7 +44,7 @@ MIT notice with the bundle. These examples show independent options.
 | `import '@screenjoy/night-train-poker'` | `<night-train-poker seed="1944" style="display:block;height:600px"></night-train-poker>` |
 | `import '@screenjoy/atlas-quest'` | `<atlas-quest seed="1996" speed="1"></atlas-quest>` |
 
-Use matching 0.4.0 packages. Before publication, run `npm ci` and
+Before publication, run `npm ci` and
 `npm run build:packages` in the workspace root. Atlas Quest needs
 room for the question and answer buttons. Start with
 `width: 100%` and `height: 480px` on the element.
@@ -31,7 +56,7 @@ Removing the element disconnects observers and stops animation.
 
 ## Random settings
 
-In 0.4.0, add `randomize` to an element before connecting it. Explicit
+Since 0.4.0, add `randomize` to an element before connecting it. Explicit
 attributes win, even `seed="0"`, `speed="0"` or an empty string.
 
 ```html
@@ -60,6 +85,117 @@ when present, so omit the attribute to opt out.
 These are starting settings. Life and Pipes still advance their seeds during
 automatic restarts. Playback flags, motion preferences, frame rate, text,
 version and saved-game controls are never chosen at random.
+
+## Save a look
+
+Each element accepts `seed` as a string or number. With `randomize`,
+supplying the same seed and overrides reproduces the setup in the same
+release. Omit the seed for a fresh roll. Set options before mounting.
+
+```js
+import '@screenjoy/game-of-life';
+
+const life = document.createElement('game-of-life');
+life.style.height = '360px';
+life.settings = { randomize: true, seed: 42, stats: 'off', speed: 0.5 };
+document.body.append(life);
+
+const favorite = JSON.stringify(life.settings);
+const replay = document.createElement('game-of-life');
+replay.style.height = '360px';
+replay.settings = { ...JSON.parse(favorite), speed: 1 };
+document.body.append(replay);
+```
+
+The getter returns a new object containing the scene attributes that are
+present, including resolved random choices. Values are strings. It omits the
+randomize flag, unrelated HTML attributes, storage and gameplay state. The
+setter accepts attribute names and patches only the supplied settings. Pass
+`null` to remove an attribute. Capture settings after connection and before
+automatic restarts. Layout, time, interactions and game saves also affect play.
+
+## Backgrounds
+
+```html
+<fractal-generator fit="cover" fps="15" power-preference="low-power"
+  pixel-budget="1000000" style="width:100%;height:100%"></fractal-generator>
+```
+
+Import `@screenjoy/fractal-generator` and size its parent. The seven
+backgrounds support `fit="cover"` independently of `fullscreen`. Cover
+uses the element's CSS dimensions for layout, then scales the backing
+store at device pixel ratio (1–2×) within `pixel-budget`. Defaults are
+1,600,000 pixels and 1,024,000 for Brick Maze, which writes physical pixels.
+Set `pixel-ratio="1"` to cap density at 1×. The matching properties are
+`fit`, `pixelBudget` and `pixelRatio`. Ordinary previews keep their original
+composition, as do embeds using only `fullscreen`.
+
+Set `powerPreference` before mounting Pipes, Fishtank or Fractals.
+`low-power`, `high-performance` (default) and `default` are GPU hints.
+Listen for `unavailable` before insertion to replace a failed renderer.
+Fractals uses `fallback="animate"` automatically in cover mode, otherwise
+`still`. The worker needs `worker-src blob:` if a content security policy
+restricts workers. Pause, visibility, zero speed and reduced motion still
+apply. A restored WebGL context takes over the current shot.
+
+## Host saves
+
+Omit `storage` for normal local play. For an account-backed game, preload a
+synchronous cache and set the property **before insertion**. In Vue, use
+`:storage.prop="gameStorage"` on a registered element. Remount with a
+fresh element to switch accounts.
+
+```js
+import '@screenjoy/atlas-quest';
+
+const records = new Map();
+const game = document.createElement('atlas-quest');
+game.style.height = '520px';
+game.storage = {
+  getItem: key => records.get(key) ?? null,
+  setItem(key, value) { records.set(key, value); },
+  removeItem(key) { records.delete(key); },
+  messages: { progress: 'Gate cleared', rating: 'Rating selected', rounds: 'Course records' },
+};
+document.body.append(game);
+```
+
+This example keeps records in memory. Implement `GameStorage` from
+`@screenjoy/runtime` with synchronous methods and throw on failure. A
+failed provider never redirects to browser storage. Success messages use
+neutral text for a custom provider unless you supply `messages`. Golf's
+`saved` flags reflect acceptance by the synchronous store. Report network
+confirmation, retries, revision conflicts and cross-device updates in the
+host. Keep server-side limits and account-specific seed checks.
+
+| Public import | Server and test helpers |
+| --- | --- |
+| `@screenjoy/atlas-quest/saves` | `bookmarkKey(seed)`, `legacyBookmarkKey(seed)`, `parseBookmark(raw)`, `FEEDBACK_KEY`, `parseRatings(raw)` |
+| `@screenjoy/atlas-quest/questions` | `question(seed, index, legacy)` returns the deterministic prompt and correct answer index |
+| `@screenjoy/downhill-ski/saves` | `recordKey(mode)`, `parseRecord(raw)` |
+| `@screenjoy/pocket-golf/saves` | `PROGRESS_STORAGE_KEY`, `SCORE_STORAGE_KEY`, `BEST_ROUNDS_KEY`, `parseProgress(raw)`, `parseTotals(raw)`, `parseRound(card)`, `roundFinished(round)`, `settingsFromAddress(address)` |
+| `@screenjoy/night-train-poker/engine` | `keyFor(seed)`, `tavernKey(seed)`, `parseBookmark(raw)`, `parseSnapshot(raw)`, `resume`, `advance` and rules |
+
+Golf bests are a JSON array. Parse each card and require a finished round.
+A bare Golf element resumes the latest settled lie. Explicit course fields
+select a particular starting address. Quest migrates its old gate number
+to the `index/legacy` format and stores ratings separately. Ski updates a
+record as the score increases, so debounce remote writes in your cache.
+
+## Moving an existing integration off 0.4.0 workarounds
+
+1. Upgrade the eleven packages together and verify a single runtime with
+   `npm ls @screenjoy/runtime`. Keep existing key prefixes and serialized data.
+2. Replace build-time storage and label rewrites with `storage`. Import the
+   public helpers above in server validators and browser checks.
+3. Replace sizing subclasses, GPU rewrites and the custom software painter
+   with ordinary imports and the background attributes. Retain the host's
+   scene picker, motion controls and `unavailable` handler.
+4. Replace the copied poker UI with `@screenjoy/night-train-poker/tavern`
+   and `<tavern-poker>`. For a server-owned Train v1 game, retain the existing
+   `keyFor('1944')` key and pass its JSON as `snapshot`. See
+   [controlled poker](../packages/night-train-poker/README.md#host-controlled-play).
+   Remove bundler exclusions once no distribution transforms remain.
 
 ## React 19
 

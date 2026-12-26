@@ -12,10 +12,33 @@ disconnect cleanup. Fullscreen raises the backing resolution within a 1080p
 pixel budget while preserving logical layout. Individual savers can opt out or
 lower their fullscreen frame rate.
 
-The upcoming `randomize` boolean fills omitted scene settings once at
+The `randomize` boolean fills omitted scene settings once at
 connection. Set fixed attributes first. Chosen settings appear on the
 element and survive reconnection. See [random settings](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#random-settings)
 for each component's options.
+
+## Optional setup
+
+```js
+scene.settings = { seed: 42, randomize: true, speed: .5 };
+document.body.append(scene);
+const favorite = scene.settings;
+```
+
+Assign `favorite` to a fresh scene's `settings` to reuse the choices.
+The setter uses attribute names. Explicit attributes win, and an explicit
+seed also controls selection of missing values. The getter omits defaults
+that were never set, host data and the randomization flag.
+
+For backgrounds, `fit="cover"` uses the actual CSS layout box, with
+`pixel-budget` and `pixel-ratio` controlling backing resolution. Set
+`power-preference="low-power"` before mounting a WebGL scene. Listen for
+`unavailable` to switch scenes if rendering fails.
+
+Games accept `storage` before connection. Supply a synchronous `GameStorage`
+with `getItem`, `setItem` and `removeItem`. Throw on failure. Custom stores
+can provide `messages.progress`, `messages.rating` and `messages.rounds`.
+See the integration guide for host-managed saves.
 
 ## Requirements
 

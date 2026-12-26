@@ -152,9 +152,9 @@ test('the gallery ships complete notices for Screenjoy, bundled libraries and fo
     ['Vite runtime helpers', 'node_modules/vite/LICENSE.md'],
     ['Archivo', 'public/fonts/archivo-license.txt'],
     ['DM Sans', 'public/fonts/dm-sans-license.txt'],
-    ['Jersey 10', 'app/tavern/assets/jersey-10-LICENSE.txt'],
-    ['Jacquard 24', 'app/tavern/assets/jacquard-24-LICENSE.txt'],
-    ['IBM Plex Sans', 'app/tavern/assets/ibm-plex-sans-LICENSE.txt'],
+    ['Jersey 10', 'packages/night-train-poker/assets/tavern/jersey-10-LICENSE.txt'],
+    ['Jacquard 24', 'packages/night-train-poker/assets/tavern/jacquard-24-LICENSE.txt'],
+    ['IBM Plex Sans', 'packages/night-train-poker/assets/tavern/ibm-plex-sans-LICENSE.txt'],
   ]) {
     const text = await readFile(resolve(root, source), 'utf8');
     // Vite's file also lists dependencies used by the build tools.
@@ -203,7 +203,7 @@ test('the static gallery and Docker preview restrict scripts to the serving orig
   assert.ok(policy);
   assert.ok(caddy.includes(`Content-Security-Policy "${policy}"`));
   const rules = policy.split('; ');
-  for (const rule of ["default-src 'self'", "script-src 'self'", "base-uri 'none'", "object-src 'none'"]) {
+  for (const rule of ["default-src 'self'", "script-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "object-src 'none'"]) {
     assert.ok(rules.includes(rule), rule);
   }
 });
@@ -229,7 +229,7 @@ test('Code Rain shares custom looks and escaped messages through the gallery and
   }
 });
 
-test("Code Rain offers a full shuffle in 0.4.0 and keeps archived seed controls", async () => {
+test("Code Rain offers a full shuffle in 0.5.0 and keeps archived seed controls", async () => {
   const { shuffleRainScene } = await import("@screenjoy/code-rain/settings");
   const roll = shuffleRainScene();
   const html = render("/?saver=rain&" + new URLSearchParams(roll));
@@ -249,13 +249,17 @@ test("Code Rain offers a full shuffle in 0.4.0 and keeps archived seed controls"
 test("Poker keeps one index entry with selectable versions and pinned shares", async () => {
   const { SCENES, sceneSourceUrl, parseSceneParameters } = await import("../../outputs/site-renderer/prerender.js");
   const scene = SCENES.find(scene => scene.gallery === "poker");
-  assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.4.0"]);
+  assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.5.0"]);
   const train = JSON.parse(await readFile(resolve(root, "node_modules/archive-night-train-poker-0.3.0/package.json"), "utf8"));
   assert.equal(train.version, scene.versions[0].version, "Preserve a pinned train build before changing the package version");
   assert.match(render("/?saver=poker"), /<night-train-poker/);
   assert.match(render("/?saver=poker&version=other"), /<night-train-poker/);
   assert.match(render("/scene/night-train-poker?version=other"), /Check this scene URL/);
   assert.match(render("/scene/night-train-poker?version=0.4.0&version=0.3.0"), /Check this scene URL/);
+  assert.match(render("/?saver=poker&version=0.4.0"), /<tavern-poker/);
+  assert.match(render("/scene/night-train-poker?version=0.4.0"), /The Crooked Crown browser source/);
+  assert.deepEqual(await readFile(resolve(output, "downloads/poker-0.4.0.html")),
+    await readFile(resolve(output, "downloads/poker-0.5.0.html")));
   for (const {version, title, tag} of scene.versions) {
     const html = render("/?saver=poker&version="+version+"&seed=71&speed=2");
     assert.equal((html.match(/aria-keyshortcuts="p"/g) ?? []).length, 1);
@@ -264,6 +268,10 @@ test("Poker keeps one index entry with selectable versions and pinned shares", a
     assert.ok(html.includes('href="/downloads/poker-'+version+'.html"'));
     assert.equal(html.includes("npm install @screenjoy/night-train-poker@" + train.version), tag === "night-train-poker");
     assert.ok(!html.includes("@screenjoy/night-train-poker@0.4.0"));
+    if (tag === "tavern-poker") {
+      assert.ok(html.includes("npm install @screenjoy/night-train-poker@0.5.0"));
+      assert.ok(html.includes("@screenjoy/night-train-poker/tavern"));
+    }
     const source = new URL(sceneSourceUrl(scene, {version, seed:"71"}));
     assert.equal(source.searchParams.get("version"),version);
     assert.equal(parseSceneParameters(scene, source.searchParams).values.version,version);
@@ -303,12 +311,15 @@ test('the release menu, embeds, package pins and downloads match every shipped s
       assert.match(render('/scene/'+scene.slug+'?'+invalid),/Check this scene URL/);
     }
   }
-  assert.equal(count,59);
+  assert.equal(count,69);
   for (const slug of ["game-of-life","code-rain"]) {
     const scene = SCENES.find(item => item.slug === slug);
     const legacy = parseSceneParameters(scene, new URLSearchParams("release=preview"));
     assert.deepEqual(legacy.errors, []);
     assert.equal(legacy.values.release, "0.4.0");
+    assert.ok(render("/?saver="+scene.gallery+"&release=preview").includes("<"+scene.tag+"-v0-4-0 "));
+    assert.deepEqual(parseSceneParameters(scene, new URLSearchParams("release=0.5.0&fit=cover")).errors, []);
+    assert.ok(parseSceneParameters(scene, new URLSearchParams("release=0.4.0&fit=cover")).errors.length);
   }
   assert.doesNotMatch(render('/scene/pocket-golf?release=0.3.0&version=g4'),/Check this scene URL/);
   assert.match(render('/scene/atlas-quest?release=0.1.0'),/Check this scene URL/);
@@ -318,10 +329,10 @@ test('the release menu, embeds, package pins and downloads match every shipped s
   assert.doesNotMatch(render('/scene/pocket-golf?release=0.2.2&version=g3'),/Check this scene URL/);
 });
 
-test('Life 0.4.0 keeps each shuffle editable and reproducible without changing archived controls', async () => {
+test('Life 0.5.0 keeps each shuffle editable and reproducible without changing archived controls', async () => {
   const { SCENES, sceneSourceUrl, parseSceneParameters } = await import('../../outputs/site-renderer/prerender.js');
   const scene = SCENES.find(scene => scene.slug === 'game-of-life');
-  const values = { release: '0.4.0', seed: '211', rule: 'brain', lens: 'garden', palette: 'poppy',
+  const values = { release: '0.5.0', seed: '211', rule: 'brain', lens: 'garden', palette: 'poppy',
     pattern: 'islands', scale: 'bold', stats: 'off', trails: 'short', speed: '1.25', density: '0.25' };
   const html = render('/?saver=life&' + new URLSearchParams(values));
   const tag = html.match(/<game-of-life [^>]*>/)[0];

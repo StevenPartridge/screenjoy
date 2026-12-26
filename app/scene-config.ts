@@ -1,5 +1,5 @@
 import { choices as lifeChoices } from "@screenjoy/game-of-life/settings";
-import {releaseDefinitions} from "./releases";
+import {currentRelease, releaseDefinitions} from "./releases";
 import { choices, messageLimit, ranges } from "@screenjoy/code-rain/settings";
 
 /** One configuration contract for the hosted scene, URL builder, and docs. */
@@ -29,11 +29,16 @@ const pokerVersions: readonly SceneVersion[] = [
     load: async () => { (await import("archive-night-train-poker-0.3.0/element")).registerNightTrainPoker(); },
   },
   {
-    version: "0.4.0", label: "Tavern", title: "The Crooked Crown", tag: "tavern-poker",
+    version: currentRelease, label: "Tavern", title: "The Crooked Crown", tag: "tavern-poker",
     description: "Play for gold at the Crooked Crown. Meet nine regulars, collect their keepsakes and solve the mystery of the thirteenth bell.",
     load: async () => { await import("./tavern/main"); },
   },
 ];
+
+// The original Tavern was gallery-only. Retain its links and save slots.
+export function pokerVersion(value: string) {
+  return value === "0.4.0" ? "0.5.0" : value;
+}
 
 export function selectedVersion(scene: SceneDefinition, values: Record<string, string>) {
   return scene.versions?.find(entry => entry.version === values.version) ?? scene.versions?.[0];
@@ -133,13 +138,19 @@ const groups = definitions.map(scene => {
   return releaseDefinitions({ ...scene, fields: [...selector, ...scene.fields, ...common] });
 });
 export const SCENES = groups.map(group => group[0]);
+function resolveRelease(scene: SceneDefinition, release: string) {
+  // Previously shared preview URLs refer to the controls shipped in 0.4.0.
+  return release === "preview" && !scene.releases?.includes("preview") &&
+    (scene.gallery === "rain" || scene.gallery === "life") ? "0.4.0" : release;
+}
 export function sceneForSlug(slug:string,release?:string|null) {
   const group=groups.find(group=>group[0].slug===slug);
-  return group?.find(scene=>scene.release===release) ?? group?.[0];
+  return group && sceneForGallery(group[0].gallery,release);
 }
 export function sceneForGallery(gallery:string,release?:string|null) {
   const group=groups.find(group=>group[0].gallery===gallery)!;
-  return group.find(scene=>scene.release===release) ?? group[0];
+  const selected = resolveRelease(group[0], release ?? "");
+  return group.find(scene=>scene.release===selected) ?? group[0];
 }
 export function defaultSceneValues(scene: SceneDefinition) { return Object.fromEntries(scene.fields.map(field => [field.name, field.default])); }
 
@@ -152,9 +163,8 @@ export function parseSceneParameters(scene: SceneDefinition, params: URLSearchPa
     if (!field) { errors.push(`Unknown parameter: ${key}.`); continue; }
     if (params.getAll(key).length !== 1) { errors.push(`Use ${key} only once.`); continue; }
     let value = params.get(key)!;
-    // Previously shared preview URLs refer to the controls shipped in 0.4.0.
-    if (key === "release" && value === "preview" && !field.options?.includes(value)
-      && (scene.gallery === "rain" || scene.gallery === "life")) value = "0.4.0";
+    if (key === "release") value = resolveRelease(scene, value);
+    if (scene.versions && key === "version") value = pokerVersion(value);
     if (field.maxLength && value.length > field.maxLength) {
       errors.push(`${key} must be at most ${field.maxLength} characters.`); continue;
     }

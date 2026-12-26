@@ -67,6 +67,12 @@ export function paintStill(
 ) {
   const { width, height } = context.canvas;
   const image = context.createImageData(width, height);
+  paintPixels(image, mode, frame);
+  context.putImageData(image, 0, 0);
+}
+
+export function paintPixels(image: ImageData, mode: FractalMode, frame: Frame) {
+  const { width, height } = image;
   const short = Math.min(width, height);
   const cosine = frame.scale * Math.cos(frame.rotation);
   const sine = frame.scale * Math.sin(frame.rotation);
@@ -105,5 +111,4 @@ export function paintStill(
       image.data[offset + 3] = 255;
     }
   }
-  context.putImageData(image, 0, 0);
 }

@@ -1,6 +1,6 @@
 import { pinIcon, trophyIcon } from './controls.js';
 import { settingsFromAddress } from './generator.js';
-import { bestRounds, coursePars, relative, roundSnapshot, sum, type Round, type RoundLength, type RoundSnapshot } from './round.js';
+import { type BestRounds, coursePars, relative, roundSnapshot, sum, type Round, type RoundLength, type RoundSnapshot } from './round.js';
 import type { GolfTotals } from './scores.js';
 
 type CardState = {
@@ -111,7 +111,8 @@ export class Scorecard {
   private preview?: RoundLength;
   private history = false;
 
-  constructor(private readonly close: () => void, private readonly play: (address: string, length: RoundLength) => void,
+  constructor(private readonly bestRounds: BestRounds, private readonly roundsMessage: () => string,
+    private readonly close: () => void, private readonly play: (address: string, length: RoundLength) => void,
     private readonly free: () => void) {
     this.overlay.hidden = true;
     this.panel.setAttribute('role', 'dialog');
@@ -176,8 +177,8 @@ export class Scorecard {
   }
 
   private records() {
-    const records = bestRounds.list();
-    this.heading('Best rounds', bestRounds.saved ? 'Saved in this browser' : 'Saved in this tab only', true);
+    const records = this.bestRounds.list();
+    this.heading('Best rounds', this.bestRounds.saved ? this.roundsMessage() : 'Saved in this tab only', true);
     const list = node('div', 'book-list');
     if (!records.length) list.append(node('div', 'book-note', 'Finish 9 or 18 holes to save a course here.'));
     for (const entry of records) {
@@ -197,7 +198,7 @@ export class Scorecard {
     const preview = this.preview !== undefined;
     const start = round?.start ?? address;
     const blank: Round = { start, length: this.preview ?? 9, scores: [] };
-    const card = preview || !round ? roundSnapshot(blank, coursePars(blank)) : round;
+    const card = preview || !round ? roundSnapshot(blank, coursePars(blank), this.bestRounds) : round;
     const n = card.scores.length;
     const title = preview ? 'Play a round' : card.complete ? 'Round complete' : 'Scorecard';
     this.heading(title, courseName(start), card.complete);
@@ -247,6 +248,6 @@ export class Scorecard {
       this.actions(exit, button('Restart round', play), primary('Resume', this.close));
     }
     const lifetime = `Lifetime · ${totals.holes} ${totals.holes === 1 ? 'hole' : 'holes'} · ${relative(totals.score)}`;
-    this.panel.append(node('div', 'book-foot', saved && bestRounds.saved ? lifetime : 'Storage unavailable · scores stay in this tab'));
+    this.panel.append(node('div', 'book-foot', saved && this.bestRounds.saved ? lifetime : 'Storage unavailable · scores stay in this tab'));
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/pocket-golf",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A self-contained miniature golf game with replayable island courses for Screenjoy.",
   "type": "module",
   "files": [
@@ -19,6 +19,10 @@
     "./element": {
       "types": "./dist/pocket-golf.d.ts",
       "import": "./dist/pocket-golf.js"
+    },
+    "./saves": {
+      "types": "./dist/saves.d.ts",
+      "import": "./dist/saves.js"
     }
   },
   "scripts": {
@@ -27,7 +31,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.4.0"
+    "@screenjoy/runtime": "0.5.0"
   },
   "license": "MIT",
   "publishConfig": {

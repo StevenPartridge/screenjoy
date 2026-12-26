@@ -7,7 +7,7 @@ system monospace font to lay out messages. No downloads or external images
 are needed at runtime.
 
 ```sh
-npm install @screenjoy/code-rain@0.4.0
+npm install @screenjoy/code-rain@0.5.0
 ```
 
 ```js

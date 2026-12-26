@@ -1,3 +1,4 @@
+import { browserStorage, type GameStorage } from "@screenjoy/runtime";
 import type { Feedback, Rating } from "./feedback.js";
 import type { Question } from "./questions.js";
 
@@ -138,7 +139,7 @@ export class Panel {
 
   get columns() { return this.grid.className === "grid long" ? 1 : 2; }
 
-  constructor(shadow: ShadowRoot, act: (action: Action) => void) {
+  constructor(shadow: ShadowRoot, act: (action: Action) => void, private messages: () => GameStorage["messages"] = () => browserStorage.messages) {
     this.live.setAttribute("role", "status");
     this.box.setAttribute("aria-labelledby", "question");
     this.prompt.id = "question";
@@ -194,7 +195,7 @@ export class Panel {
 
   rated(status: Status) {
     this.ratings(status);
-    this.live.textContent = !status.rating ? "Rating removed" : status.saved ? "Rating saved in this browser" : this.session.textContent;
+    this.live.textContent = !status.saved ? this.session.textContent : !status.rating ? "Rating removed" : this.messages()?.rating ?? "Rating selected";
   }
 
   download(json: string) {
@@ -250,7 +251,7 @@ export class Panel {
     this.explain.textContent = q.explanation;
     this.pass.textContent = destination ? `Enter ${destination}  ›` : "Pass through  ›";
     this.note.hidden = false;
-    this.note.textContent = saved ? "Progress saved in this browser" : "Progress stays in this session";
+    this.note.textContent = saved ? this.messages()?.progress ?? "Gate cleared" : "Progress stays in this session";
     this.live.textContent = `Correct. ${q.explanation} ${this.note.textContent}.`;
     this.page.scrollTop = 0;
     this.pass.focus({ preventScroll: true });

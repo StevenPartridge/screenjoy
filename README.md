@@ -14,11 +14,12 @@ The numbered packages run their original code and matching runtime. Each
 older game gets its own save slot. Pocket Golf uses `release` for the player
 and `version` for the course generator.
 
-The workspace targets **0.4.0**. The Poker picker identifies the original
-Train table as 0.3.0 and The Crooked Crown as 0.4.0. The
-`@screenjoy/night-train-poker` package contains the Train game. The Tavern
-edition is available through the gallery and as a standalone HTML file.
-See [CHANGELOG](CHANGELOG.md) for changes since 0.1.0.
+Screenjoy **0.5.0** adds repeatable settings, optional host storage and
+cover rendering. Night Train Poker now includes both Train and The Crooked
+Crown. Import `@screenjoy/night-train-poker/tavern` for `<tavern-poker>`.
+Existing 0.4.0 Tavern links open the packaged edition with the same saves.
+See the
+[integration guide](docs/integration.md) and [changelog](CHANGELOG.md).
 
 | Package | Element | Rendering |
 | --- | --- | --- |
@@ -43,7 +44,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.4.0
+npm install @screenjoy/starliner@0.5.0
 ```
 
 ```js
@@ -53,8 +54,7 @@ import '@screenjoy/starliner';
 
 ```html
 <!-- index.html -->
-<star-liner seed="2026" mode="cruise"
-  style="width: 100%; height: 360px;"></star-liner>
+<star-liner style="height: 360px"></star-liner>
 <script type="module" src="/src/main.js"></script>
 ```
 
@@ -78,6 +78,19 @@ For server-rendered applications, register elements on the client after mount.
 See [framework examples](docs/integration.md). Registration is idempotent; the
 `/element` entry exposes a manual registration function. Do not instantiate an
 element on a server without a DOM.
+
+### Repeat a setup
+
+One seed can choose the missing settings. Leave it
+out for a fresh roll. Save `scene.settings` after mounting to reuse the choices.
+
+```js
+const sky = document.createElement('star-liner');
+sky.style.height = '360px';
+sky.settings = { randomize: true, seed: 'sundown', speed: 0.5 };
+document.body.append(sky);
+const favorite = sky.settings;
+```
 
 ### Random settings
 
@@ -152,7 +165,7 @@ seed remembers the exact turn, stacks, stats and optional conversations.
 Choose a portrait to talk or open **Passengers** to revisit a story.
 See the [package guide](packages/night-train-poker/README.md) for details.
 
-Select **Tavern · 0.4.0** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.4.0).
+Select **Tavern · 0.5.0** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.5.0).
 Play for imaginary gold, spend time with nine regulars and collect their
 keepsakes. Choose **Table notes** to see what they remember about your play.
 The [story tour](https://screenjoy.didish.art/poker/tales) opens every
@@ -175,6 +188,10 @@ npm run test:consumer -- --skip-build
 npm run site:build
 npm run site:check
 ```
+
+For browser checks, install Chromium with `npx playwright@1.60.0 install chromium`
+and run `npm run test:consumer -- --skip-build --browser`. This runs an
+isolated Vite build from tarballs with simulated renderer failures.
 
 `npm test` rebuilds the packages and the Vinext demo. The consumer check uses
 those builds to install real tarballs in a temporary directory and checks types,

@@ -16,6 +16,7 @@ function run(command, args, cwd = root) {
 const plan = await releasePlan();
 assert.deepEqual(packageBlockers(plan), []);
 const { all, workspace } = plan;
+const browser = process.argv.includes('--browser');
 const registry = process.argv.includes('--registry');
 if (!registry && !process.argv.includes('--skip-build')) run('npm', ['run', 'build:packages']);
 const output = registry ? await mkdtemp(join(tmpdir(), 'screenjoy-report-')) : resolve(root, 'outputs/release');
@@ -36,6 +37,10 @@ async function pack() {
       if (typeof entry !== 'object') continue;
       for (const file of Object.values(entry)) assert(files.includes(file.replace(/^\.\//,'')), `Missing export ${file}`);
     }
+    if (manifest.name.endsWith('/night-train-poker')) {
+      assert.equal(files.filter(f => f.endsWith('-LICENSE.txt')).length, 3);
+      assert.equal(files.filter(f => f.endsWith('.woff2')).length, 3);
+    }
     if (manifest.name.endsWith('/fishtank')) assert.equal(files.filter(f => f.endsWith('.glb')).length, 7);
     if (manifest.name === '@screenjoy/atlas-quest') assert(files.includes('REFERENCES.md'), 'Atlas Quest must include its editorial index');
     report.push({name:manifest.name,version:packed.version,filename:packed.filename,size:packed.size,unpackedSize:packed.unpackedSize,integrity:packed.integrity,fileCount:files.length});
@@ -44,7 +49,7 @@ async function pack() {
 }
 const report = registry ? (await verifiedCandidate()).packages : await pack();
 const dependencies = Object.fromEntries(report.map(p=>[p.name, registry ? p.version : `file:./${p.filename}`]));
-await writeFile(join(consumer,'package.json'), JSON.stringify({name:'screenjoy-installed-consumer',private:true,type:'module',dependencies,devDependencies:{vite:workspace.devDependencies.vite,typescript:workspace.devDependencies.typescript,vue:'3.5.42','@vitejs/plugin-vue':'6.0.8',react:workspace.dependencies.react,'react-dom':workspace.dependencies['react-dom'],'@types/react':workspace.devDependencies['@types/react'],'@types/react-dom':workspace.devDependencies['@types/react-dom']}},null,2));
+await writeFile(join(consumer,'package.json'), JSON.stringify({name:'screenjoy-installed-consumer',private:true,type:'module',dependencies,devDependencies:{...(browser && {playwright:'1.60.0'}),vite:workspace.devDependencies.vite,typescript:workspace.devDependencies.typescript,vue:'3.5.42','@vitejs/plugin-vue':'6.0.8',react:workspace.dependencies.react,'react-dom':workspace.dependencies['react-dom'],'@types/react':workspace.devDependencies['@types/react'],'@types/react-dom':workspace.devDependencies['@types/react-dom']}},null,2));
 if (registry) await installFromRegistry(report, consumer);
 else run('npm',['install','--prefer-online','--ignore-scripts','--no-audit','--no-fund','--package-lock','--registry=https://registry.npmjs.org/'],consumer);
 const installedLock = JSON.parse(await readFile(join(consumer, 'package-lock.json'), 'utf8'));
@@ -67,6 +72,7 @@ for (const { name, version, integrity } of report) {
 await writeFile(join(consumer, 'ssr.mjs'), `
   import assert from 'node:assert/strict';
   import { SaverElement } from '@screenjoy/runtime';
+  await import('@screenjoy/night-train-poker/tavern');
   for (const name of ${JSON.stringify(Object.keys(dependencies))}) {
     if (name === '@screenjoy/runtime') continue;
     const scene = await import(name);
@@ -83,17 +89,24 @@ await writeFile(join(consumer,'vite.config.js'), `import vue from '@vitejs/plugi
 await writeFile(join(consumer,'Scene.vue'), `<script setup>import {onMounted} from 'vue'; onMounted(() => { void import('@screenjoy/starliner'); });</script><template><star-liner seed="2026" mode="cruise" style="width:320px;height:240px" /></template>`);
 await writeFile(join(consumer,'vue.d.ts'), `declare module '*.vue' { import type {DefineComponent} from 'vue'; const component: DefineComponent; export default component; }`);
 await writeFile(join(consumer,'react.tsx'), `import {useEffect} from 'react'; import type {StarlinerElement} from '@screenjoy/starliner/element'; import type {DetailedHTMLProps,HTMLAttributes} from 'react'; declare module 'react' { namespace JSX { interface IntrinsicElements { 'star-liner': DetailedHTMLProps<HTMLAttributes<StarlinerElement>,StarlinerElement> & {seed?:string;mode?:'cruise'|'ftl'}; } } } export default function Scene() { useEffect(() => { void import('@screenjoy/starliner'); }, []); return <star-liner seed="2026" mode="cruise" style={{width:320,height:240}} />; }`);
+await writeFile(join(consumer,'examples.ts'), await readFile(join(root,'scripts/release/fixtures/examples.ts')));
 const main = await readFile(join(consumer,'main.ts'),'utf8');
-await writeFile(join(consumer,'main.ts'), main + `import {createApp} from 'vue'; import VueScene from './Scene.vue'; createApp(VueScene).mount('#vue-root'); import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import ReactScene from './react'; createRoot(document.querySelector('#react-root')!).render(createElement(ReactScene));`);
+await writeFile(join(consumer,'main.ts'), main + `import './examples'; import {createApp} from 'vue'; import VueScene from './Scene.vue'; createApp(VueScene).mount('#vue-root'); import {createRoot} from 'react-dom/client'; import {createElement} from 'react'; import ReactScene from './react'; createRoot(document.querySelector('#react-root')!).render(createElement(ReactScene));`);
 run('node',['node_modules/typescript/bin/tsc','--noEmit'],consumer);
 run('node',['node_modules/vite/bin/vite.js','build'],consumer);
 const assets = await readdir(join(consumer,'dist/assets'));
-assert.equal(assets.filter(f=>f.endsWith('.webp')).length,2,'consumer must emit both poker illustrations');
+assert.equal(assets.filter(f=>f.endsWith('.webp')).length,4,'consumer must emit Train and Tavern illustrations');
+assert.equal(assets.filter(f=>f.endsWith('.woff2')).length,3,'consumer must emit all Tavern fonts');
 assert.equal(assets.filter(f=>f.endsWith('.glb')).length,7,'consumer must emit all seven fish models');
 // Reuse existing behavioral tests against the installed archives, without workspace links.
 const testSource = await readFile(resolve(root,'tests/pocket-golf-package.test.mjs'),'utf8');
 await writeFile(join(consumer,'package.test.mjs'),testSource);
-run('node',['--test','package.test.mjs'],consumer);
+await writeFile(join(consumer, 'api.test.mjs'), await readFile(join(root, 'tests/consumer-api.test.mjs')));
+run('node',['--test','package.test.mjs','api.test.mjs'],consumer);
+if (browser) {
+  await writeFile(join(consumer,'browser.mjs'), await readFile(join(root,'scripts/release/fixtures/browser.mjs')));
+  console.log(run('node', ['browser.mjs'], consumer));
+}
 const reportName = registry ? 'registry-consumer-report.json' : 'consumer-report.json';
-await writeFile(join(output,reportName),JSON.stringify({checkedAt:new Date().toISOString(),consumer,checks:['tarball contents and integrity','matching MIT notices','no workspace symlinks','exact runtime pins and shared runtime instance','Node import without DOM','strict consumer TypeScript', 'Vue SFC and React TSX integration','Vite production build','seven emitted GLBs','installed Golf lifecycle tests'],packages:report},null,2)+'\n');
+await writeFile(join(output,reportName),JSON.stringify({checkedAt:new Date().toISOString(),consumer,checks:['tarball contents and integrity','matching MIT notices','no workspace symlinks','exact runtime pins and shared runtime instance','Node import without DOM','strict consumer TypeScript', 'Vue SFC and React TSX integration','Vite production build','seven emitted GLBs','installed Golf lifecycle tests','public save parsers and poker engine','Tavern assets',...(browser ? ['Chromium embeds, games and backgrounds'] : [])],packages:report},null,2)+'\n');
 console.log(`Passed: ${report.length} installed tarballs at ${workspace.version}, shared runtime, strict types, SSR imports, Vite build, seven GLBs, and Golf lifecycle.\nConsumer: ${consumer}\nReport: ${join(output,reportName)}`);

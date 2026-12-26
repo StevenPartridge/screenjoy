@@ -1,5 +1,6 @@
 import { pickRandom, randomSeed, normalizeSpeed, SaverElement } from "@screenjoy/runtime";
-import { journey } from "./journey.js";
+import { workerSource } from "./worker-source.js";
+import { journey, type Frame } from "./journey.js";
 import { orbitPrefix, paintStill } from "./orbit.js";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shader.js";
 
@@ -91,36 +92,37 @@ function createRenderer(gl: WebGLRenderingContext) {
 }
 
 export class FractalGeneratorElement extends SaverElement {
-  static observedAttributes = [...SaverElement.observedAttributes, "seed", "speed", "mode"];
+  static observedAttributes = [...SaverElement.gpuAttributes, "seed", "speed", "mode", "fallback"];
 
-  private readonly gl: WebGLRenderingContext | null;
+  private gl: WebGLRenderingContext | null = null;
+  private worker?: Worker;
+  private busy = false;
+  private renderedAt = -1;
   private renderer: ReturnType<typeof createRenderer> = null;
-  private fallback: HTMLCanvasElement | null = null;
+  private layer: HTMLCanvasElement | null = null;
   private elapsed = 0;
   private lastTick = 0;
   private slowFrames = 0;
   private camera: ReturnType<typeof journey> | null = null;
 
-  constructor() {
-    super();
-    this.gl = this.canvas.getContext("webgl", {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: false,
-    });
+  get fallback(): "animate" | "still" {
+    const value = this.getAttribute("fallback");
+    if (value === "animate" || value === "still") return value;
+    return this.fit === "cover" ? "animate" : "still";
   }
+  set fallback(value: "animate" | "still") { this.setAttribute("fallback", value); }
 
   regenerate(seed?: string | number) {
     this.setAttribute("seed", String(seed ?? Math.floor(Math.random() * 999999)));
   }
 
-  protected randomSettings() {
+  protected get defaultSeed() { return "314159"; }
+
+  protected randomSettings(random: () => number) {
     return {
-      seed: randomSeed(),
-      speed: pickRandom([0.35, 0.5, 0.65, 0.85, 1]),
-      mode: pickRandom(MODES),
+      seed: randomSeed(random),
+      speed: pickRandom([0.35, 0.5, 0.65, 0.85, 1], random),
+      mode: pickRandom(MODES, random),
     };
   }
 
@@ -167,6 +169,12 @@ export class FractalGeneratorElement extends SaverElement {
   protected elementDidConnect() {
     this.canvas.addEventListener("webglcontextlost", this.handleContextLost);
     this.canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
+    try {
+      this.gl = this.canvas.getContext("webgl", {
+        alpha: false, antialias: false, depth: false,
+        powerPreference: this.powerPreference, preserveDrawingBuffer: false,
+      });
+    } catch { this.gl = null; }
     this.initializeRenderer();
   }
 
@@ -184,12 +192,16 @@ export class FractalGeneratorElement extends SaverElement {
 
   protected resetScene() {
     this.removeFallback();
-    this.camera = journey(this.getAttribute("seed") ?? "314159", this.mode);
-    this.elapsed = 0;
+    this.camera = journey(this.seed, this.mode);
+    this.elapsed = this.fit === "cover" && this.mode === "burning-ship" ? 4 : 0;
   }
 
   protected attributeDidChange(name: string) {
-    if (name === "seed" || name === "mode") this.resetScene();
+    if (name === "seed" || name === "mode" || name === "fit") this.resetScene();
+    if (name === "fallback" || name === "fit") {
+      this.removeFallback();
+      this.setAnimationSettled(!this.renderer && this.fallback === "still");
+    }
   }
 
   protected updateFrame(deltaSeconds: number) {
@@ -217,7 +229,7 @@ export class FractalGeneratorElement extends SaverElement {
   protected canvasDidResize() {
     this.slowFrames = 0;
     this.lastTick = 0;
-    this.gl?.viewport(0, 0, this.canvasWidth, this.canvasHeight);
+    if (this.renderer) this.gl?.viewport(0, 0, this.canvasWidth, this.canvasHeight);
   }
 
   protected drawFrame() {
@@ -229,8 +241,19 @@ export class FractalGeneratorElement extends SaverElement {
       return;
     }
 
-    const mode = this.mode;
     const frame = this.camera(this.elapsed, this.canvasWidth / this.canvasHeight);
+    try { this.drawWebGL(gl, renderer, frame); }
+    catch {
+      gl.deleteBuffer(renderer.buffer);
+      gl.deleteProgram(renderer.program);
+      this.renderer = null;
+      this.setAnimationSettled(this.fallback === "still");
+      this.drawFallback();
+    }
+  }
+
+  private drawWebGL(gl: WebGLRenderingContext, renderer: NonNullable<typeof this.renderer>, frame: Frame) {
+    const mode = this.mode;
     const { rotation, scale, palette } = frame;
     const radius =
       scale *
@@ -259,44 +282,84 @@ export class FractalGeneratorElement extends SaverElement {
   }
 
   private initializeRenderer() {
-    if (this.gl && !this.gl.isContextLost()) {
-      this.renderer = createRenderer(this.gl);
-      this.canvasDidResize();
-    }
+    try {
+      if (this.gl && !this.gl.isContextLost()) {
+        this.renderer = createRenderer(this.gl);
+        this.canvasDidResize();
+      }
+    } catch { this.renderer = null; }
     if (this.renderer) this.removeFallback();
-    this.setAnimationSettled(!this.renderer);
+    this.setAnimationSettled(!this.renderer && this.fallback === "still");
   }
 
   private drawFallback() {
     if (!this.camera) return;
-    const width = this.layoutWidth,
-      height = this.layoutHeight;
-    if (this.fallback?.width === width && this.fallback.height === height) return;
-    // A canvas with a lost or failed WebGL renderer cannot switch to 2D.
-    // Keep the original connected so it can receive the restoration event.
-    if (!this.fallback) {
-      this.fallback = document.createElement("canvas");
-      this.fallback.setAttribute("aria-hidden", "true");
-      this.canvas.before(this.fallback);
-      this.canvas.style.display = "none";
+    // Never queue frames behind a slow software render.
+    const width = this.fit === "cover" ? this.canvasWidth : this.layoutWidth;
+    const height = this.fit === "cover" ? this.canvasHeight : this.layoutHeight;
+    if (this.layer && (this.layer.width !== width || this.layer.height !== height)) this.removeFallback();
+    if (this.busy || this.renderedAt === this.elapsed) return;
+    try {
+      if (!this.layer) {
+        this.layer = document.createElement("canvas");
+        this.layer.width = width;
+        this.layer.height = height;
+        this.layer.setAttribute("aria-hidden", "true");
+        this.canvas.before(this.layer);
+        this.canvas.style.display = "none";
+      }
+      const context = this.layer.getContext("2d", { alpha: false });
+      if (!context) throw new Error("No software canvas");
+      const frame = this.camera(this.elapsed, width / height);
+      this.renderedAt = this.elapsed;
+      if (this.fallback === "still") {
+        paintStill(context, this.mode, frame);
+        return;
+      }
+      if (!this.worker) this.startWorker(context);
+      this.busy = true;
+      this.worker!.postMessage({ width, height, mode: this.mode, frame });
+    } catch (error) {
+      this.removeFallback();
+      this.unavailable(error);
     }
-    this.fallback.width = width;
-    this.fallback.height = height;
-    const context = this.fallback.getContext("2d", { alpha: false });
-    if (context) paintStill(context, this.mode, this.camera(this.elapsed, width / height));
+  }
+
+  private startWorker(context: CanvasRenderingContext2D) {
+    const url = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+    try { this.worker = new Worker(url); }
+    finally { URL.revokeObjectURL(url); }
+    const worker = this.worker;
+    const fail = (error: unknown) => {
+      if (this.worker !== worker) return;
+      this.removeFallback();
+      this.unavailable(error);
+    };
+    worker.onerror = worker.onmessageerror = fail;
+    worker.onmessage = ({ data }: MessageEvent<ImageData>) => {
+      if (this.worker !== worker) return;
+      this.busy = false;
+      try { context.putImageData(data, 0, 0); }
+      catch (error) { fail(error); }
+    };
   }
 
   private removeFallback() {
-    if (!this.fallback) return;
-    this.fallback.remove();
-    this.fallback = null;
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.busy = false;
+    this.renderedAt = -1;
+    if (!this.layer) return;
+    this.layer.remove();
+    this.layer = null;
     this.canvas.style.display = "";
   }
 
   private handleContextLost = (event: Event) => {
     event.preventDefault();
     this.renderer = null;
-    this.setAnimationSettled(true);
+    this.setAnimationSettled(this.fallback === "still");
+    this.requestDraw();
   };
 
   private handleContextRestored = () => {

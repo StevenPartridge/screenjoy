@@ -9,7 +9,7 @@ const records = new Set([
 ]);
 
 function isSavedKey(key: string) {
-  return records.has(key) || /^screenjoy\.archive\.0\.[12]\.\d+:screenjoy[.:]/.test(key) || key.startsWith("screenjoy.crooked-crown.v1:") || key.startsWith("screenjoy.night-train-poker.v1:") || /^screenjoy\.atlas-quest\.v[12]:/.test(key);
+  return records.has(key) || /^screenjoy\.archive\.0\.(?:1\.0|2\.[012]|[34]\.0):screenjoy[.:]/.test(key) || key.startsWith("screenjoy.crooked-crown.v1:") || key.startsWith("screenjoy.night-train-poker.v1:") || /^screenjoy\.atlas-quest\.v[12]:/.test(key);
 }
 
 function savedKeys(storage: Pick<Storage, "key" | "length">) {
