@@ -23,6 +23,14 @@ async function files(directory, prefix = '') {
   return paths.sort();
 }
 
+// A new build tag can correct release tooling before publication without
+// moving a protected tag or changing the version exposed to npm consumers.
+export function packageTagVersion(tag) {
+  const match = /^v(\d+\.\d+\.\d+)(?:\+build\.[1-9]\d*)?$/.exec(tag);
+  assert(match, 'Expected a package release tag');
+  return match[1];
+}
+
 export async function releaseIdentity(tag, commit, galleryOnly = false) {
   const plan = await releasePlan();
   const { version } = plan.workspace;
@@ -30,7 +38,7 @@ export async function releaseIdentity(tag, commit, galleryOnly = false) {
   if (galleryOnly) {
     assert.match(tag, /^v\d+\.\d+\.\d+-gallery\.[1-9]\d*$/);
     assert.equal(tag.split('-')[0], 'v' + version);
-  } else assert.equal(tag, 'v' + version, 'Tag must match every workspace version');
+  } else assert.equal(packageTagVersion(tag), version, 'Tag must match every workspace version');
   assert.match(commit, /^[a-f0-9]{40}$/);
   const names = plan.all.map(p => p.manifest.name);
   const example = JSON.parse(await readFile(join(root, 'release.config.example.json')));

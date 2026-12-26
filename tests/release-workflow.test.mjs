@@ -107,6 +107,34 @@ test('release tags, protected refs and reviewer settings fail closed', async () 
   assert.throws(() => checkEnvironment(data, { ...rules, branch_policies: [{ type: 'tag', name: 'main' }] }));
 });
 
+test('a build tag keeps the npm version and requires the exact protected tag at main', async () => {
+  const build = tag + '+build.1';
+  const env = {
+    GITHUB_REPOSITORY: 'StevenPartridge/screenjoy', GITHUB_REF: 'refs/heads/main',
+    GITHUB_REF_PROTECTED: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_SHA: commit, RELEASE_TAG: build,
+  };
+  assert.deepEqual(await releaseIdentity(build, commit), identity);
+  checkRef(env, ref => ['HEAD', 'refs/remotes/origin/main', 'refs/tags/' + build + '^{commit}'].includes(ref) ? commit : '');
+  assert.throws(() => checkRef(env, ref => ref.includes('+build.') ? '2'.repeat(40) : commit));
+  for (const suffix of ['+build.0', '+build.01', '+build.1.2', '+build.1/test', '-rc.1', '+anything']) {
+    assert.throws(() => checkRef({ ...env, RELEASE_TAG: tag + suffix }, () => commit));
+    await assert.rejects(releaseIdentity(tag + suffix, commit));
+  }
+  await assert.rejects(releaseIdentity('v0.0.0+build.1', commit));
+  await assert.rejects(releaseIdentity(build, commit, true));
+});
+
+test('the candidate and registry checks mount every consumer test read-only', async () => {
+  const script = await read('scripts/release/check-installed.sh');
+  const consumer = await read('scripts/release/consumer.mjs');
+  const tests = [...consumer.matchAll(/['"](tests\/[^'"]+\.test\.mjs)['"]/g)].map(match => match[1]);
+  assert.ok(tests.includes('tests/consumer-api.test.mjs'));
+  const mounts = script.match(/for path in ([\s\S]*?); do/)[1].split(/\s+/);
+  for (const file of tests) assert.ok(mounts.includes(file), 'Missing consumer fixture ' + file);
+  assert.match(script, /dst=\/app\/\$path,readonly/);
+  assert.match(script, /candidate\).*consumer\.mjs --candidate/);
+});
+
 test('manifest binds all package bytes, site assets, release identity and file inventory', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'screenjoy-test-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
