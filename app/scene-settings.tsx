@@ -160,6 +160,15 @@ export function SceneSettings({ dialog, name, values, update, roll, shuffleLife,
                 <button type="button" className="secondary-button" aria-pressed={values.seed === "1930"} onClick={() => update({ seed: "1930" })}>
                   Midnight Express · 1930
                 </button>
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "1992"} onClick={() => update({ seed: "1992" })}>
+                  Cloud Post · 1992
+                </button>
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "1964"} onClick={() => update({ seed: "1964" })}>
+                  Panel Break · 1964
+                </button>
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "2364"} onClick={() => update({ seed: "2364" })}>
+                  LCARS · 2364
+                </button>
               </div>
             )}
             {(!rain || group === "Look") && (

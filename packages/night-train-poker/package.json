@@ -1,6 +1,6 @@
 {
   "name": "@screenjoy/night-train-poker",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Untimed Texas Hold’em with nine story-driven opponents aboard the night train or at The Crooked Crown.",
   "type": "module",
   "files": [
@@ -41,7 +41,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.5.1"
+    "@screenjoy/runtime": "0.5.2"
   },
   "license": "MIT",
   "publishConfig": {

@@ -3,7 +3,7 @@ import type { SceneDefinition, SceneField } from "./scene-config";
 
 import { currentRelease, previewSlugs } from "./release-players.mjs";
 export { currentRelease };
-const covers = (version?: string) => version === "0.5.0" || version === currentRelease;
+const covers = (version?: string) => version === "0.5.0" || version === "0.5.1" || version === currentRelease;
 export const hasAdvancedControls = (version?: string) => version === "preview" || version === "0.4.0" || covers(version);
 export const supportsTour = (version?: string) => version === "0.3.0" || version === "0.4.0" || covers(version);
 

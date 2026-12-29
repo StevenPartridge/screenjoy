@@ -188,6 +188,7 @@ test('the gallery serves local artwork and type and links to each live component
 
 test('gallery settings round-trip across scene families and clamp independently', () => {
   assert.match(render('/?saver=quest&seed=19&speed=0.75'), /<atlas-quest[^>]*seed="19"[^>]*speed="0.75"/);
+  assert.match(render('/scene/atlas-quest?seed=2364'), /Atlas Quest browser source/);
   assert.match(render('/scene/atlas-quest?speed=-1'), /Check this scene URL/);
   assert.match(render('/?saver=fractal&mode=julia&speed=1.2'), /<fractal-generator[^>]*speed="1.20"[^>]*mode="julia"/);
   assert.match(render('/?saver=maze&seed=77&speed=-0.25'), /<brick-maze[^>]*seed="77"[^>]*speed="-0.25"/);
@@ -229,7 +230,7 @@ test('Code Rain shares custom looks and escaped messages through the gallery and
   }
 });
 
-test("Code Rain offers a full shuffle in 0.5.1 and keeps archived seed controls", async () => {
+test("Code Rain offers a full shuffle in 0.5.2 and keeps archived seed controls", async () => {
   const { shuffleRainScene } = await import("@screenjoy/code-rain/settings");
   const roll = shuffleRainScene();
   const html = render("/?saver=rain&" + new URLSearchParams(roll));
@@ -249,7 +250,7 @@ test("Code Rain offers a full shuffle in 0.5.1 and keeps archived seed controls"
 test("Poker keeps one index entry with selectable versions and pinned shares", async () => {
   const { SCENES, sceneSourceUrl, parseSceneParameters } = await import("../../outputs/site-renderer/prerender.js");
   const scene = SCENES.find(scene => scene.gallery === "poker");
-  assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.5.1"]);
+  assert.deepEqual(scene.versions.map(v => v.version), ["0.3.0", "0.5.2"]);
   const train = JSON.parse(await readFile(resolve(root, "node_modules/archive-night-train-poker-0.3.0/package.json"), "utf8"));
   assert.equal(train.version, scene.versions[0].version, "Preserve a pinned train build before changing the package version");
   assert.match(render("/?saver=poker"), /<night-train-poker/);
@@ -260,8 +261,12 @@ test("Poker keeps one index entry with selectable versions and pinned shares", a
   assert.match(render("/scene/night-train-poker?version=0.4.0"), /The Crooked Crown browser source/);
   assert.deepEqual(await readFile(resolve(output, "downloads/poker-0.4.0.html")),
     await readFile(resolve(output, "downloads/poker-0.5.0.html")));
-  assert.match(render("/?saver=poker&version=0.5.0"), /<tavern-poker/);
-  assert.match(render("/scene/night-train-poker?version=0.5.0"), /The Crooked Crown browser source/);
+  for (const version of ["0.5.0", "0.5.1"]) {
+    assert.match(render("/?saver=poker&version=" + version), /<tavern-poker/);
+    assert.match(render("/scene/night-train-poker?version=" + version), /The Crooked Crown browser source/);
+    const download = await readFile(resolve(output, "downloads/poker-" + version + ".html"), "utf8");
+    assert.ok(download.includes("The Crooked Crown · " + version + "</title>"));
+  }
   for (const {version, title, tag} of scene.versions) {
     const html = render("/?saver=poker&version="+version+"&seed=71&speed=2");
     assert.equal((html.match(/aria-keyshortcuts="p"/g) ?? []).length, 1);
@@ -271,7 +276,7 @@ test("Poker keeps one index entry with selectable versions and pinned shares", a
     assert.equal(html.includes("npm install @screenjoy/night-train-poker@" + train.version), tag === "night-train-poker");
     assert.ok(!html.includes("@screenjoy/night-train-poker@0.4.0"));
     if (tag === "tavern-poker") {
-      assert.ok(html.includes("npm install @screenjoy/night-train-poker@0.5.1"));
+      assert.ok(html.includes("npm install @screenjoy/night-train-poker@0.5.2"));
       assert.ok(html.includes("@screenjoy/night-train-poker/tavern"));
     }
     const source = new URL(sceneSourceUrl(scene, {version, seed:"71"}));
@@ -285,14 +290,15 @@ test("Poker keeps one index entry with selectable versions and pinned shares", a
   }
 });
 
-test('the current Atlas Quest download carries the same ten carriages as the gallery', async () => {
+test('the current Atlas Quest download embeds every train, flight and comic illustration from the gallery', async () => {
   const { currentRelease } = await import('../../app/release-players.mjs');
   const html = await readFile(resolve(output, 'downloads/atlas-quest-'+currentRelease+'.html'), 'utf8');
+  assert.match(html, /WAYFARER/);
   const images = new Set([...html.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)].map(m => m[1]));
-  assert.equal(images.size, 12);
+  assert.equal(images.size, 12 + 25 + 8);
   const assets = resolve(output, 'assets');
   for (const file of await readdir(assets)) {
-    if (/^(?:\d\d|vestibule|alps)-.*\.webp$/.test(file)) assert.ok(images.delete(await readFile(resolve(assets, file), 'base64')), file);
+    if (/^(?:\d\d|vestibule|alps|post|comic)-.*\.webp$/.test(file)) assert.ok(images.delete(await readFile(resolve(assets, file), 'base64')), file);
   }
   assert.equal(images.size, 0);
 });
@@ -325,14 +331,14 @@ test('the release menu, embeds, package pins and downloads match every shipped s
       assert.match(render('/scene/'+scene.slug+'?'+invalid),/Check this scene URL/);
     }
   }
-  assert.equal(count,79);
+  assert.equal(count,89);
   for (const slug of ["game-of-life","code-rain"]) {
     const scene = SCENES.find(item => item.slug === slug);
     const legacy = parseSceneParameters(scene, new URLSearchParams("release=preview"));
     assert.deepEqual(legacy.errors, []);
     assert.equal(legacy.values.release, "0.4.0");
     assert.ok(render("/?saver="+scene.gallery+"&release=preview").includes("<"+scene.tag+"-v0-4-0 "));
-    for (const version of ["0.5.0", "0.5.1"]) {
+    for (const version of ["0.5.0", "0.5.1", "0.5.2"]) {
       assert.deepEqual(parseSceneParameters(scene, new URLSearchParams("release="+version+"&fit=cover")).errors, []);
     }
     assert.ok(parseSceneParameters(scene, new URLSearchParams("release=0.4.0&fit=cover")).errors.length);
@@ -345,10 +351,10 @@ test('the release menu, embeds, package pins and downloads match every shipped s
   assert.doesNotMatch(render('/scene/pocket-golf?release=0.2.2&version=g3'),/Check this scene URL/);
 });
 
-test('Life 0.5.1 keeps each shuffle editable and reproducible without changing archived controls', async () => {
+test('Life 0.5.2 keeps each shuffle editable and reproducible without changing archived controls', async () => {
   const { SCENES, sceneSourceUrl, parseSceneParameters } = await import('../../outputs/site-renderer/prerender.js');
   const scene = SCENES.find(scene => scene.slug === 'game-of-life');
-  const values = { release: '0.5.1', seed: '211', rule: 'brain', lens: 'garden', palette: 'poppy',
+  const values = { release: '0.5.2', seed: '211', rule: 'brain', lens: 'garden', palette: 'poppy',
     pattern: 'islands', scale: 'bold', stats: 'off', trails: 'short', speed: '1.25', density: '0.25' };
   const html = render('/?saver=life&' + new URLSearchParams(values));
   const tag = html.match(/<game-of-life [^>]*>/)[0];

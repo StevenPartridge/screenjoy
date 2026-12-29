@@ -2,9 +2,14 @@ import { type GameStorage, pickRandom, CanvasSaverElement, normalizeSpeed, resol
 import { bookmarkKey, legacyBookmarkKey, parseBookmark } from "./saves.js";
 import { Expedition } from "./expedition.js";
 import { Feedback } from "./feedback.js";
-import { cars, districts } from "./journey.js";
+import { cars, districts, type Journey } from "./journey.js";
 import { Panel, type Action } from "./panel.js";
+import { bridgeLayout, type Layout } from "./bridge.js";
 import { Renderer } from "./renderer.js";
+
+function illustrated(route?: Journey) {
+  return route?.kind === "train" || route?.kind === "post" || route?.kind === "comic" || route?.kind === "lcars";
+}
 
 function read(storage: GameStorage, seed: string) {
   const current = storage.getItem(bookmarkKey(seed));
@@ -30,7 +35,8 @@ export class AtlasQuestElement extends CanvasSaverElement {
   private renderer?: Renderer;
   private preference?: MediaQueryList;
   private wide = false;
-  private trainSize?: { renderWidth: number; renderHeight: number };
+  private bank: Layout = "bank";
+  private artSize?: { renderWidth: number; renderHeight: number };
   private panel = new Panel(this.shadowRoot!, action => this.act(action), () => this.storage.messages);
 
   protected get defaultSeed() { return "1996"; }
@@ -72,10 +78,12 @@ export class AtlasQuestElement extends CanvasSaverElement {
 
   protected canvasDidResize() {
     const { width, height } = this.getBoundingClientRect();
+    this.bank = bridgeLayout(width, height);
+    this.panel.layout(this.bank);
     this.wide = width >= 600 && width >= height * 1.2;
     // Preserve film detail on high-density phones. The software archive
     // renderer keeps its original, smaller pixel budget.
-    this.trainSize = resolveCanvasSize({ width, height, resolutionScale: this.pixelRatio,
+    this.artSize = resolveCanvasSize({ width, height, resolutionScale: this.pixelRatio,
       maxWidth: 1536, maxHeight: 960, devicePixelRatio: 1 });
   }
 
@@ -105,7 +113,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
     }
     if (this.reduced || !this.speed) game.opening = 1;
     if (game.phase !== "walking") return;
-    if (this.reduced) this.arrive();
+    if (this.reduced || (game.route.kind === "lcars" && this.speed && !game.crossing)) this.arrive();
     else this.panel.walking(!this.speed, districts[game.route.district].name, game.route.kind);
   }
 
@@ -152,7 +160,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
       }
     } else if (game.phase === "solved" && action === "pass") {
       game.proceed();
-      if (!this.speed && game.crossing?.kind === "train") game.crossing = undefined;
+      if (!this.speed && illustrated(game.crossing)) game.crossing = undefined;
       this.focus({ preventScroll: true });
       this.syncMotion();
     }
@@ -196,8 +204,9 @@ export class AtlasQuestElement extends CanvasSaverElement {
 
   protected drawFrame() {
     if (!this.game) return;
-    const train = this.game.route.kind === "train" || (this.game.crossing?.kind === "train" && this.game.travel < 0);
-    const size = train && this.trainSize ? this.trainSize : undefined;
+    const { route, crossing, travel } = this.game;
+    const detailed = illustrated(route) || (travel < 0 && illustrated(crossing));
+    const size = detailed ? this.artSize : undefined;
     const width = size?.renderWidth ?? this.layoutWidth, height = size?.renderHeight ?? this.layoutHeight;
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
@@ -206,7 +215,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
     this.renderer ??= new Renderer(this.layoutWidth, this.layoutHeight, () => {
       if (this.isConnected) this.requestDraw();
     });
-    this.renderer.render(this.context, this.game, this.wide);
+    this.renderer.render(this.context, this.game, this.wide, this.bank);
   }
 }
 

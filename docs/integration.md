@@ -47,7 +47,9 @@ MIT notice with the bundle. These examples show independent options.
 Before publication, run `npm ci` and
 `npm run build:packages` in the workspace root. Atlas Quest needs
 room for the question and answer buttons. Start with
-`width: 100%` and `height: 480px` on the element.
+`width: 100%` and `height: 480px` on the element. Keep the WebP files
+emitted by your bundler alongside the app. Midnight Express, Cloud Post and
+Panel Break load artwork as you approach each car, delivery or rooftop.
 
 Set the element's width and height in CSS, for example `width: 100%` and
 `height: 360px`. Leave `keepalive` and `motion` unset for automatic visibility
@@ -149,7 +151,7 @@ element to switch accounts.
 For an asynchronous store, load the account's records as a plain object
 of string keys and string values. Give `createStorage` one function that
 writes a string or deletes a key for `null`. The same adapter works for
-every game. Install `@screenjoy/runtime@0.5.1` directly if your package
+every game. Install `@screenjoy/runtime@0.5.2` directly if your package
 manager requires explicit dependencies for imports.
 
 ```js

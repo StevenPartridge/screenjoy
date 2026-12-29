@@ -37,7 +37,7 @@ const pokerVersions: readonly SceneVersion[] = [
 
 // The original Tavern was gallery-only. Retain its links and save slots.
 export function pokerVersion(value: string) {
-  return value === "0.4.0" || value === "0.5.0" ? currentRelease : value;
+  return ["0.4.0", "0.5.0", "0.5.1"].includes(value) ? currentRelease : value;
 }
 
 export function selectedVersion(scene: SceneDefinition, values: Record<string, string>) {

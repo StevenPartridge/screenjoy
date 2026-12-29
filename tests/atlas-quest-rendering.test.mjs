@@ -108,3 +108,199 @@ test("ambient fireflies move out of view on a quarter turn and respect wall dept
   renderer.depth.fill(0.01);
   assert.deepEqual(positions(0), []);
 });
+
+test("flight layers load on approach, change pose on clearance and pass through the hoop", t => {
+  const requested = [], original = globalThis.Image;
+  globalThis.Image = class {
+    constructor() { requested.push(this); }
+  };
+  t.after(() => {
+    if (original) globalThis.Image = original;
+    else delete globalThis.Image;
+  });
+  const game = new Expedition("1992");
+  const renderer = Object.create(Renderer.prototype);
+  const gradient = () => ({ addColorStop() {} });
+  const layers = [];
+  let hoop = 0, transforms = 0;
+  const c = {
+    canvas: { width: 960, height: 540 },
+    createLinearGradient: gradient, createRadialGradient: gradient,
+    set globalAlpha(a) { assert.ok(a >= 0 && a <= 1); },
+    save() { transforms++; }, restore() { transforms--; }, translate() {}, rotate() {}, scale() {},
+    arc(x, y, r) { if (r === 150) hoop++; },
+    drawImage(img, ...rect) {
+      assert.ok(rect.every(Number.isFinite));
+      layers.push(img.src.split("post-").at(-1));
+    },
+    resetTransform() {}, clip() {}, roundRect() {}, strokeRect() {}, rect() {}, bezierCurveTo() {}, fillRect() {},
+    fill() {}, stroke() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, ellipse() {}, quadraticCurveTo() {},
+  };
+  function render() {
+    layers.length = hoop = 0;
+    renderer.render(c, game, true);
+    assert.equal(transforms, 0);
+    return layers;
+  }
+  assert.deepEqual(render(), []);
+  assert.ok(requested.length <= 5);
+  function loaded() {
+    for (const img of requested) Object.assign(img, { complete: true, naturalWidth: 960, naturalHeight: 540 });
+  }
+  loaded();
+  assert.ok(render().includes("pilot.webp"));
+  const skies = new Set();
+  for (let i = 0; i < 10; i++) {
+    game.arrive();
+    render();
+    loaded();
+    assert.ok(render().includes("pilot.webp"));
+    skies.add(layers[0]);
+    assert.ok(hoop > 0);
+    game.answer(game.challenge.correct);
+    game.step(1);
+    assert.ok(render().includes("smile.webp"));
+    game.proceed();
+    game.step(1.4);
+    assert.ok(render().includes("bank.webp"));
+    assert.ok(hoop > 0);
+    game.step(1.7);
+    assert.ok(render().includes("bank.webp"));
+    assert.equal(hoop, 0);
+    game.step(3);
+  }
+  assert.equal(skies.size, 10);
+  assert.equal(game.route.district, 0);
+});
+
+test("Panel Break cracks the edge, holds the printed pose, then turns the splash page onto the Library", t => {
+  const requests = [], frames = [], sounds = [];
+  let depth = 0, library = 0;
+  const c = {
+    canvas: { width: 1180, height: 664 },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    createPattern: () => ({}), putImageData() {},
+    set globalAlpha(a) { assert.ok(a >= 0 && a <= 1); },
+    save() { depth++; }, restore() { depth--; },
+    translate() {}, scale() {}, transform() {}, rotate() {}, arc() {}, rect() {}, ellipse() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clip() {}, strokeText() {},
+    fillText(text) { sounds.push(text); },
+    drawImage(img, ...coords) {
+      assert.ok(coords.every(Number.isFinite));
+      frames.push(img.src.split("comic-").at(-1));
+    },
+  };
+  const originals = { Image: globalThis.Image, Path2D: globalThis.Path2D, document: globalThis.document };
+  globalThis.Image = class { constructor() { requests.push(this); } };
+  globalThis.Path2D = class {};
+  globalThis.document = { createElement: () => ({ getContext: () => c }) };
+  t.after(() => {
+    for (const [key, value] of Object.entries(originals)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  const renderer = Object.create(Renderer.prototype);
+  renderer.archive = (_, route) => { assert.equal(route.district, 0); library++; };
+  const game = new Expedition("1964");
+  function render() {
+    frames.length = sounds.length = 0;
+    renderer.render(c, game, c.canvas.width > c.canvas.height);
+    assert.equal(depth, 0);
+  }
+  render();
+  assert.equal(frames.length, 0);
+  assert.equal(requests.length, 3, "Only the opening rider, skyline and eye load on entry");
+  for (let i = 0; i < 10; i++) {
+    game.arrive();
+    render();
+    for (const img of requests) Object.assign(img, { complete: true, naturalWidth: 1536 });
+    render();
+    const rider = frames.at(-1);
+    assert.match(rider, /^(glance|courier|sprint|plunge)\.webp$/);
+    assert.equal(frames.includes("descent.webp"), i === 7);
+    assert.deepEqual(sounds, []);
+    game.answer(game.challenge.correct);
+    game.step(5);
+    render();
+    assert.ok(sounds.includes("KRAK!"));
+    assert.equal(frames.at(-1), rider);
+    game.proceed();
+    game.step(1);
+    c.canvas = { width: 343, height: 390 };
+    render();
+    assert.deepEqual(sounds, []);
+    assert.equal(frames.at(-1), rider);
+    c.canvas = { width: 1180, height: 664 };
+    if (i === 9) {
+      game.step(1.5);
+      render();
+      assert.ok(sounds.includes("FIN!"));
+      assert.equal(library, 0);
+      game.step(0.7);
+      render();
+      assert.equal(library, 1);
+      assert.equal(frames.at(-1), "visor.webp");
+    }
+    game.step(3);
+  }
+  assert.equal(requests.length, 8);
+});
+
+test("each LCARS instrument draws within its own aperture before and after clearance", t => {
+  const original = globalThis.Path2D;
+  globalThis.Path2D = class {};
+  t.after(() => {
+    if (original) globalThis.Path2D = original;
+    else delete globalThis.Path2D;
+  });
+  const renderer = Object.create(Renderer.prototype);
+  let depth = 0, clipping, box;
+  const labels = [], signals = [];
+  function finite(...numbers) { assert.ok(numbers.every(Number.isFinite)); }
+  const c = {
+    canvas: { width: 1220, height: 690 },
+    save() { depth++; },
+    restore() {
+      if (clipping === depth) clipping = undefined;
+      depth--;
+    },
+    rect(...args) { box = args; },
+    clip() { if (!clipping) clipping = depth; },
+    setLineDash() { assert.ok(clipping); },
+    fillText(label) { if (!clipping) labels.push(label); },
+    fillRect(...args) {
+      finite(...args);
+      if (clipping) signals.push(this.fillStyle);
+    },
+    arc: finite, ellipse: finite, translate: finite, scale: finite, rotate: finite,
+    lineTo: finite, moveTo: finite, quadraticCurveTo: finite,
+    beginPath() {}, stroke() {}, fill() {},
+  };
+  function frame(game) {
+    box = undefined;
+    labels.length = signals.length = 0;
+    renderer.render(c, game, true);
+    assert.equal(depth, 0);
+    assert.equal(clipping, undefined);
+    assert.deepEqual(box, [0, 0, 940, 382]);
+    assert.ok(labels.some(label => label.includes("WAYFARER")));
+  }
+  for (let i = 0; i < 10; i++) {
+    const game = new Expedition("2364", i);
+    game.arrive();
+    frame(game);
+    assert.ok(labels.includes("STANDBY"));
+    assert.ok(signals.length);
+    game.answer(game.challenge.correct);
+    game.step(2);
+    frame(game);
+    assert.ok(labels.includes("CONFIRMED"));
+    game.proceed();
+    game.step(1);
+    frame(game);
+    assert.ok(labels.includes("EXECUTING"));
+    assert.ok(labels.some(label => label.startsWith("NEXT")));
+  }
+});

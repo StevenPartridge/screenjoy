@@ -8,7 +8,7 @@ form one continuous loop. A final pulse travels around the whole loop.
 At the default speed, the first two ends meet four seconds in.
 
 ```sh
-npm install @screenjoy/pipes@0.5.1
+npm install @screenjoy/pipes@0.5.2
 ```
 
 ```js

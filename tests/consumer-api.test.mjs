@@ -9,7 +9,7 @@ import {
   BEST_ROUNDS_KEY, parseRound, roundFinished, settingsFromAddress,
 } from '@screenjoy/pocket-golf/saves';
 import {
-  advance, keyFor, options, parseBookmark as parsePoker, resume, tavernKey,
+  advance, keyFor, options, parseBookmark as parsePoker, resume, tavernKey, unlocked,
 } from '@screenjoy/night-train-poker/engine';
 
 test('one callback bridges preloaded game saves and deletes without touching browser storage', () => {
@@ -142,6 +142,36 @@ test('the v1 table accepts only a legal action, preserves Train identities and r
   assert.deepEqual(resume(next).regulars[4].read, [0, 1]);
   assert.deepEqual(parsePoker(seedFrom(next) + '/' + next), resume(next));
   assert.equal(parsePoker('0/' + next), undefined);
+});
+
+test('a busted guest with a locked chapter can return sooner and pays their own buy-in', () => {
+  // Two guests bust on the first deal. Play one hand without them.
+  const raw = [{ passenger: 1, line: 0 }, 200, 'skip', 'deal', 'skip', 'fold']
+    .reduce((previous, turn) => advance(previous, turn, '101'), null);
+  const game = resume(raw);
+  assert.deepEqual(game.queue.slice(-2), [3, 1]);
+  // Model a later opening with all but one story unlocked, though most are unread.
+  game.arrival = game.number + 1;
+  for (const guest of game.regulars) {
+    guest.hands = 52;
+    guest.visits = 2;
+  }
+  game.regulars[8].visits++;
+  game.regulars[1].hands = 51;
+  const saved = JSON.stringify(game);
+  const next = advance(saved, 'deal', '101');
+  assert.equal(advance(saved, 'deal', '101'), next);
+  const returned = resume(next);
+  const guest = returned.hand.players.at(-1);
+  assert.equal(guest.id, 1);
+  assert.equal(guest.stack + guest.total, 200);
+  assert.equal(returned.hand.players[0].stack + returned.hand.players[0].total, 599);
+  assert.deepEqual(returned.stats, game.stats);
+  assert.deepEqual(returned.queue, game.queue.slice(0, -1));
+  assert.deepEqual(returned.memories, game.memories);
+  assert.deepEqual(returned.regulars[1], { ...game.regulars[1], visits: 3 });
+  assert.equal(unlocked(game, 1), 4);
+  assert.equal(unlocked(returned, 1), 5);
 });
 
 test('pre-memory v1 saves recover witnesses and retain the last 30 results through 200 hands', () => {

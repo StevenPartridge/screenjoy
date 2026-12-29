@@ -14,7 +14,7 @@ direction and speed at which neighboring orbits separate.
 ## Install
 
 ```sh
-npm install @screenjoy/fractal-generator@0.5.1
+npm install @screenjoy/fractal-generator@0.5.2
 ```
 
 Import the package in a client entry point using a bundler such as Vite.

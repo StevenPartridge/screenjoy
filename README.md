@@ -14,12 +14,12 @@ The numbered packages run their original code and matching runtime. Each
 older game gets its own save slot. Pocket Golf uses `release` for the player
 and `version` for the course generator.
 
-In **0.5.1** games still play and save locally with one import. To connect
+In **0.5.2** games still play and save locally with one import. To connect
 a database, use [`createStorage`](docs/integration.md#host-saves) with
 preloaded records and a writer. For server-controlled poker, set
 [`onTurn`](docs/integration.md#poker) to return the next snapshot.
 Import `@screenjoy/night-train-poker/tavern` for `<tavern-poker>`.
-Existing 0.4.0 and 0.5.0 Tavern links keep their saves.
+Existing Tavern links from 0.4.0 through 0.5.1 keep their saves.
 See the
 [integration guide](docs/integration.md) and [changelog](CHANGELOG.md).
 
@@ -46,7 +46,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.5.1
+npm install @screenjoy/starliner@0.5.2
 ```
 
 ```js
@@ -167,16 +167,27 @@ seed remembers the exact turn, stacks, stats and optional conversations.
 Choose a portrait to talk or open **Passengers** to revisit a story.
 See the [package guide](packages/night-train-poker/README.md) for details.
 
-Select **Tavern · 0.5.1** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.5.1).
+Select **Tavern · 0.5.2** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.5.2).
 Play for imaginary gold, spend time with nine regulars and collect their
-keepsakes. Choose **Table notes** to see what they remember about your play.
+keepsakes. Regulars who go broke come back with 200 GP of their own.
+Every fifth opening favors a regular with a chapter left to unlock.
+Choose **Table notes** to see what they remember about your play.
 The [story tour](https://screenjoy.didish.art/poker/tales) opens every
 chapter in its own slot. Train, Tavern and the tour save separately.
 
 Open [Atlas Quest](http://127.0.0.1:3002/?saver=quest) or press **0**.
 Travel is automatic and stops at each gate. Take as long as you like
 to answer. Each correct answer saves your progress in this browser and
-opens the gate. Every ten gates, you enter the next of eight districts.
+opens the gate. Every ten gates, you enter the next of eleven districts.
+Take the bridge in [LCARS](http://127.0.0.1:3002/?saver=quest&seed=2364).
+Power up the Wayfarer, trace a signal across the Pleiades and bring
+a discovery back to the Celestial Library.
+Ride through [Panel Break](http://127.0.0.1:3002/?saver=quest&seed=1964)
+on a yellow scooter. Crack the comic panel border with a correct answer,
+then choose **Jump the gutter** to land on the next roof.
+Fly [Cloud Post](http://127.0.0.1:3002/?saver=quest&seed=1992)
+from a cliff village to a lighthouse at dusk. Clear a dispatch at each
+windsock hoop, then catch the updraft to deliver the letter.
 Board [Midnight Express](http://127.0.0.1:3002/?saver=quest&seed=1930)
 for ten cars with a question at each crossing. Answer to punch your ticket,
 then choose when to walk through the open door.

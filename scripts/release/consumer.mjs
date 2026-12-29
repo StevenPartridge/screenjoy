@@ -45,8 +45,13 @@ async function pack() {
     }
     if (manifest.name.endsWith('/fishtank')) assert.equal(files.filter(f => f.endsWith('.glb')).length, 7);
     if (manifest.name === '@screenjoy/atlas-quest') {
+      for (const part of ['bridge', 'instruments', 'commands']) {
+        assert(files.includes('dist/' + part + '.js'), 'LCARS must ship its ' + part + ' module');
+      }
       assert(files.includes('REFERENCES.md'), 'Atlas Quest must include its editorial index');
-      assert.equal(files.filter(f => f.endsWith('.webp')).length, 12, 'Atlas Quest must include ten train cars, the Alps and the vestibule');
+      assert.equal(files.filter(f => f.startsWith('assets/post-') && f.endsWith('.webp')).length, 25, 'Cloud Post needs ten horizons, ten landmarks, three pilot cels, clouds and the launch cliff');
+      assert.equal(files.filter(f => f.startsWith('assets/comic-') && f.endsWith('.webp')).length, 8, 'Panel Break needs four poses, the visor, skyline, landmarks and aerial view');
+      assert.equal(files.filter(f => f.endsWith('.webp')).length, 12 + 25 + 8, 'Atlas Quest must include all train, flight and comic artwork');
     }
     report.push({name:manifest.name,version:packed.version,filename:packed.filename,size:packed.size,unpackedSize:packed.unpackedSize,integrity:packed.integrity,fileCount:files.length});
   }
@@ -103,7 +108,7 @@ await writeFile(join(consumer,'main.ts'), main + `import './examples'; import {c
 run('node',['node_modules/typescript/bin/tsc','--noEmit'],consumer);
 run('node',['node_modules/vite/bin/vite.js','build'],consumer);
 const assets = await readdir(join(consumer,'dist/assets'));
-assert.equal(assets.filter(f=>f.endsWith('.webp')).length,16,'consumer must emit Train, Tavern and Midnight Express illustrations');
+assert.equal(assets.filter(f=>f.endsWith('.webp')).length,16 + 25 + 8,'consumer must emit Train, Tavern, Midnight Express, Cloud Post and Panel Break illustrations');
 assert.equal(assets.filter(f=>f.endsWith('.woff2')).length,3,'consumer must emit all Tavern fonts');
 assert.equal(assets.filter(f=>f.endsWith('.glb')).length,7,'consumer must emit all seven fish models');
 // Reuse existing behavioral tests against the installed archives, without workspace links.

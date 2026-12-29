@@ -46,20 +46,20 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 
 | Scene path | Additional settings |
 | --- | --- |
-| `night-train-poker` | Use `version=0.3.0` for Train (default) or `version=0.5.1` for Tavern. Old `version=0.4.0` and `version=0.5.0` links still select Tavern. Seed defaults to `1944`. Speed controls opponents. Zero resolves their turns immediately. |
+| `night-train-poker` | Use `version=0.3.0` for Train (default) or `version=0.5.2` for Tavern. Old `version=0.4.0`, `version=0.5.0` and `version=0.5.1` links still select Tavern. Seed defaults to `1944`. Speed controls opponents. Zero resolves their turns immediately. |
 | `atlas-quest` | — |
 | `brick-maze` | At `speed=1` the camera travels one tile every two seconds. Use `speed=2` for the previous 1× pace. |
 | `code-rain` | `mode=classic`, `dive`, `anime` or `ambient`. See [Code Rain settings](../packages/code-rain/README.md#choose-a-look) for palette, glyphs, flow, density, size, trail, mutation, glow, brightness, signals, contrast, interval and message. |
 | `downhill-ski` | `mode=free-ride`, `slalom`, `freestyle`, or `tree-slalom` |
 | `fishtank` | `population=4…18` (integer) |
 | `fractal-generator` | `mode=mandelbrot`, `julia`, or `burning-ship` |
-| `game-of-life` | `density=0.12…0.48`. Versions 0.4.0 through 0.5.1 also accept `rule`, `lens`, `palette`, `pattern`, `scale`, `trails` and `stats`. See [Life settings](../packages/game-of-life/README.md#pick-a-look). |
+| `game-of-life` | `density=0.12…0.48`. Versions 0.4.0 through 0.5.2 also accept `rule`, `lens`, `palette`, `pattern`, `scale`, `trails` and `stats`. See [Life settings](../packages/game-of-life/README.md#pick-a-look). |
 | `pipes` | `density=0.5…1.5`; `mode=classic` or `single` |
 | `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
 For a full-bleed Life background, try
-`/scene/game-of-life?release=0.5.1&fit=cover&rule=waves&lens=silk&palette=lagoon&stats=off&speed=0.6`.
+`/scene/game-of-life?release=0.5.2&fit=cover&rule=waves&lens=silk&palette=lagoon&stats=off&speed=0.6`.
 Switch to a numbered release for the controls from that version.
 
 For a quiet Code Rain background, try
@@ -82,7 +82,16 @@ in the browser source’s storage. Sharing a URL shares the starting setup.
 For Atlas Quest, copy the source URL from **Use scene** in the gallery.
 Local previews point to the same local server. In OBS, choose **Interact**
 to answer the question at each gate.
-Use seed `1982` to start in Pulse Circuit or `1930` for Midnight Express.
+Use seed `1982` to start in Pulse Circuit, `1930` for Midnight Express,
+`1992` for [Cloud Post](http://127.0.0.1:3002/scene/atlas-quest?seed=1992),
+`1964` for [Panel Break](http://127.0.0.1:3002/scene/atlas-quest?seed=1964)
+or `2364` for [LCARS](http://127.0.0.1:3002/scene/atlas-quest?seed=2364).
+On the Wayfarer, answer with a command key and read the explanation.
+Choose the highlighted command to run the instrument and advance.
+In the comic, answer a question at each rooftop and choose **Jump the gutter**
+to cross the gap between panels.
+On the flight, answer each dispatch and choose **Catch the updraft** to fly
+through the hoop and deliver the letter.
 On the train, answer one question in each car and choose when to cross.
 Changing travel speed never
 adds a time limit. Each seed has its own

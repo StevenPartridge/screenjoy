@@ -68,15 +68,16 @@ function camera(c: Canvas, car: number, progress: number, time: number, wide: bo
 
 // A real view into the following carriage, inset behind the glass. It
 // travels with the leaf as it disappears into the pocket in the left jamb.
-function porthole(c: Canvas, car: number, next: HTMLImageElement, time: number) {
+function porthole(c: Canvas, car: number, next: HTMLImageElement | Exit, time: number) {
   const [x, y, r] = rooms[car].glass;
-  const [u, v] = rooms[car + 1].peek;
+  const image = "canvas" in next ? next.canvas : next;
+  const [u, v] = "canvas" in next ? [image.width * next.x, image.height * next.y] : rooms[car + 1].peek;
   c.save();
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
   c.clip();
-  const size = 0.41 * height;
-  c.drawImage(next, u - size / 2 + Math.sin(time * 1.7) * 9, v - size / 2, size, size, x - r, y - r, r * 2, r * 2);
+  const size = "canvas" in next ? Math.min(image.width, image.height) * 0.45 : 0.41 * height;
+  c.drawImage(image, u - size / 2 + Math.sin(time * 1.7) * size * 0.023, v - size / 2, size, size, x - r, y - r, r * 2, r * 2);
   const glass = c.createRadialGradient(x, y, r * 0.3, x, y, r);
   glass.addColorStop(0, "#ffdd9f12");
   glass.addColorStop(0.85, "#673f300a");
@@ -171,7 +172,7 @@ export class Express {
     }
   }
 
-  private interior(c: Canvas, car: number, image: HTMLImageElement, time: number, progress: number) {
+  private interior(c: Canvas, car: number, image: HTMLImageElement, time: number, progress: number, preview?: Exit) {
     // Gilt returns at the edges of the opening, visible on tall screens.
     if (this.frame.naturalWidth) {
       for (const x of [-198, width]) c.drawImage(this.frame, 0, 0, 198, height, x, 0, 198, height);
@@ -183,7 +184,7 @@ export class Express {
     c.clip();
     c.drawImage(image, 0, 0, width, height);
     atmosphere(c, car, image, this.alps, time, progress);
-    const next = this.picture(car + 1);
+    const next = this.picture(car + 1) ?? preview;
     if (next) porthole(c, car, next, time);
     this.vestibule(c, car, progress, time);
     c.restore();
@@ -196,6 +197,7 @@ export class Express {
     const progress = leaving ? 1 : Math.max(0, travel / (route.length - stop));
     const through = leaving ? ease(1 + travel / stop) : 0;
     const open = leaving ? game.door : 0;
+    const preview = game.route.kind === "post" || game.route.kind === "train" || game.route.kind === "lcars" ? exit : undefined;
     const { width: w, height: h } = c.canvas;
     for (const key of this.art.keys()) {
       if (key < car || key > car + 2) this.art.delete(key);
@@ -215,7 +217,7 @@ export class Express {
     }
     camera(c, car, progress, time, wide);
     if (!open) {
-      this.interior(c, car, image, time, progress);
+      this.interior(c, car, image, time, progress, preview);
       c.restore();
       return;
     }
@@ -275,7 +277,8 @@ export class Express {
     if (open < 1) {
       c.translate(-open * dw, 0);
       c.drawImage(image, l, t, dw, dh, l, t, dw, dh);
-      if (next) porthole(c, car, next, time);
+      const view = next ?? preview;
+      if (view) porthole(c, car, view, time);
       c.fillStyle = "#bc813e";
       c.fillRect(r - 4, t, 4, dh);
     }
