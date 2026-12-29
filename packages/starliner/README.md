@@ -3,7 +3,7 @@
 A window seat in your quarters aboard a starliner. Put a hot drink beside your journals and watch the ship cross interstellar space or settle into a quiet orbit.
 
 ```sh
-npm install @screenjoy/starliner@0.5.0
+npm install @screenjoy/starliner@0.5.1
 ```
 
 ```js
@@ -12,9 +12,17 @@ import "@screenjoy/starliner";
 ```
 
 ```html
-<star-liner seed="2026" mode="ftl" speed="1"
-  style="width: 100%; height: 520px;"></star-liner>
+<star-liner style="height:520px"></star-liner>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<star-liner seed="2026" mode="cruise" style="height:520px"></star-liner>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 ## Two views from the same seat
 

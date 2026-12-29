@@ -14,10 +14,12 @@ The numbered packages run their original code and matching runtime. Each
 older game gets its own save slot. Pocket Golf uses `release` for the player
 and `version` for the course generator.
 
-Screenjoy **0.5.0** adds repeatable settings, optional host storage and
-cover rendering. Night Train Poker now includes both Train and The Crooked
-Crown. Import `@screenjoy/night-train-poker/tavern` for `<tavern-poker>`.
-Existing 0.4.0 Tavern links open the packaged edition with the same saves.
+In **0.5.1** games still play and save locally with one import. To connect
+a database, use [`createStorage`](docs/integration.md#host-saves) with
+preloaded records and a writer. For server-controlled poker, set
+[`onTurn`](docs/integration.md#poker) to return the next snapshot.
+Import `@screenjoy/night-train-poker/tavern` for `<tavern-poker>`.
+Existing 0.4.0 and 0.5.0 Tavern links keep their saves.
 See the
 [integration guide](docs/integration.md) and [changelog](CHANGELOG.md).
 
@@ -32,7 +34,7 @@ See the
 | `@screenjoy/fractal-generator` | `<fractal-generator>` | WebGL flights through three fractal families |
 | `@screenjoy/brick-maze` | `<brick-maze>` | Canvas 2D rooftop labyrinth at sunset |
 | `@screenjoy/pocket-golf` | `<pocket-golf>` | Canvas 2D island golf courses |
-| `@screenjoy/atlas-quest` | `<atlas-quest>` | First-person archive with untimed puzzles and trivia |
+| `@screenjoy/atlas-quest` | `<atlas-quest>` | Explore an archive, ride a neon circuit and board a night train for untimed puzzles and trivia |
 | `@screenjoy/night-train-poker` | `<night-train-poker>` | Illustrated, untimed Texas Hold’em with nine regulars |
 
 All depend on `@screenjoy/runtime`, which manages resizing, frame pacing,
@@ -44,7 +46,7 @@ dependency of Pipes and Fishtank only.
 In a bundler project such as Vite:
 
 ```sh
-npm install @screenjoy/starliner@0.5.0
+npm install @screenjoy/starliner@0.5.1
 ```
 
 ```js
@@ -165,19 +167,24 @@ seed remembers the exact turn, stacks, stats and optional conversations.
 Choose a portrait to talk or open **Passengers** to revisit a story.
 See the [package guide](packages/night-train-poker/README.md) for details.
 
-Select **Tavern · 0.5.0** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.5.0).
+Select **Tavern · 0.5.1** to visit [The Crooked Crown](https://screenjoy.didish.art/?saver=poker&version=0.5.1).
 Play for imaginary gold, spend time with nine regulars and collect their
 keepsakes. Choose **Table notes** to see what they remember about your play.
 The [story tour](https://screenjoy.didish.art/poker/tales) opens every
 chapter in its own slot. Train, Tavern and the tour save separately.
 
 Open [Atlas Quest](http://127.0.0.1:3002/?saver=quest) or press **0**.
-The walk runs automatically and stops at each gate. Take as long as you like
+Travel is automatic and stops at each gate. Take as long as you like
 to answer. Each correct answer saves your progress in this browser and
-opens the gate. Every ten gates, you enter the next of six districts.
+opens the gate. Every ten gates, you enter the next of eight districts.
+Board [Midnight Express](http://127.0.0.1:3002/?saver=quest&seed=1930)
+for ten cars with a question at each crossing. Answer to punch your ticket,
+then choose when to walk through the open door.
+Try [Pulse Circuit](http://127.0.0.1:3002/?saver=quest&seed=1982) to
+rebuild a glowing track and ride a spark through ten signals.
 A circuit includes 600 written questions and 400 puzzles from 24 generators.
 Use the thumb buttons to rate questions and **Export** to download your ratings.
-Use **Customize** to change the seed or adjust walking speed.
+Use **Customize** to change the seed or adjust travel speed.
 See the [package guide](packages/atlas-quest/README.md) for embedding and controls.
 
 ```sh

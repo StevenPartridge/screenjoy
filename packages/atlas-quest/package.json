@@ -1,11 +1,12 @@
 {
   "name": "@screenjoy/atlas-quest",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "An endless first-person archive with untimed trivia and puzzles, as a web component.",
   "type": "module",
   "files": [
     "dist",
     "src",
+    "assets",
     "REFERENCES.md",
     "LICENSE"
   ],
@@ -36,7 +37,7 @@
     "prepublishOnly": "node ../../scripts/release/publish-check.mjs"
   },
   "dependencies": {
-    "@screenjoy/runtime": "0.5.0"
+    "@screenjoy/runtime": "0.5.1"
   },
   "license": "MIT",
   "publishConfig": {

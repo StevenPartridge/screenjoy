@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveCanvasSize, seedFrom } from '@screenjoy/runtime';
+import { createStorage, resolveCanvasSize, seedFrom } from '@screenjoy/runtime';
 import { question } from '@screenjoy/atlas-quest/questions';
 import { bookmarkKey, legacyBookmarkKey, parseBookmark, parseRatings, FEEDBACK_KEY } from '@screenjoy/atlas-quest/saves';
 import { recordKey, parseRecord } from '@screenjoy/downhill-ski/saves';
@@ -11,6 +11,64 @@ import {
 import {
   advance, keyFor, options, parseBookmark as parsePoker, resume, tavernKey,
 } from '@screenjoy/night-train-poker/engine';
+
+test('one callback bridges preloaded game saves and deletes without touching browser storage', () => {
+  const key = bookmarkKey('1996');
+  const writes = [];
+  const saves = createStorage({ [key]: '5' }, (key, value) => {
+    if (value === 'bad') throw Error('refused');
+    writes.push([key, value]);
+  });
+  assert.equal(saves.getItem(key), '5');
+  assert.equal(createStorage().getItem(key), null);
+  saves.setItem(key, '6/5');
+  assert.throws(() => saves.setItem(key, 'bad'), /refused/);
+  assert.equal(saves.getItem(key), '6/5');
+  saves.removeItem(key);
+  assert.equal(saves.getItem(key), null);
+  assert.deepEqual(writes, [[key, '6/5'], [key, null]]);
+});
+
+test('async saves serialize writes, collapse pending scores and expose persistence failures', async () => {
+  const first = Promise.withResolvers();
+  const writes = [];
+  const saves = createStorage({}, async (key, value) => {
+    writes.push([key, value]);
+    if (value === '1') await first.promise;
+    if (value === '3') throw Error('offline');
+  });
+  saves.setItem('score', '1');
+  saves.setItem('score', '2');
+  saves.setItem('score', '3');
+  assert.equal(saves.getItem('score'), '3');
+  assert.deepEqual(writes, [['score', '1']]);
+  first.resolve();
+  await assert.rejects(saves.flush(), /offline/);
+  assert.deepEqual(writes, [['score', '1'], ['score', '3']]);
+  await assert.rejects(saves.flush(), /offline/);
+  saves.setItem('score', '4');
+  await saves.flush();
+  assert.deepEqual(writes.at(-1), ['score', '4']);
+});
+
+test('a failed async save cannot delete a legacy bookmark before a successful retry', async () => {
+  const old = legacyBookmarkKey('1996');
+  const key = bookmarkKey('1996');
+  const db = new Map([[old, '5']]);
+  let offline = true;
+  const saves = createStorage(Object.fromEntries(db), async (k, value) => {
+    if (value === null) db.delete(k);
+    else if (offline) throw Error('offline');
+    else db.set(k, value);
+  });
+  saves.setItem(key, '6/5');
+  saves.removeItem(old);
+  await assert.rejects(saves.flush(), /offline/);
+  assert.equal(db.get(old), '5');
+  offline = false;
+  await saves.flush();
+  assert.deepEqual([...db], [[key, '6/5']]);
+});
 
 test('cover uses the full logical box and caps physical pixels, including portrait and small boxes', () => {
   for (const [width, height] of [[1379, 821], [320, 710], [61, 39], [2740, 512]]) {

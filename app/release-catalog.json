@@ -84,5 +84,18 @@
     "pipes",
     "pocket-golf",
     "starliner"
+  ],
+  "0.5.1": [
+    "atlas-quest",
+    "brick-maze",
+    "code-rain",
+    "downhill-ski",
+    "fishtank",
+    "fractal-generator",
+    "game-of-life",
+    "night-train-poker",
+    "pipes",
+    "pocket-golf",
+    "starliner"
   ]
 }

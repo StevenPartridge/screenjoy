@@ -8,7 +8,7 @@ form one continuous loop. A final pulse travels around the whole loop.
 At the default speed, the first two ends meet four seconds in.
 
 ```sh
-npm install @screenjoy/pipes@0.5.0
+npm install @screenjoy/pipes@0.5.1
 ```
 
 ```js
@@ -16,8 +16,17 @@ import "@screenjoy/pipes";
 ```
 
 ```html
-<pipes-saver seed="95" speed="1" style="width: 100%; height: 360px;"></pipes-saver>
+<pipes-saver style="height:360px"></pipes-saver>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<pipes-saver seed="95" speed="1" style="height:360px"></pipes-saver>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 Use `mode="single"` to follow one continuous pipe without connections.
 

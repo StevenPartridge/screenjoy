@@ -3,7 +3,7 @@ import test from "node:test";
 import { SaverElement } from "../packages/runtime/dist/index.js";
 import { AtlasQuestElement, registerAtlasQuest } from "../packages/atlas-quest/dist/index.js";
 import { Expedition } from "../packages/atlas-quest/dist/expedition.js";
-import { journey, camera, portal, stop } from "../packages/atlas-quest/dist/journey.js";
+import { cars, districts, journey, camera, portal, stop } from "../packages/atlas-quest/dist/journey.js";
 import { question } from "../packages/atlas-quest/dist/questions.js";
 import { trivia } from "../packages/atlas-quest/dist/trivia.js";
 
@@ -70,10 +70,11 @@ test("the first walk stops at an untimed gate and no clock or mistake can pass i
   assert.deepEqual(game.challenge, new Expedition("1996", 1).challenge);
 });
 
-test("routes round corners continuously and reach a matching pair of hinged doors", () => {
+test("archive routes round corners continuously and reach a matching pair of hinged doors", () => {
   for (let n = 0; n < 100; n++) {
     const route = journey("folio", n);
     assert.deepEqual(route, journey("folio", n));
+    if (route.kind !== "archive") continue;
     const { tiles, length } = route;
     assert.ok(tiles.some(t => t.turn));
     assert.equal(new Set(tiles.map(t => [t.x, t.z].join())).size, length);
@@ -196,11 +197,13 @@ test("reduced motion and speed zero play through without frames, respecting paus
 });
 
 test("a seed visits each district for ten gates and resumes on the same side of a transition", () => {
-  for (const seed of ["1996", "a", "雪"]) {
+  assert.equal(districts.length, 8);
+  for (const seed of ["1996", "1982", "1930", "a", "雪"]) {
     const start = journey(seed, 0).district;
-    for (let index = 0; index <= 60; index++) {
+    const lap = seed === "1982" ? [6, 0, 1, 2, 3, 4, 5, 7] : districts.map((_, i) => (start + i) % districts.length);
+    for (let index = 0; index <= 80; index++) {
       const game = new Expedition(seed, index);
-      assert.equal(game.route.district, (start + Math.floor(index / 10)) % 6);
+      assert.equal(game.route.district, lap[Math.floor(index / 10) % lap.length]);
       game.arrive();
       game.answer(game.challenge.correct);
       game.proceed();
@@ -210,6 +213,80 @@ test("a seed visits each district for ten gates and resumes on the same side of 
       assert.deepEqual(resumed.challenge, game.challenge);
     }
   }
+});
+
+test("Midnight Express asks once per car and holds the open door until the player crosses", () => {
+  assert.deepEqual(cars, ["Sleeper", "Dining Car", "Greenhouse", "Aquarium", "Mail Van",
+    "Cinema", "Ballroom", "Clockmaker’s Workshop", "Observation Dome", "Engine"]);
+  for (const [seed, index, source, destination] of [
+    ["1930", 0, null, "archive"], ["1996", 70, "pulse", "archive"], ["1982", 70, "archive", "pulse"],
+  ]) {
+    const game = new Expedition(seed, index ? index - 1 : 0);
+    if (source) {
+      game.arrive();
+      assert.ok(game.answer(game.challenge.correct));
+      assert.equal(game.crossing.kind, source);
+      game.proceed();
+    }
+    for (let car = 0; car < cars.length; car++) {
+      const { route, challenge } = game;
+      assert.equal(route.kind, "train");
+      assert.equal(route.car, car);
+      assert.deepEqual(challenge, question(seed, index + car));
+      assert.equal(game.phase, "walking");
+      for (let i = 0; i < 300; i++) game.step(1 / 30);
+      assert.equal(game.phase, "asking");
+      assert.equal(game.crossing, undefined);
+      assert.equal(game.answer((challenge.correct + 1) % 4), false);
+      game.step(86400);
+      assert.equal(game.index, index + car);
+      assert.equal(game.travel, route.length - stop);
+      assert.ok(game.answer(challenge.correct));
+      assert.equal(game.crossing, route);
+      game.step(0.78);
+      assert.equal(game.door, 0.5);
+      game.step(86400);
+      assert.equal(game.phase, "solved");
+      assert.equal(game.challenge, challenge);
+      assert.equal(game.travel, -stop);
+      assert.equal(game.index, index + car + 1);
+      game.proceed();
+      game.step(0.4);
+      assert.ok(game.travel > -stop && game.travel < 0);
+    }
+    assert.equal(game.route.kind, destination);
+    assert.equal(game.route.district, destination === "archive" ? 0 : 6);
+  }
+});
+
+test("Pulse Circuit spans ten signals, waits for the answer and lets the player choose when to ride", () => {
+  assert.equal(journey("1996", 59).kind, "archive");
+  assert.equal(journey("1996", 60).kind, "pulse");
+  const game = new Expedition("1982");
+  for (let i = 0; i < 10; i++) {
+    const route = game.route;
+    assert.equal(route.kind, "pulse");
+    assert.equal(districts[route.district].name, "Pulse Circuit");
+    game.step(12);
+    assert.equal(game.phase, "asking");
+    assert.equal(game.answer((game.challenge.correct + 1) % 4), false);
+    game.step(100);
+    assert.equal(game.route, route);
+    assert.equal(game.travel, route.length - stop);
+    assert.ok(game.answer(game.challenge.correct));
+    assert.equal(game.door, 0);
+    game.step(0.78);
+    assert.equal(game.door, 0.5);
+    game.step(100);
+    assert.equal(game.phase, "solved");
+    assert.equal(game.travel, -stop);
+    assert.equal(game.index, i + 1);
+    game.proceed();
+  }
+  assert.equal(game.route.kind, "archive");
+  assert.equal(game.route.district, 0);
+  game.arrive();
+  assert.equal(game.crossing, undefined);
 });
 
 test("generated puzzles and cards have distinct prompts within each archive deck", () => {

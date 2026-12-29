@@ -7,7 +7,7 @@ Watch the windmill at Honeyhill, falling blossoms at Petal Falls, chalet smoke a
 ## Install and embed
 
 ```sh
-npm install @screenjoy/pocket-golf@0.5.0
+npm install @screenjoy/pocket-golf@0.5.1
 ```
 
 ```js
@@ -15,12 +15,27 @@ import '@screenjoy/pocket-golf';
 ```
 
 ```html
-<pocket-golf
-  seed="2026"
-  hole-index="0"
-  style="width: 100%; aspect-ratio: 1;"
-></pocket-golf>
+<pocket-golf style="height:440px"></pocket-golf>
 ```
+
+Play and save locally with the import above. The bare element resumes your last settled lie. Explicit course settings select a matching hole.
+
+```html
+<pocket-golf seed="2026" hole-index="0" style="height:440px"></pocket-golf>
+```
+
+**Optional host saves.** Set `storage` before inserting the element.
+This example keeps the game in the current tab.
+
+```js
+const game = document.createElement("pocket-golf");
+game.style.height = "440px";
+game.storage = sessionStorage;
+document.body.append(game);
+```
+
+For a database, use [`createStorage`](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#host-saves)
+with preloaded records and a single write function.
 
 Import from your site's JavaScript entry point using a package-aware bundler. The import registers the element automatically. No React component, Screenjoy app route, external stylesheet, image assets, or manual setup call is required. The package owns generation, rendering, swing controls, putting, hole transitions, and browser scores. Its only dependency is `@screenjoy/runtime`, installed with it. Match the host element's size to the space on your site; all game styling lives in its shadow root.
 

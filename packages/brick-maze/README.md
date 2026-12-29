@@ -6,7 +6,7 @@ stained glass, tiled stars and sundials. Look back to see the moon rise
 over the other side of the maze.
 
 ```sh
-npm install @screenjoy/brick-maze@0.5.0
+npm install @screenjoy/brick-maze@0.5.1
 ```
 
 ```js
@@ -14,8 +14,17 @@ import "@screenjoy/brick-maze";
 ```
 
 ```html
-<brick-maze seed="1995" speed="1" style="width: 100%; height: 360px;"></brick-maze>
+<brick-maze style="height:360px"></brick-maze>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<brick-maze seed="1995" speed="0.5" style="height:360px"></brick-maze>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 Use a bundler such as Vite to resolve the ESM import. The root entry
 registers the custom element. For manual registration, import

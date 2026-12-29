@@ -179,9 +179,18 @@ function settle(hand: Hand) {
       const seat = (dealer + i) % players.length;
       if (eligible[seat] === high) winners.push(seat);
     }
-    winners.forEach((seat, i) => {
-      players[seat].stack += Math.floor(chips / winners.length) + Number(i < chips % winners.length);
-    });
     hand.awards.push({ chips, winners });
   }
+  payouts(hand).forEach((amount, seat) => { players[seat].stack += amount; });
+}
+
+// Gross winnings per seat. The winner order within each pot decides odd chips.
+export function payouts({ players, awards }: Hand) {
+  const amounts = players.map(() => 0);
+  for (const { chips, winners } of awards) {
+    winners.forEach((seat, i) => {
+      amounts[seat] += Math.floor(chips / winners.length) + Number(i < chips % winners.length);
+    });
+  }
+  return amounts;
 }

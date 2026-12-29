@@ -7,7 +7,7 @@ faceted crystals, a circuit board or flowing contours.
 ## Install
 
 ```sh
-npm install @screenjoy/game-of-life@0.5.0
+npm install @screenjoy/game-of-life@0.5.1
 ```
 
 ```js
@@ -15,8 +15,17 @@ import "@screenjoy/game-of-life";
 ```
 
 ```html
-<game-of-life seed="1970" style="width: 100%; height: 360px;"></game-of-life>
+<game-of-life style="height:360px"></game-of-life>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<game-of-life seed="1970" stats="off" style="height:360px"></game-of-life>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 Use a bundler such as Vite to resolve the import. Register on the client
 after mount for server rendering. The root entry registers the element.

@@ -34,7 +34,7 @@ button:not(:disabled):active{translate:0 2px;filter:brightness(.92)}
 button:disabled{cursor:default}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #fff49b;outline-offset:3px}
 svg{display:block;flex:none;width:1.25em;height:1.25em;pointer-events:none}
-.coins{display:inline-block;flex:none;width:1.18em;aspect-ratio:32/26;vertical-align:middle}
+.coins{display:inline-block;flex:none;width:1.53em;aspect-ratio:3/2;vertical-align:middle}
 .coins svg{width:100%;height:100%}
 header,footer{
  position:relative;display:flex;align-items:center;justify-content:space-between;gap:1.3cqw;z-index:1;
@@ -101,7 +101,8 @@ nav button:not(:has(span)){padding:0;width:min(5.7cqh,3.8cqw)}
 .out .action{color:#c3c2a3}
 .pot{position:absolute;inset:43.7% 0 auto;justify-content:center;gap:.29em;height:8.2%;font-size:min(5cqh,4.4cqw);color:#f9eac4}
 .pot b{color:var(--gold);font-size:1.21em}
-.pot .coins{width:1.78em;filter:drop-shadow(0 3px 2px #0007);margin-right:-.13em}
+.pot .coins{width:2.34em;filter:drop-shadow(0 3px 2px #0007);margin-right:-.13em}
+.pot.paid .coins{display:none}
 .pot:before,.pot:after{content:"";width:min(16cqh,15cqw);height:2px;background:linear-gradient(90deg,transparent,#bd8c3d 90%,transparent);margin:0 .24em}
 .pot:after{scale:-1 1}
 .board,.best,.hand{display:flex;align-items:center;justify-content:center}
@@ -131,9 +132,19 @@ nav button:not(:has(span)){padding:0;width:min(5.7cqh,3.8cqw)}
 .hero small{color:#f0d7a0;display:flex;align-items:center;gap:.3em}
 .hero strong{font-size:1.35em;white-space:nowrap}
 .wallet strong{color:var(--gold);gap:.18em}
+.wallet .coins{width:1.92em;filter:drop-shadow(0 2px 1px #0007)}
 .hero em{font-size:.92em;color:#b9ceaa}
 .hero .dealer{position:absolute;translate:-135% 0}
 .toss{position:absolute;pointer-events:none;z-index:3;translate:-50% -50%;font-size:5cqh;filter:drop-shadow(0 .22em .11em #0008)}
+.payout{
+ position:absolute;top:0;left:0;z-index:3;pointer-events:none;translate:-50% -50%;opacity:0;
+ width:clamp(12px,min(3.1cqh,4.2cqw),44px);filter:drop-shadow(0 2px 1px #260e06aa)
+}
+.payout svg{width:100%;height:auto}
+.payout.shine:after{
+ content:"";position:absolute;top:-35%;right:0;width:42%;aspect-ratio:1;background:#fffde0;
+ clip-path:polygon(40% 0,60% 0,65% 35%,100% 40%,100% 60%,65% 65%,60% 100%,40% 100%,35% 65%,0 60%,0 40%,35% 35%)
+}
 footer{padding-top:.65cqh;box-shadow:inset 0 2px #190a02,inset 0 5px #b17734,inset 0 8px #492510,inset 0 10px #291004,0 -5px 13px #13050060}
 footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
 .summary{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.07em;white-space:normal}
@@ -146,6 +157,26 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
 .actions button.green{--top:#548238;--bottom:#2f541c;--edge:#689448;--light:#96b751;--shadow:#1a320d;min-width:15cqw}
 .actions button.gold,.gold{--top:#ffd664;--bottom:#db8620;--edge:#ecac3e;--light:#fff091;--shadow:#8d460d;color:#391e0c;text-shadow:0 1px #ffe79b}
 .actions button[data-go=deal]{min-width:19cqw}
+.room button[data-hold]{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;line-height:.85;
+ touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;isolation:isolate
+}
+.room .hold{font-size:.65em;line-height:.96;pointer-events:none;color:#ffea90}
+.room .gold .hold{color:#612508}
+.hold i{
+ position:absolute;inset:3px 3px 4px;background:linear-gradient(#fff9c166,#ffdf4566);
+ transform:scaleX(0);transform-origin:left;border-right:5px solid #fff6ab;z-index:-1
+}
+.gold .hold i{background:linear-gradient(#fffbd9be,#ffdf46b3)}
+.paper .weighted{
+ display:flex;gap:.5em;align-items:center;justify-content:space-between;width:100%;
+ margin:.6em 0 0;font:400 1.42em/1 ScreenjoyTavern;color:#622c13
+}
+.weighted span{display:flex;align-items:center;justify-content:space-between;gap:.3em;padding:.14em .34em;
+ min-width:3.05em;border:2px solid #48230b;background:#674127;box-shadow:inset 0 2px #29110677;color:#ffe3a6;border-radius:5px}
+.weighted span:before{content:"";width:.69em;height:.69em;background:#d4af73;box-shadow:inset 0 2px #ffe7b8,0 2px #1e150c}
+.weighted[aria-checked=true] span{background:#37622a;color:#fff6be;flex-direction:row-reverse}
+.weighted[aria-checked=true] span:before{background:#ffcc4e}
 /* Journals, conversations and the coin counter */
 .cover{position:absolute;inset:0;z-index:6;background:#100905ba;display:grid;place-items:center}
 .paper{
@@ -204,10 +235,10 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
 .purse,.stake{font-size:2.42em;color:#5a3217;justify-content:center;gap:.32em}
 .guide{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:.6em}
 .guide>div{display:grid;justify-items:center;padding:.42em 0;background:#71331018;border:1px solid #a17538}
-.guide .coins{width:2.35em;margin-bottom:.18em}
+.guide .coins{width:2.72em;margin-bottom:.18em}
 .guide .current{box-shadow:inset 0 0 0 2px #457230;background:#70883224}
 .paper:has(.amount){width:min(92%,32em)}
-.bet-stack{display:grid;place-items:center;width:2.78em;height:2.42em}
+.bet-stack{display:grid;place-items:center;width:3.36em;height:2.42em}
 .bet-stack .coins{width:100%;filter:drop-shadow(0 3px 1px #83511466)}
 .stake output{min-width:3em}
 .amount{gap:.8em}
@@ -261,6 +292,7 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
  .hand{font-size:min(21.5cqh,27cqw)}
  .made,.wallet{font-size:3.4cqw;width:24cqw}
  .hero strong{font-size:1.21em}
+ .wallet .coins{width:1.42em}
  .hero .dealer{font-size:.88em}
  footer{display:grid;grid-template-columns:auto 1fr;align-content:center;row-gap:1cqh;padding:1cqh 2.5cqw .5cqh}
  footer [role=status]:not(:has(+.news)){grid-column:1/-1;justify-self:center}
@@ -269,6 +301,7 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
  .news{justify-self:end;font-size:.85em;text-align:right;max-width:none}
  .actions{grid-column:1/-1;justify-content:center;gap:1.3cqw}
  .actions button{height:6.3cqh;flex:1;min-width:0;font-size:4.5cqw;max-width:60%}
+ .actions button[data-hold]{font-size:min(4.5cqw,3.35cqh)}
  .actions .green{flex:1.28}
  .paper{font-size:clamp(14px,2.6cqw,18px)}
 }
@@ -306,6 +339,7 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
  [role=status]:has(+.news) .summary{display:block}
  [role=status]:has(+.news) .summary span{display:block;text-align:left}
  .actions button{font-size:5.7cqw;height:6.9cqh;padding:0 .3em}
+ .actions button[data-hold]{font-size:min(5.7cqw,3.7cqh)}
  .actions button.green{min-width:36cqw}
  .actions button[data-go=deal]{min-width:54cqw}
 }
@@ -330,6 +364,7 @@ footer [role=status]{color:var(--gold);font-size:1.24em;white-space:nowrap}
  nav button,nav button:not(:has(span)){height:7cqh}
  nav button:not(:has(span)){width:7cqh}
  .actions button{height:9cqh;font-size:1.15em}
+ .actions button[data-hold]{font-size:min(3.86cqh,2.4cqw)}
  footer [role=status]{font-size:1.14em}
  .plaque{font-size:min(4.7cqh,2.25cqw);height:8.8cqh}
  .action{font-size:min(4.2cqh,2.2cqw)}

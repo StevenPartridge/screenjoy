@@ -1,6 +1,7 @@
 import { browserStorage, type GameStorage } from "@screenjoy/runtime";
 import type { Feedback, Rating } from "./feedback.js";
 import type { Question } from "./questions.js";
+import { cars, type Journey } from "./journey.js";
 
 const css = `
   :host { position:relative; container-type:size; color-scheme:dark }
@@ -78,10 +79,117 @@ const css = `
   .pass { min-width:65%; padding-inline:1em; background:linear-gradient(165deg,#256969,#144352) }
   .visit { position:absolute; left:50%; bottom:5%; transform:translateX(-50%);
     width:max-content; font:15px Georgia,serif; padding:0.5em 1em; color:#ffebb1 }
+  canvas:has(~ .pulse, ~ .train) { image-rendering:auto }
+  .pulse {
+    --cyan:#44fcf3; --orange:#ffab3c;
+    background:#00090def; color:#ecffff; border:1px solid var(--cyan); border-radius:0;
+    box-shadow:0 0 20px #00fff324, inset 0 0 30px #00ecff0a;
+    font-family:ui-monospace,Menlo,Consolas,monospace; text-shadow:none; text-align:left;
+  }
+  .panel.pulse { font-size:max(14px,0.84 * var(--size)); padding:0 }
+  .pulse::before,.pulse::after,.pulse .corner,.pulse .title::before,.pulse .title::after { display:none }
+  .pulse .title {
+    font:600 max(11px,0.71em)/1.4 ui-monospace,Menlo,Consolas,monospace; color:var(--orange);
+    justify-content:flex-start; letter-spacing:0.065em; border-bottom:1px solid #29ede571; padding-bottom:0.85em;
+  }
+  .pulse .question { font-size:1.16em; text-shadow:0 0 0.5em #00fff64a; line-height:1.3 }
+  .pulse button { background:none; border-color:#28bebd; box-shadow:none; border-radius:0; text-shadow:none }
+  .pulse .answer b { width:auto; border:0; padding:0; color:var(--orange) }
+  .pulse .answer b::before { content:">" }
+  .pulse .note,.pulse .hint,.pulse .pass,.pulse .ratings button { color:var(--cyan) }
+  .pulse .hint,.pulse .export { border:0 }
+  .pulse .explain { color:#e2ffff }
+  .pulse .retry,.pulse .session { color:var(--orange) }
+  .pulse .answer[aria-disabled=true] { background:#291b0d; color:#ffcea3; border-color:#bd7020 }
+  .pulse button:enabled:hover,.pulse .ratings button[aria-pressed=true] {
+    color:#00191a; background:var(--cyan); border-color:var(--cyan);
+  }
+  .pulse .answer:enabled:hover b { color:inherit }
+  .pulse button:focus-visible { outline-color:var(--orange) }
+  .rail { display:none }
+  .train {
+    color:#fff0cf; background:linear-gradient(120deg,#214143,#102f31 40%,#092326);
+    border:1px solid #ffe4a1; border-radius:1px;
+    box-shadow:0 0 0 2px #362415,0 0 0 3px #c59856,0 8px 32px #050e18c9;
+  }
+  .panel.train {
+    --space:clamp(9px,min(2.6cqh,1.55cqw),24px);
+    font-size:clamp(15px,min(3.1cqh,1.65cqw),25px);
+    width:min(37%,630px); right:21%;
+    mask:radial-gradient(circle at 0 50%,transparent 7px,#000 8px) 0 0/51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%,transparent 7px,#000 8px) 100% 0/51% 100% no-repeat;
+  }
+  .train::before,.train .corner { display:none }
+  .train::after { inset:4px; border:1px solid #e8c07f }
+  .train .rail {
+    display:flex; align-items:center; justify-content:center; gap:0.75em;
+    color:#f3cb85; font:700 max(11px,0.69em)/1.3 system-ui,sans-serif;
+    letter-spacing:0.19em; text-transform:uppercase; padding-left:0.19em;
+  }
+  .rail::before,.rail::after { content:""; width:3.3em; height:0.66em;
+    background:linear-gradient(currentColor 14%,transparent 14% 43%,currentColor 43% 57%,transparent 57% 86%,currentColor 86%);
+    clip-path:polygon(0 0,100% 0,100% 100%,38% 100%) }
+  .rail::after { transform:scaleX(-1) }
+  .train .title { font:600 max(11px,0.65em)/1.35 system-ui,sans-serif;
+    letter-spacing:0.1em; color:#e8c78c; text-wrap:balance; margin-top:0.6em;
+    padding-bottom:0.9em; border-bottom:2px dotted #d2ad71b0 }
+  .train .title::before,.train .title::after { display:none }
+  .train .question { font-size:1.14em; font-weight:bold; text-wrap:pretty }
+  .train button { box-shadow:none; text-shadow:none }
+  .train .answer { background:#204548; border-color:#d8b572; gap:0.6em }
+  .train .answer b { font-weight:bold; border:1px dotted; padding:0; border-radius:50%; line-height:1.55; width:1.55em }
+  .train .ratings button:not(.export):not([aria-pressed=true]) { background:none }
+  .train .pass { font-weight:bold; background:#f4d392; color:#123537; text-wrap:balance }
+  .train button:enabled:hover { background:#386365; color:white }
+  .train .answer[aria-disabled=true] { color:#edd0c0; background:#48292b }
+  .train .note { color:#beefda }
+  .train.punched .title { color:#bdecd3 }
+  .train.punched .rail::after { width:1.25em; height:1.25em; border-radius:50%; clip-path:none;
+    background:#040f10; box-shadow:inset 1px 2px 2px black,0 1px 1px #fff1ae; outline:1px dashed; outline-offset:3px }
   @container (aspect-ratio < 6/5) or (width < 600px) {
     .panel { --size:clamp(14px,min(3.5cqh,4.8cqw),24px);
       --space:clamp(8px,min(1.85cqh,4cqw),23px);
       bottom:3%; right:50%; transform:translateX(50%); width:min(94%,590px) }
+    .panel.pulse { max-height:65% }
+    @container (height < 520px) {
+      .panel.pulse { --space:7px; font-size:14px }
+      .pulse .page { padding:9px 11px }
+      .pulse .title { padding-bottom:0.48em }
+      .pulse .question { font-size:1.04em; line-height:1.2 }
+      .pulse .tools { margin-top:5px }
+    }
+  }
+  @container (aspect-ratio < 3/2) or (width < 600px) {
+    .panel.train {
+      bottom:3%; right:50%; transform:translateX(50%); max-height:64%;
+      font-size:clamp(14px,min(2.6cqh,4.5cqw),23px);
+      width:min(94%,590px); --space:clamp(8px,min(1.9cqh,3cqw),19px)
+    }
+  }
+  @container (aspect-ratio < 3/2) and (width >= 600px) {
+    .panel.train { width:min(94%,1060px); max-height:51%; font-size:clamp(15px,min(2.5cqh,2cqw),23px) }
+    .train .page {
+      display:grid; grid-template-columns:1fr 1fr; align-items:center; column-gap:1.2em;
+      grid-template-areas:"rail choices" "title choices" "question choices" "tools choices" "note note" "session session";
+    }
+    .train .rail { grid-area:rail }
+    .train .title { grid-area:title }
+    .train .question { grid-area:question; font-size:1.01em }
+    .train .grid { grid-area:choices }
+    .train .answer { min-height:3.2em }
+    .train .long .answer { min-height:2.25em }
+    .train .tools { grid-area:tools; margin:0 }
+    .train .note { grid-area:note }
+    .train .session { grid-area:session }
+    .train.punched .page { grid-template-areas:"rail info" "title info" "question note" "tools pass" "session session" }
+    .train .explain { grid-area:info }
+    .train .pass { grid-area:pass }
+  }
+  @container (height <= 480px) and (width < 600px) {
+    .train .rail { display:none }
+    .panel.train .title { margin-top:0; font-size:10px }
+    .panel.train .tools { margin-top:3px }
+    .panel.train .answer { min-height:33px }
   }
   @container (height < 330px) {
     .panel { --space:6px; --size:clamp(14px,min(5.2cqh,4cqw),17px) }
@@ -89,6 +197,13 @@ const css = `
     .answer { min-height:33px; padding:0.32em; gap:0.27em }
     .hint { min-height:26px }
     .title { letter-spacing:0.085em }
+  }
+  @container (height < 480px) or (width < 780px) {
+    .train .page { padding:12px 15px }
+    .train .title { letter-spacing:0.05em; margin-top:4px; padding-bottom:6px }
+    .train .question { font-size:1.04em; margin:9px 0 }
+    .train .answer { gap:5px; padding:0.33em }
+    .train .rail { font-size:10px }
   }
   @container (width < 355px) {
     .panel { width:96% }
@@ -118,6 +233,7 @@ type Status = ReturnType<Feedback["load"]>;
 export type Action = number | "hint" | "pass" | "visit" | Rating | "export";
 export class Panel {
   private box = node("section", "panel");
+  private rail = node("div", "rail");
   private page = node("div", "page");
   private title = node("div", "title");
   private prompt = node("h2", "question");
@@ -169,12 +285,22 @@ export class Panel {
     });
     ratings.append(this.up, this.down, this.exportButton);
     this.tools.append(this.retry, this.hint, ratings);
-    this.page.append(this.title, this.prompt, this.grid, this.explain, this.note, this.pass, this.tools, this.session);
+    this.page.append(this.rail, this.title, this.prompt, this.grid, this.explain, this.note, this.pass, this.tools, this.session);
     this.box.append(this.page);
     shadow.append(node("style", "", css), this.box, this.visit, this.live);
   }
 
-  walking(still: boolean, name: string) {
+  private kind: Journey["kind"] = "archive";
+
+  private theme(kind: Journey["kind"]) {
+    this.kind = kind;
+    const suffix = kind === "archive" ? "" : " " + kind;
+    this.box.className = "panel" + suffix;
+    this.visit.className = "visit" + suffix;
+  }
+
+  walking(still: boolean, name: string, kind: Journey["kind"] = "archive") {
+    this.theme(kind);
     this.box.hidden = true;
     this.visit.hidden = !still;
     this.live.textContent = name;
@@ -206,15 +332,17 @@ export class Panel {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
-  show(q: Question, index: number, status: Status) {
+  show(q: Question, index: number, status: Status, kind: Journey["kind"] = "archive") {
+    this.theme(kind);
     this.box.hidden = false;
     this.visit.hidden = true;
     this.grid.hidden = this.hint.hidden = false;
     this.ratings(status);
     this.note.hidden = this.explain.hidden = this.pass.hidden = true;
-    this.title.textContent = `Gate ${String(index + 1).padStart(2, "0")} ✦ ${q.category}`;
+    this.title.textContent = this.heading(index, q.category);
     this.prompt.textContent = q.prompt;
-    this.grid.className = q.answers.some(a => /\S{10}/.test(a) || a.length > 18) ? "grid long" : "grid";
+    const longWord = kind === "train" ? /\S{14}/ : kind === "archive" ? /\S{10}/ : /\S{12}/;
+    this.grid.className = q.answers.some(a => longWord.test(a) || a.length > 18) ? "grid long" : "grid";
     this.note.textContent = q.hint;
     this.hint.textContent = "Show hint";
     this.hint.setAttribute("aria-expanded", "false");
@@ -225,6 +353,16 @@ export class Panel {
     });
     this.page.scrollTop = 0;
     this.live.textContent = `${this.title.textContent}. ${q.prompt}`;
+  }
+
+  private heading(index: number, label: string) {
+    if (this.kind === "train") {
+      const car = index % cars.length;
+      this.rail.textContent = "Midnight Express";
+      return `Car ${String(car + 1).padStart(2, "0")} · ${cars[car]} ✦ ${label}`;
+    }
+    const number = String(index + 1).padStart(2, "0");
+    return this.kind === "pulse" ? `Signal ${number} ◇ ${label}` : `Gate ${number} ✦ ${label}`;
   }
 
   clue() {
@@ -246,10 +384,11 @@ export class Panel {
     this.grid.hidden = this.hint.hidden = true;
     this.retry.textContent = "";
     this.explain.hidden = this.pass.hidden = false;
-    this.title.textContent = `Gate ${String(index + 1).padStart(2, "0")} ✦ Unlocked`;
+    if (this.kind === "train") this.box.className += " punched";
+    this.title.textContent = this.heading(index, this.kind === "train" ? "Ticket punched" : this.kind === "pulse" ? "Circuit closed" : "Unlocked");
     this.prompt.textContent = q.answers[q.correct];
     this.explain.textContent = q.explanation;
-    this.pass.textContent = destination ? `Enter ${destination}  ›` : "Pass through  ›";
+    this.pass.textContent = destination ? `Enter ${destination}  ›` : this.kind === "pulse" ? "Ride the pulse  ›" : "Pass through  ›";
     this.note.hidden = false;
     this.note.textContent = saved ? this.messages()?.progress ?? "Gate cleared" : "Progress stays in this session";
     this.live.textContent = `Correct. ${q.explanation} ${this.note.textContent}.`;

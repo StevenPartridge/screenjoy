@@ -7,7 +7,7 @@ system monospace font to lay out messages. No downloads or external images
 are needed at runtime.
 
 ```sh
-npm install @screenjoy/code-rain@0.5.0
+npm install @screenjoy/code-rain@0.5.1
 ```
 
 ```js
@@ -16,9 +16,17 @@ import "@screenjoy/code-rain";
 ```
 
 ```html
-<code-rain seed="10101" mode="ambient" density="0.8" signals="off"
-  style="width: 100%; height: 360px;"></code-rain>
+<code-rain style="height:360px"></code-rain>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<code-rain seed="10101" mode="ambient" density="0.8" signals="off" style="height:360px"></code-rain>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 Give the element an explicit size. For server rendering, import the package
 on the client after mount. The ESM entry registers the custom element and

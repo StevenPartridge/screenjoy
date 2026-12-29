@@ -1,6 +1,6 @@
 import { createRandom, seedFrom } from "@screenjoy/runtime";
 import { bestFive, category, code, handName, ranks, score, shuffle } from "./cards.js";
-import { act, buyIn, deal, reveal, showdown, type Hand, type Move, type Seat } from "./holdem.js";
+import { act, buyIn, deal, payouts, reveal, showdown, type Hand, type Move, type Seat } from "./holdem.js";
 import { milestones, passengers } from "./passengers.js";
 import { emptyMemory, legacyActions, remember, witnessed, type Memory } from "./memory.js";
 import { decide, observe } from "./strategy.js";
@@ -180,10 +180,7 @@ function finish(game: Journey) {
   if (observation) {
     for (const p of players.slice(1)) remember(game.memories[p.id], observation, passengers[p.id].style.recall);
   }
-  const nets = players.map(p => -p.total);
-  for (const { winners, chips } of awards) {
-    winners.forEach((i, j) => { nets[i] += Math.floor(chips / winners.length) + Number(j < chips % winners.length); });
-  }
+  const nets = payouts(hand).map((amount, seat) => amount - players[seat].total);
   players.forEach((p, i) => {
     const book = i ? game.regulars[p.id] : stats;
     book.hands++;

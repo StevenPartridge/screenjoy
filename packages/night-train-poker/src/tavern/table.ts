@@ -3,6 +3,7 @@ import { buyIn, options, pot, showdown, street, type Hand } from "../holdem.js";
 import { type Journey, tavernText, leaving, result, shortName, signed, unlocked, winningHand } from "./journey.js";
 import { passengers } from "./passengers.js";
 import {icon,coins,pip} from "./art.js";
+import { weightedSwitch } from "./weighted-confirm.js";
 
 export const escape = (value:string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 export const face = (id:number) => `<span aria-hidden="true" class="face" style="background-position:${id%3*50}% ${Math.floor(id/3)*50}%"></span>`;
@@ -55,7 +56,7 @@ function actions(game: Journey) {
   const { call, canRaise } = options(h);
   const name = call ? (call === h.players[0].stack ? "All in " : "Call ") + call + " GP" : "Check";
   return `${call ? '<button aria-keyshortcuts="x" data-go="fold" class="rust">Fold</button>' : ""}
-    <button aria-keyshortcuts="c" data-go="call" class="green">${name}</button>
+    <button aria-keyshortcuts="c" data-go="call" data-cost="${call}" class="green">${name}</button>
     ${canRaise ? `<button aria-keyshortcuts="r" data-go="raise" class="gold">${h.target ? "Raise" : "Bet"} <span>+</span></button>` : ""}`;
 }
 
@@ -69,7 +70,8 @@ export function raisePanel(h: Hand) {
     <input type="number" aria-label="Bet amount" inputmode="numeric" required min="${min}" max="${max}" value="${min}"></div>
     <div class="presets">${presets.map(([name, n]) =>
       `<button data-go="set-${Math.max(min, Math.min(n, max))}">${name}</button>`).join("")}</div>
-    <button class="gold confirm" data-go="confirm">${h.target ? "Raise to" : "Bet"} ${min}</button>`;
+    <button class="gold confirm" data-go="confirm">${h.target ? "Raise to" : "Bet"} ${min}</button>
+    ${weightedSwitch}`;
 }
 
 function aside(game: Journey) {
@@ -103,7 +105,7 @@ export function table(game: Journey, warning: string, sound=false, tour=false) {
     </header>
     <div class="field">
       <div class="seats">${h.players.slice(1).map((_,i)=>guest(game,i+1,best,tour)).join("")}</div>
-      <div class="pot">${coins(pot(h))}<span>Pot</span><b>${pot(h)} GP</b></div>
+      <div class="pot${h.awards.length ? " paid" : ""}">${coins(pot(h))}<span>Pot</span><b>${pot(h)} GP</b></div>
       <div class="board" aria-label="Community cards">${Array.from({length:5},(_,i)=>i<h.board.length?
         card(h.board[i],best.includes(h.board[i])):'<span class="space" aria-hidden="true"><i></i></span>').join("")}</div>
       <div class="hero">

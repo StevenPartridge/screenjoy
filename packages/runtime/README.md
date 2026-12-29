@@ -35,10 +35,33 @@ For backgrounds, `fit="cover"` uses the actual CSS layout box, with
 `power-preference="low-power"` before mounting a WebGL scene. Listen for
 `unavailable` to switch scenes if rendering fails.
 
-Games accept `storage` before connection. Supply a synchronous `GameStorage`
+## Game saves
+
+Games use browser storage by default. To keep saves in memory, assign
+`game.storage = createStorage()` before mounting. For an account or database,
+preload a dictionary of strings and provide one writer.
+
+```js
+import { createStorage } from '@screenjoy/runtime';
+
+const saves = createStorage(await loadRecords(), async (key, value) => {
+  if (value === null) await db.delete(key);
+  else await db.put(key, value);
+});
+game.storage = saves;
+document.body.append(game);
+```
+
+The host supplies `loadRecords` and `db`. Reads see the latest local value.
+Pending writes to a key collapse to the latest value. Use `await saves.flush()`
+to check asynchronous persistence. A failed write pauses the queue. Catch
+the rejection and call `flush()` again to retry. A synchronous throw rejects
+a change immediately. Your app handles account changes.
+
+You can also supply a synchronous `GameStorage`
 with `getItem`, `setItem` and `removeItem`. Throw on failure. Custom stores
 can provide `messages.progress`, `messages.rating` and `messages.rounds`.
-See the integration guide for host-managed saves.
+See the [integration guide](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#host-saves).
 
 ## Requirements
 

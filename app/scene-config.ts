@@ -37,7 +37,7 @@ const pokerVersions: readonly SceneVersion[] = [
 
 // The original Tavern was gallery-only. Retain its links and save slots.
 export function pokerVersion(value: string) {
-  return value === "0.4.0" ? "0.5.0" : value;
+  return value === "0.4.0" || value === "0.5.0" ? currentRelease : value;
 }
 
 export function selectedVersion(scene: SceneDefinition, values: Record<string, string>) {
@@ -115,7 +115,7 @@ export const lifeGroups = {
 export const lifeFields: SceneField[] = [...lifeGroups.Rules, ...lifeGroups.Look];
 
 const definitions: SceneDefinition[] = [
-  { slug: 'atlas-quest', gallery: 'quest', tag: 'atlas-quest', title: 'Atlas Quest', fields: [seed('1996'), { ...speed('1'), label: 'Walking speed', hint: 'Set to 0 to visit gates without walking. Puzzles have no time limit.' }], load: async () => { (await import('@screenjoy/atlas-quest/element')).registerAtlasQuest(); } },
+  { slug: 'atlas-quest', gallery: 'quest', tag: 'atlas-quest', title: 'Atlas Quest', fields: [seed('1996'), { ...speed('1'), label: 'Travel speed', hint: 'Set to 0 to visit gates without motion. Puzzles have no time limit.' }], load: async () => { (await import('@screenjoy/atlas-quest/element')).registerAtlasQuest(); } },
   { slug: 'brick-maze', gallery: 'maze', tag: 'brick-maze', title: 'Brick Maze', fields: [seed('1995'), speed('1', true)], load: async () => { (await import('@screenjoy/brick-maze/element')).registerBrickMaze(); } },
   { slug: 'code-rain', gallery: 'rain', tag: 'code-rain', title: 'Code Rain', fields: rainFields, load: async () => { (await import('@screenjoy/code-rain/element')).registerCodeRain(); } },
   { slug: 'downhill-ski', gallery: 'ski', tag: 'downhill-ski', title: 'Downhill Ski', fields: [seed('1991'), speed('1'), choice('mode', 'Run', 'free-ride', ['free-ride', 'slalom', 'freestyle', 'tree-slalom'])], load: async () => { (await import('@screenjoy/downhill-ski/element')).registerDownhillSki(); } },

@@ -6,6 +6,7 @@ import { categories, handName, score } from "../cards.js";
 import { type Journey, tavernText, logLines, signed, unlocked, type RecordBook } from "./journey.js";
 import { milestones, passengers } from "./passengers.js";
 import { card, escape, face } from "./table.js";
+import { weightedSwitch } from "./weighted-confirm.js";
 
 const percent = (num: number, total: number) => total ? Math.round(100 * num / total) + "%" : "—";
 const metrics = (items: [string, string | number][]) =>
@@ -139,6 +140,8 @@ const help = `<h2 id="heading">Texas Hold’em</h2>
   <p>Make the best five-card hand from your two cards and five shared cards, or get everyone else to fold. You can use both, one or neither of your cards.</p>
   <p>The dealer button (D) moves clockwise. The next two seats post 1 and 2 GP. Heads up, the dealer posts 1. Play begins after the big blind, then left of the dealer after the flop.</p>
   <h3>Your turn</h3>
+  ${weightedSwitch}
+  <p>Hold to call, bet or raise. The more gold you add, the longer you hold. Release early or slide off to cancel. Checks are always instant. You can also hold C to call or hold Enter or Space on the button.</p>
   <p>Check for free, call to match, or fold to give up the pot. Bet or raise to set the total for this round. All in commits your stack. A short all-in may leave raising closed.</p>
   <p>Bet before the flop, then after the flop (three cards), turn (one) and river (one). Uncalled bets come back. You can win only the portion you matched. Other bets form side pots. Ties split each pot, with odd coins left of the dealer.</p>
   <p>With the table focused, press <b>C</b> to check or call, <b>X</b> to fold, <b>R</b> to open the bet or raise controls, and <b>N</b> for the next hand. Escape closes a panel.</p>
@@ -166,9 +169,11 @@ export function journal(game: Journey, page: string, tour = false, link?: string
     case "purse": {
       const you=game.hand.players[0];
       return `<h2 id="heading">Your gold pouch</h2>
-        <div class="purse">${icon("pouch")}${you.stack} GP</div>${metrics([["Buy-in","200 GP"],["Rebuys",game.stats.rebuys],["Net GP",signed(game.stats.net)]])}
+        <div class="purse">${coins(you.stack) || icon("pouch")}${you.stack} GP</div>${metrics([["Buy-in","200 GP"],["Rebuys",game.stats.rebuys],["Net GP",signed(game.stats.net)]])}
+        ${weightedSwitch}
+        <p>With weighted confirm on, hold longer for bigger bets and calls. Release early to cancel. Checks stay instant.</p>
         ${chestButton(game)}<h3>The money changer’s guide</h3>
-        <p>Each heap shows the smallest bet that makes it appear. Slide your bet up or down to count out the gold.</p>
+        <p>Slide your bet to watch the stacks grow. Look for a ruby at 1,000 GP and a little crown at 2,000.</p>
         <div class="guide">${thresholds.map((n,i)=>`<div class="${you.stack>=n && !(you.stack>=thresholds[i+1])?"current":""}">${coins(n)}${n} GP</div>`).join("")}</div>`;
     }
     case "people": return people(game, tour, link);

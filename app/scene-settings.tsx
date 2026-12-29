@@ -149,6 +149,19 @@ export function SceneSettings({ dialog, name, values, update, roll, shuffleLife,
         ) : (
           <>
             {name === "poker" && <p>Each version saves its own table, stories and stats for each seed. Switch back to resume. Set speed to zero for instant turns.</p>}
+            {name === "quest" && scene.release === currentRelease && (
+              <div className="actions quest-districts" role="group" aria-label="Starting district">
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "1996"} onClick={() => update({ seed: "1996" })}>
+                  Library · 1996
+                </button>
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "1982"} onClick={() => update({ seed: "1982" })}>
+                  Pulse Circuit · 1982
+                </button>
+                <button type="button" className="secondary-button" aria-pressed={values.seed === "1930"} onClick={() => update({ seed: "1930" })}>
+                  Midnight Express · 1930
+                </button>
+              </div>
+            )}
             {(!rain || group === "Look") && (
               <>
                 <label htmlFor="seed">Seed</label>

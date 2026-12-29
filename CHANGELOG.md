@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.1 — 2026-12-28
+
+- Tavern Poker adds optional Weighted confirm. Checks stay instant and
+  larger bets take longer to confirm. Release early to cancel.
+- Gold piles grow with your stack, with a ruby at 1,000 GP and a crown
+  at 2,000 GP. Coins fly from the pot to each winner’s pile at the end
+  of a hand. Bigger pots send more coins. Reduced motion skips the shower.
+
+- Board Midnight Express in Atlas Quest with seed `1930`. Each of the
+  ten cars has an untimed question at the exit. A correct answer punches
+  your ticket and opens the door until you choose to cross.
+- Atlas Quest adds Pulse Circuit, a seventh district with ten neon
+  crossings. Choose seed `1982` to start there. Solve a question to rebuild
+  the rails, then ride the spark to the next signal.
+- Train and Tavern support an optional `onTurn` callback for server-controlled
+  play. It accepts synchronous or asynchronous replies. Local play, save keys,
+  and the existing snapshot and event protocol remain available.
+- `createStorage` in the runtime connects any game to preloaded records and
+  one optional writer. Pending updates to the same key are combined. Use
+  `flush()` to check asynchronous persistence.
+- Package guides show default and seeded embeds, background sizing and
+  optional storage. The upgrade suite checks historical saves and compares
+  500 poker turns with the published 0.5.0 engine.
+- The gallery keeps 0.5.0 players and downloads. Older Tavern links open
+  the current edition with the same save slots.
+
 ## 0.5.0 — 2026-12-25
 
 - All eleven scenes accept a `seed` property. With `randomize` an explicit

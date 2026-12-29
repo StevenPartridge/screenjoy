@@ -42,7 +42,17 @@ export async function buildReleases(root, output, scenes) {
       const inlineModels=new Map();
       // Offline copies carry their own models. The web player fetches the
       // original GLBs from the same origin, including 0.1.0's earlier fish.
-      const textures={name:"fish-models",setup(api){
+      const textures={name:"offline-assets",setup(api){
+        // The current Atlas Quest download is a single HTML file. Vite
+        // handles these same URLs as separate assets in the web player.
+        api.onLoad({filter:/\/express\.js$/},async ({path})=>{
+          let contents=await read(path);
+          for(const m of contents.matchAll(/new URL\("(\.\.\/assets\/[\w-]+\.webp)", import.meta.url\)\.href/g)){
+            const bytes=await readFile(resolve(dirname(path),m[1]));
+            contents=contents.replace(m[0],JSON.stringify("data:image/webp;base64,"+bytes.toString("base64")));
+          }
+          return { contents };
+        });
         api.onLoad({filter:/fish-tank\.js$/},async ({path})=>{
           let contents=await read(path);
           for(const m of contents.matchAll(/new URL\(["'](\.\/models\/[a-z]+\.glb)["'], import.meta.url\).href/g)){

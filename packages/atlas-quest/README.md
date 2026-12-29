@@ -1,14 +1,14 @@
 # @screenjoy/atlas-quest
 
-Walk through a never-ending archive of illuminated books, sky bridges and
-celestial instruments. Each gate asks a question. Take as long as you like,
-open a hint or try another answer. A correct choice opens the doors and
-reveals an explanation. Choose **Pass through** when you’re ready to walk on.
+Walk through an illuminated archive, follow a spark around a neon circuit
+or ride a night train through snowy mountains.
+Each gate asks a question. Take as long as you like, open a hint or try
+another answer. A correct choice opens the way and reveals an explanation.
 
 Use a bundler such as Vite to resolve the package import.
 
 ```sh
-npm install @screenjoy/atlas-quest@0.5.0
+npm install @screenjoy/atlas-quest@0.5.1
 ```
 
 ```js
@@ -16,8 +16,27 @@ import "@screenjoy/atlas-quest";
 ```
 
 ```html
-<atlas-quest seed="1996" speed="1" style="width:100%;height:420px"></atlas-quest>
+<atlas-quest style="height:420px"></atlas-quest>
 ```
+
+Play and save locally with the import above. The seed selects a route and its bookmark. Ratings are shared across routes.
+
+```html
+<atlas-quest seed="1996" speed="1" style="height:420px"></atlas-quest>
+```
+
+**Optional host saves.** Set `storage` before inserting the element.
+This example keeps the game in the current tab.
+
+```js
+const game = document.createElement("atlas-quest");
+game.style.height = "420px";
+game.storage = sessionStorage;
+document.body.append(game);
+```
+
+For a database, use [`createStorage`](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#host-saves)
+with preloaded records and a single write function.
 
 For manual registration,
 import `registerAtlasQuest` from `@screenjoy/atlas-quest/element` and call it
@@ -34,8 +53,28 @@ to answer, or use the arrow keys to focus a choice and press **Enter** or
 **Enter** or **Space** continues. Tab also reaches each control.
 
 Each seed determines the route and shuffled questions. Every ten gates,
-the doors open onto the next of six districts. The default route starts
-in the Celestial Library and reaches the Hanging Gardens at gate 11.
+you enter the next of eight districts. The default route starts in the
+Celestial Library. It visits the Hanging Gardens, Violet Observatory,
+Sunken Palace, Ember Spires and Aurora Cloister, then reaches Pulse Circuit
+at gate 61 and Midnight Express at gate 71. Gate 81 begins another lap.
+
+Use `seed="1930"` to board **Midnight Express**. Walk through the sleeper,
+dining car, greenhouse, aquarium, mail van, cinema, ballroom, clockmaker’s
+workshop, observation dome and engine. Each exit has one untimed question.
+Look through the round window for a glimpse of what’s ahead. A correct
+answer punches your ticket and saves your progress. Read the explanation
+and choose when to enter the next car. The engine opens onto the Celestial
+Library on this route.
+
+The train loads its WebP artwork from the package as you approach each car.
+Keep the emitted assets alongside the app when hosting offline. The gallery’s
+standalone HTML download embeds all twelve images.
+
+Use `seed="1982"` to start in **Pulse Circuit**. The spark stops at a gap
+before each orange diamond. Solve the question to draw the missing rails,
+then choose **Ride the pulse** when you’re ready. After ten signals the
+route enters the Celestial Library. On this seed the train follows the
+Aurora Cloister and returns to Pulse Circuit. Each seed keeps its own bookmark.
 
 Every five gates mix three written cards with two generated puzzles. A full
 circuit lasts 1,000 gates. All 600 cards appear before the deck reshuffles,
@@ -82,8 +121,8 @@ reduced motion, the game goes straight to each challenge unless you set
 game input. Remove it or call `play()` to resume.
 
 The shared runtime also supports `fps`, `fullscreen` and `keepalive`.
-Offscreen and hidden scenes suspend by default. The pixel-art renderer
-retains a bounded canvas resolution in fullscreen while the controls and
+Offscreen and hidden scenes suspend by default. The canvas resolution
+stays bounded in fullscreen while the controls and
 text scale with the element.
 
 Licensed under MIT. Copyright 2026 Steven Partridge.

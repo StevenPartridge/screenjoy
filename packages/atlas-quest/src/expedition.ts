@@ -6,6 +6,8 @@ export class Expedition {
   challenge: Question;
   phase: "walking" | "asking" | "solved" = "walking";
   previous: number;
+  // Retain the outgoing scene until we pass through its door.
+  crossing?: Journey;
   travel = 0.06;
   opening = 1;
   time = 0;
@@ -38,14 +40,17 @@ export class Expedition {
     if (this.phase !== "walking") return;
     this.opening = 1;
     this.travel = this.route.length - stop;
+    this.crossing = undefined;
     this.phase = "asking";
   }
 
   answer(i: number) {
     if (this.phase !== "asking" || this.challenge.correct !== i) return false;
     this.phase = "solved";
+    const next = journey(this.seed, ++this.index);
     this.previous = this.route.district;
-    this.route = journey(this.seed, ++this.index);
+    if (this.route.kind !== next.kind || this.route.kind === "train") this.crossing = this.route;
+    this.route = next;
     this.travel = this.distance = -stop;
     this.opening = 0;
     return true;
