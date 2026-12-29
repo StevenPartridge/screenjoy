@@ -171,6 +171,26 @@ test("turns wait forever and conversation choices cannot affect the hand", () =>
   assert.equal(game.stats.hands, 1);
 });
 
+test("a story seat leaves the next opening to the guest who waited longest", () => {
+  const seed = "1944", game = start(seed);
+  // An established table with one guest still waiting to unlock a chapter.
+  for (const guest of game.regulars) {
+    guest.visits = 2;
+    guest.hands = 52;
+  }
+  const [first, second, third, behind] = game.queue;
+  game.regulars[behind].hands = 28;
+  const arrivals = [];
+  for (let i = 0; i < 4; i++) {
+    while (!game.hand.awards.length) step(game, seed, game.hand.actor === 0 ? "call" : undefined);
+    for (const player of game.hand.players.slice(1)) player.stay = 1;
+    nextHand(game, seed);
+    arrivals.push(game.hand.players[1].id);
+  }
+  // The 20th visit can move up, even though guests ahead have unread replies.
+  assert.deepEqual(arrivals, [first, behind, second, third]);
+});
+
 test("months of hands conserve chips, rotate 1–3 guests only between deals and unlock every reply", () => {
   const seed = "1944", game = start(seed), sizes = new Set();
   const rng = createRandom(29);

@@ -5,7 +5,7 @@ opponents. Play chips only. The train runs on hands played, with no clock,
 daily reset or penalty for putting a game down.
 
 ```sh
-npm install @screenjoy/night-train-poker@0.5.1
+npm install @screenjoy/night-train-poker@0.5.2
 ```
 
 ```js
@@ -99,9 +99,13 @@ skips the animation.
   result. **Skip ahead** finishes computer decisions up to the next stop.
   A fresh buy-in is always available after going broke. Your net chip
   record excludes buy-ins.
-- Passengers sit for 20–30 hands or until they run out of chips. New
-  arrivals come from a queue. Each plays using only their own cards,
-  public information and simulations of possible unseen cards.
+- Opponents stay for 20–30 hands or until they go broke. They return
+  automatically with 200 chips (200 GP in Tavern) of their own. Every
+  fifth visit gives priority to the longest-waiting opponent with a
+  locked chapter. If the first person in line has to wait, they get the
+  next seat. Reading replies has no effect on the rotation.
+- Each opponent plays using only their own cards, public information
+  and simulations of possible unseen cards.
 - **Their read on you** in each passenger’s notes reflects the hands you
   played together. Repeated shoves attract more calls. Folding to pressure
   invites steals, and calling often draws bigger value bets. Passengers

@@ -36,11 +36,12 @@ const inlineArtwork = {
 export async function offlinePoker(root, output, versions) {
   const folder = resolve(output, "downloads");
   await mkdir(folder, { recursive:true });
-  const originalTavern = { ...versions.find(v => v.tag === "tavern-poker"), version: "0.5.0" };
-  for (const { version, tag, title } of [...versions, originalTavern]) {
+  const tavern = versions.find(v => v.tag === "tavern-poker");
+  const archives = ["0.5.0", "0.5.1"].map(version => ({ ...tavern, version }));
+  for (const { version, tag, title } of [...versions, ...archives]) {
     const train = tag === "night-train-poker";
-    const archived = version === originalTavern.version;
-    const tavernRoot = resolve(root, archived ? "node_modules/archive-night-train-poker-0.5.0" : "packages/night-train-poker");
+    const archived = !train && version !== tavern.version;
+    const tavernRoot = resolve(root, archived ? "node_modules/archive-night-train-poker-" + version : "packages/night-train-poker");
     const assets = train ? resolve(root, "public/fonts") : resolve(tavernRoot, "assets/tavern");
     const fonts = train ? ["dm-sans"] : ["jersey-10", "jacquard-24", "ibm-plex-sans"];
     const trainRoot = resolve(root, "node_modules/archive-night-train-poker-0.3.0");
@@ -56,7 +57,7 @@ export async function offlinePoker(root, output, versions) {
     const result = await build({
       entryPoints: [train ? resolve(trainRoot, "dist/index.js") : archived ?
         resolve(tavernRoot, "dist/tavern/index.js") : resolve(root, "app/tavern/main.ts")],
-      alias: archived ? { "@screenjoy/runtime": resolve(root, "node_modules/archive-runtime-0.5.0/dist/index.js") } : {},
+      alias: archived ? { "@screenjoy/runtime": resolve(root, "node_modules/archive-runtime-" + version + "/dist/index.js") } : {},
       bundle:true, format:"iife", target:"es2022", minify:true, write:false, plugins:[inlineArtwork],
     });
     const js = result.outputFiles[0].text.replaceAll("</script>", "<\\/script>");

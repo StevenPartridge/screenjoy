@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.2 — 2026-12-28
+
+- In Tavern and Train, every fifth arrival favors the longest-waiting
+  opponent who still has a chapter to unlock. Regulars who go broke
+  return with their own buy-in. Existing tables keep their progress.
+- Atlas Quest adds three districts. Deliver ten letters by air in Cloud Post
+  with seed `1992`, or ride a scooter across the rooftops of ten comic
+  panels in Panel Break with seed `1964`. Use seed `2364` to operate ten
+  instruments aboard the Wayfarer in LCARS.
+- The gallery keeps 0.5.1 downloads and players. Earlier Tavern links
+  open the current table with the same save slots.
+
 ## 0.5.1 — 2026-12-28
 
 - Tavern Poker adds optional Weighted confirm. Checks stay instant and

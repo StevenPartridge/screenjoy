@@ -11,8 +11,41 @@ const archive = [
 
 export const pulse = archive.length;
 export const express = pulse + 1;
-export const districts = [...archive, { name: "Pulse Circuit" }, { name: "Midnight Express" }];
-const pulseRoute = [pulse, ...archive.keys(), express];
+export const post = express + 1;
+export const comic = post + 1;
+export const lcars = comic + 1;
+export const districts = [...archive,
+  { name: "Pulse Circuit" }, { name: "Midnight Express" }, { name: "Cloud Post" }, { name: "Panel Break" }, { name: "LCARS" },
+];
+// Append new districts to existing presets so their first lap keeps
+// the same gates, including the return to the Library at gate 11.
+const presets = new Map([
+  ["1982", [pulse, ...archive.keys(), post, comic, express, lcars]],
+  ["1930", [express, ...archive.keys(), pulse, post, comic, lcars]],
+  ["1992", [post, ...archive.keys(), pulse, comic, express, lcars]],
+  ["1964", [comic, ...archive.keys(), pulse, express, post, lcars]],
+  ["2364", [lcars, ...archive.keys(), pulse, express, post, comic]],
+]);
+export const stations = [
+  { name: "Ship systems", action: "Power up", ready: "Decks online" },
+  { name: "Orbital plot", action: "Break orbit", ready: "Burn calculated" },
+  { name: "Signal analysis", action: "Decode signal", ready: "Signal locked" },
+  { name: "Fusion core", action: "Engage drive", ready: "Core stable" },
+  { name: "Star chart", action: "Fly course", ready: "Course plotted" },
+  { name: "Relay array", action: "Send pulse", ready: "Array aligned" },
+  { name: "Surface scan", action: "Map oceans", ready: "Water detected" },
+  { name: "Debris field", action: "Clear debris", ready: "Deflectors armed" },
+  { name: "Library approach", action: "Dock ship", ready: "Berth assigned" },
+  { name: "Archive uplink", action: "Transmit log", ready: "Link established" },
+] as const;
+export const panels = [
+  "Alley Cut", "Hot Pursuit", "Chimney Row", "Lipstick Alley", "High Water",
+  "Clock Tower", "Suspension Span", "Vertigo", "The Vise", "Special Delivery",
+] as const;
+export const deliveries = [
+  "Bellflower Cape", "Sunflower Mill", "Gale Ridge", "Ribbon Falls", "Cloudsea Clipper",
+  "Needle Pass", "Stormwatch", "Blossom Hill", "Amber Harbour", "First Light",
+] as const;
 export const cars = [
   "Sleeper", "Dining Car", "Greenhouse", "Aquarium", "Mail Van",
   "Cinema", "Ballroom", "Clockmaker’s Workshop", "Observation Dome", "Engine",
@@ -20,10 +53,9 @@ export const cars = [
 
 export function districtAt(seed: string, index: number) {
   const leg = Math.floor(index / 10) % districts.length;
-  // The Pulse preset still returns to the Library after its tenth signal.
-  // Its train runs between the Cloister and the next lap of the circuit.
-  if (seed === "1982") return pulseRoute[leg];
-  const start = seed === "1996" ? 0 : seed === "1930" ? express : seedFrom(seed) % archive.length;
+  const preset = presets.get(seed);
+  if (preset) return preset[leg];
+  const start = seed === "1996" ? 0 : seedFrom(seed) % archive.length;
   return (start + leg) % districts.length;
 }
 
@@ -42,7 +74,10 @@ export type Archive = {
 };
 export type Circuit = { kind: "pulse"; district: number; length: number };
 export type Train = { kind: "train"; district: number; length: number; car: number };
-export type Journey = Archive | Circuit | Train;
+export type Flight = { kind: "post"; district: number; length: number; delivery: number };
+export type Strip = { kind: "comic"; district: number; length: number; panel: number };
+export type Bridge = { kind: "lcars"; district: number; length: number; station: number };
+export type Journey = Archive | Circuit | Train | Flight | Strip | Bridge;
 
 const direction = (heading: number) => ({
   x: Math.round(Math.sin(heading * Math.PI / 2)), z: Math.round(Math.cos(heading * Math.PI / 2)),
@@ -67,6 +102,9 @@ export function journey(seed: string, index: number): Journey {
   const district = districtAt(seed, index);
   if (district === pulse) return { kind: "pulse", district, length: 4.5 };
   if (district === express) return { kind: "train", district, length: 3.45, car: index % cars.length };
+  if (district === post) return { kind: "post", district, length: 3.38, delivery: index % deliveries.length };
+  if (district === comic) return { kind: "comic", district, length: 2.22, panel: index % panels.length };
+  if (district === lcars) return { kind: "lcars", district, length: stop, station: index % stations.length };
   const random = createRandom(seedFrom(`route:${seed}:${index}`));
   const { bays, exhibit, light } = archive[district];
   const faces: Face[] = [], lights: Flame[] = [], tiles: Tile[] = [];

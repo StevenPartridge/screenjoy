@@ -1,8 +1,11 @@
 import { createRandom } from "@screenjoy/runtime";
-import { camera, ease, portal, pulse, stop, type Archive, type Face, type Flame, type Picture } from "./journey.js";
+import { camera, districtAt, ease, lcars, portal, post, pulse, stop, type Archive, type Face, type Flame, type Picture } from "./journey.js";
 import type { Expedition } from "./expedition.js";
 import { drawCircuit } from "./circuit.js";
+import { CloudPost } from "./cloud-post.js";
+import { Comic } from "./comic.js";
 import { Express } from "./express.js";
+import { drawBridge, type Layout } from "./bridge.js";
 import { paintFace, pavement } from "./library.js";
 import { paintSky } from "./sky.js";
 import { tau } from "./paint.js";
@@ -61,6 +64,8 @@ export class Renderer {
   private tiles = new Int8Array(64 * 64);
 
   private train?: Express;
+  private flight?: CloudPost;
+  private comic?: Comic;
   private destination?: CanvasRenderingContext2D;
 
   constructor(private w: number, private h: number, private redraw = () => {}) {
@@ -268,23 +273,50 @@ export class Renderer {
     c.restore();
   }
 
-  render(c: Canvas, game: Expedition, wide: boolean) {
+  render(c: Canvas, game: Expedition, wide: boolean, bank?: Layout) {
     const { route, travel, previous, crossing, door, time } = game;
     // Fade through black only when the projection changes. Leaving the
     // circuit, finish the bridge and follow the spark before switching.
     const fade = crossing?.kind === "archive" ? door : crossing?.kind === "pulse" ? ease((travel + stop) / stop) : 1;
     const car = crossing?.kind === "train" && travel < 0 ? crossing : route.kind === "train" ? route : undefined;
+    const strip = crossing?.kind === "comic" && travel < 0 ? crossing : route.kind === "comic" ? route : undefined;
+    if (!strip) this.comic = undefined;
+    else if (!this.comic) {
+      this.comic = new Comic(this.redraw);
+      if (travel < 0 && strip === route) this.comic.prepare();
+    }
+    const drop = crossing?.kind === "post" && travel < 0 ? 1 + travel / stop : 0;
+    const preview = car?.car === 9 && route.kind === "train" ? districtAt(game.seed, game.index + 1) : undefined;
+    if (route.kind === "post" || preview === post || (crossing?.kind === "post" && travel < 0)) {
+      this.flight ??= new CloudPost(this.redraw);
+    } else this.flight = undefined;
     if (!car) this.train = this.destination = undefined;
-    if (crossing && fade < 0.5) {
+    if (crossing?.kind === "lcars" && travel < 0) {
+      drawBridge(c, crossing.station, time, bank, true, 1 + travel / stop, route.district);
+    } else if (crossing && fade < 0.5) {
       if (crossing.kind === "archive") {
         this.archive(c, crossing, crossing.length - stop, previous, 1, time, wide);
       } else if (crossing.kind === "pulse") {
         drawCircuit(c, game, crossing, wide);
       }
+    } else if (crossing?.kind === "post" && travel < 0 && drop < 0.9) {
+      this.flight!.draw(c, crossing.delivery, 1, time, wide, door, drop);
+    } else if (strip) {
+      // Paint the real destination underneath the last page while the
+      // diagonal eye inset pulls it offscreen. The train is first on
+      // some presets and last on others.
+      this.comic!.draw(c, game, strip, wide, () => {
+        if (route.kind === "lcars") drawBridge(c, route.station, time, bank);
+        if (route.kind === "archive") this.archive(c, route, 0, route.district, 1, time, wide);
+        if (route.kind === "train") {
+          this.train ??= new Express(this.redraw);
+          this.train.draw(c, game, route, wide && c.canvas.width >= c.canvas.height * 1.5);
+        }
+      });
     } else if (car) {
       this.train ??= new Express(this.redraw);
       let exit;
-      if (route.kind !== "train") {
+      if (route.kind !== "train" || preview === post || preview === lcars) {
         // putImageData ignores clipping. Render the actual destination
         // separately so it fits inside the engine door while it opens.
         const scale = Math.min(1, 864 / c.canvas.width, 576 / c.canvas.height);
@@ -297,17 +329,28 @@ export class Renderer {
         if (route.kind === "pulse") {
           const signal = drawCircuit(this.destination, game, route, wide);
           exit = { canvas: this.destination.canvas, x: signal.x / w, y: signal.y / h };
-        } else {
+        } else if (route.kind === "archive") {
           const view = this.archive(this.destination, route, travel, route.district, 1, time, wide);
           exit = { canvas: this.destination.canvas, x: view.ox / w, y: view.oy / h };
+        } else if (route.kind === "lcars" || preview === lcars) {
+          drawBridge(this.destination, 0, time, bank);
+          exit = { canvas: this.destination.canvas, x: 0.44, y: 0.32 };
+        } else if (route.kind === "post" || preview === post) {
+          const pilot = this.flight!.draw(this.destination, 0, 0, time, wide);
+          exit = { canvas: this.destination.canvas, ...pilot };
         }
       }
       this.train.draw(c, game, car, wide && c.canvas.width >= c.canvas.height * 1.5, exit);
+    } else if (route.kind === "lcars") {
+      drawBridge(c, route.station, time, bank);
     } else if (route.kind === "pulse") {
       drawCircuit(c, game, route, wide);
+    } else if (route.kind === "post") {
+      this.flight!.draw(c, route.delivery, Math.max(0, travel / (route.length - stop)), time, wide);
     } else if (route.kind === "archive") {
-      this.archive(c, route, travel, previous >= pulse ? route.district : previous, door, time, wide);
+      this.archive(c, route, drop ? 0 : travel, previous >= pulse ? route.district : previous, door, time, wide);
     }
+    if (crossing?.kind === "post" && drop > 0.8) this.flight!.cloudBank(c, drop, crossing.delivery === 9);
     if (fade > 0 && fade < 1) {
       c.fillStyle = `rgba(0,0,0,${1 - Math.abs(2 * fade - 1)})`;
       c.fillRect(0, 0, c.canvas.width, c.canvas.height);

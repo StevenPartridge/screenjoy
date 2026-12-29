@@ -1,14 +1,15 @@
 # @screenjoy/atlas-quest
 
-Walk through an illuminated archive, follow a spark around a neon circuit
-or ride a night train through snowy mountains.
+Walk through an illuminated archive, follow a spark around a neon circuit,
+ride a night train through snowy mountains, fly the mail between floating
+islands, jump between the pages of a rooftop caper or take command of a research ship.
 Each gate asks a question. Take as long as you like, open a hint or try
 another answer. A correct choice opens the way and reveals an explanation.
 
 Use a bundler such as Vite to resolve the package import.
 
 ```sh
-npm install @screenjoy/atlas-quest@0.5.1
+npm install @screenjoy/atlas-quest@0.5.2
 ```
 
 ```js
@@ -53,10 +54,37 @@ to answer, or use the arrow keys to focus a choice and press **Enter** or
 **Enter** or **Space** continues. Tab also reaches each control.
 
 Each seed determines the route and shuffled questions. Every ten gates,
-you enter the next of eight districts. The default route starts in the
+you enter the next of eleven districts. The default route starts in the
 Celestial Library. It visits the Hanging Gardens, Violet Observatory,
 Sunken Palace, Ember Spires and Aurora Cloister, then reaches Pulse Circuit
-at gate 61 and Midnight Express at gate 71. Gate 81 begins another lap.
+at gate 61, Midnight Express at gate 71, Cloud Post at gate 81, Panel
+Break at gate 91 and LCARS at gate 101. Gate 111 starts another lap at
+the Library.
+
+Use `seed="2364"` for **LCARS**. Operate ten instruments aboard the
+research ship Wayfarer. Each correct answer powers the instrument and
+saves your next gate. Read the explanation, then choose the command
+to carry out the maneuver. Start with **Power up** on Ship Systems.
+Continue through Orbital Plot, Signal Analysis, Fusion Core, Star Chart,
+Relay Array, Surface Scan, Debris Field and Library Approach. On Archive
+Uplink, transmit your discovery to the Celestial Library at gate 11.
+The console and its diagrams use Canvas 2D and system fonts.
+
+Use `seed="1964"` to ride straight into **Panel Break**. The courier stops
+her yellow scooter at the ink border. A correct answer cracks it and saves
+the next gate. Read the explanation, then choose **Jump the gutter** to
+leap across the white gap. The chase takes you through Alley Cut, Hot
+Pursuit, Chimney Row, Lipstick Alley, High Water, Clock Tower, Suspension
+Span, Vertigo, The Vise and Special Delivery. The final splash page turns
+to reveal the Celestial Library at gate 11.
+
+Use `seed="1992"` to launch **Cloud Post**. When the wind drops, choose a
+stamp on the dispatch. A correct answer clears the mail and saves the next
+gate. Read the explanation, then choose **Catch the updraft** to bank
+through the windsocks and deliver a letter. Fly from Bellflower Cape to
+Sunflower Mill, Gale Ridge, Ribbon Falls, the Cloudsea Clipper, Needle
+Pass, Stormwatch, Blossom Hill, Amber Harbour and First Light. The last
+delivery lights the beacon and takes you to the Celestial Library.
 
 Use `seed="1930"` to board **Midnight Express**. Walk through the sleeper,
 dining car, greenhouse, aquarium, mail van, cinema, ballroom, clockmaker’s
@@ -66,15 +94,33 @@ answer punches your ticket and saves your progress. Read the explanation
 and choose when to enter the next car. The engine opens onto the Celestial
 Library on this route.
 
-The train loads its WebP artwork from the package as you approach each car.
-Keep the emitted assets alongside the app when hosting offline. The gallery’s
-standalone HTML download embeds all twelve images.
+The train, flight and comic load their WebP artwork from the package as you
+approach each crossing. Keep the emitted assets alongside the app when
+hosting offline. The gallery’s standalone HTML download embeds the artwork.
 
 Use `seed="1982"` to start in **Pulse Circuit**. The spark stops at a gap
 before each orange diamond. Solve the question to draw the missing rails,
 then choose **Ride the pulse** when you’re ready. After ten signals the
-route enters the Celestial Library. On this seed the train follows the
-Aurora Cloister and returns to Pulse Circuit. Each seed keeps its own bookmark.
+route enters the Celestial Library. Each seed keeps its own bookmark.
+
+The six archive districts run from the Library through the Cloister in
+the order above. Each row gives the gate ranges for one 110-gate lap.
+
+| Seed | Archive | Pulse Circuit | Midnight Express | Cloud Post | Panel Break | LCARS |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1996` | 1–60 | 61–70 | 71–80 | 81–90 | 91–100 | 101–110 |
+| `1992` | 11–70 | 71–80 | 91–100 | 1–10 | 81–90 | 101–110 |
+| `1930` | 11–70 | 71–80 | 1–10 | 81–90 | 91–100 | 101–110 |
+| `1982` | 11–70 | 1–10 | 91–100 | 71–80 | 81–90 | 101–110 |
+| `1964` | 11–70 | 71–80 | 81–90 | 91–100 | 1–10 | 101–110 |
+| `2364` | 11–70 | 71–80 | 81–90 | 91–100 | 101–110 | 1–10 |
+
+The engine door opens onto LCARS on the 1982 and 1992 routes. The last
+comic page leads to LCARS on 1996, 1930 and 2364. On 1964 the final
+delivery opens onto LCARS. At the end of each lap, play continues in
+that seed’s starting district. Other seeds begin in one of the
+six archive districts and follow the default order from there. Each bookmark
+keeps its gate number and question sequence when districts are added.
 
 Every five gates mix three written cards with two generated puzzles. A full
 circuit lasts 1,000 gates. All 600 cards appear before the deck reshuffles,
@@ -115,7 +161,8 @@ console.log(quest.gatesCleared);
 ```
 
 The default seed is `1996`. Speed ranges from 0 to 8 and defaults to 1.
-At zero, motion stops and **Go to gate** lets you play manually. With
+At zero, motion stops and **Go to gate** (**Go to gutter** in Panel Break)
+lets you play manually. With
 reduced motion, the game goes straight to each challenge unless you set
 `motion="allow"`. The boolean `paused` attribute suspends motion and
 game input. Remove it or call `play()` to resume.

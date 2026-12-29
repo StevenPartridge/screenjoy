@@ -1,5 +1,6 @@
 import { tendencies as readPlayer } from "./memory.js";
 import { categories, handName, score } from "./cards.js";
+import { buyIn } from "./holdem.js";
 import { type Journey, logLines, signed, unlocked, type RecordBook } from "./journey.js";
 import { milestones, passengers } from "./passengers.js";
 import { card, escape, face } from "./table.js";
@@ -39,7 +40,7 @@ function people(game: Journey) {
   const read = game.regulars.reduce((n, r) => n + r.read.length, 0);
   return `<h2 id="heading">Passengers</h2>
     <p>${read} / ${passengers.length * milestones.length * 4} replies · ${game.regulars.filter(r => r.visits).length} of ${passengers.length} met</p>
-    <p>Share hands to open chapters. You can revisit every path, even after a passenger leaves. Conversations never change the game.</p>
+    <p>Passengers who go broke return with ${buyIn} chips of their own. Those with chapters left to unlock get a slight edge for a seat. You can still talk while they’re away.</p>
     <div class="roster">${passengers.map((person, id) => {
       const r = game.regulars[id];
       const aboard = game.hand.players.some(p => p.id === id);
@@ -89,7 +90,7 @@ function person(game: Journey, id: number) {
     ${r.read.length === 20 ? `<blockquote>✦ ${p.keepsake}</blockquote>` : ""}
     ${theirRead(game, id)}
     <h3>Table notes</h3><p>${p.read}</p>
-    ${seat ? `<p>${!seat.stack && game.hand.awards.length ? "Out of chips" : seat.stay === 1 ? "Last hand this visit" :
+    ${seat ? `<p>${!seat.stack && game.hand.awards.length ? "Out of chips for now · Returns with " + buyIn + " chips" : seat.stay === 1 ? "Last hand this visit" :
       (seat.stay - 1) + " more hands planned after this one"}.</p>` : ""}
     ${tendencies(r)}<p>You beat ${p.name.split(" ")[0]} at ${r.beaten} of ${r.faced} shared showdowns.</p>`;
 }

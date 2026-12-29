@@ -34,6 +34,10 @@ function element(seed = "1996") {
   const el = Object.create(AtlasQuestElement.prototype);
   const attrs = new Map([["seed", seed]]);
   el.getAttribute = key => attrs.get(key) ?? null;
+  el.setAttribute = (key, value) => {
+    attrs.set(key, value);
+    el.attributeDidChange(key);
+  };
   el.hasAttribute = key => attrs.has(key);
   el.toggleAttribute = (key, on) => {
     if (on) attrs.set(key, "");
@@ -200,4 +204,101 @@ test("malformed ratings are ignored individually, and blocked storage still allo
   assert.equal(blocked.toggle(q, "seed", 0, "up", false).saved, false);
   assert.equal(JSON.parse(blocked.json())[0].rating, "up");
   assert.equal(blocked.toggle(q, "seed", 0, "up", false).count, 0);
+});
+
+test("First Light leads to Panel 01 and the last caption keeps its own vote until the jump", t => {
+  const data = storage(t);
+  globalThis.document = { visibilityState: "visible", createElement: () => new Control() };
+  t.after(() => delete globalThis.document);
+  data.set("screenjoy.atlas-quest.v2:1996", "89");
+  const el = element("1996");
+  const { title, answers, pass, explain, down } = el.panel;
+  assert.match(title.textContent, /First Light/);
+  answers[el.game.challenge.correct].click();
+  assert.match(pass.textContent, /Enter Panel Break/);
+  pass.click();
+  for (let i = 0; i < 10; i++) {
+    const q = el.game.challenge;
+    assert.ok(title.textContent.startsWith("Panel " + String(i + 1).padStart(2, "0")));
+    answers[q.correct].click();
+    assert.match(title.textContent, /KRAK!/);
+    assert.equal(explain.textContent, q.explanation);
+    assert.equal(pass.textContent, i === 9 ? "Enter LCARS  ›" : "Jump the gutter");
+    if (i === 9) down.click();
+    pass.click();
+    assert.deepEqual(el.game.challenge, element("1996").game.challenge);
+  }
+  assert.match(title.textContent, /Gate 101/);
+  assert.equal(el.game.route.kind, "lcars");
+  assert.equal(JSON.parse(data.get(key))[0].index, 99);
+  assert.equal(data.get("screenjoy.atlas-quest.v2:1996"), "100");
+  assert.match(element("1964").panel.title.textContent, /Panel 01/);
+});
+
+test("each dispatch retains the outgoing rating and returns to Library controls after First Light", t => {
+  const data = storage(t);
+  globalThis.document = { visibilityState: "visible", createElement: () => new Control() };
+  t.after(() => delete globalThis.document);
+  const el = element("1992");
+  const { title, pass, answers, hint, up, note, explain } = el.panel;
+  assert.match(title.textContent, /Delivery 01 · Bellflower Cape/);
+  for (let i = 0; i < 10; i++) {
+    const q = el.game.challenge;
+    hint.click();
+    assert.equal(note.textContent, q.hint);
+    answers[(q.correct + 1) % 4].click();
+    assert.equal(el.gatesCleared, i);
+    answers[q.correct].click();
+    assert.match(title.textContent, /Mail cleared/);
+    assert.equal(explain.textContent, q.explanation);
+    assert.match(pass.textContent, i < 9 ? /Catch the updraft/ : /Enter The Celestial Library/);
+    up.click();
+    const vote = JSON.parse(data.get(key)).find(v => v.id === q.id);
+    assert.equal(vote.index, i);
+    assert.equal(vote.seed, "1992");
+    assert.equal(vote.answer, q.answers[q.correct]);
+    pass.click();
+    assert.deepEqual(element("1992").game.challenge, el.game.challenge);
+  }
+  assert.match(title.textContent, /Gate 11/);
+  assert.equal(data.get("screenjoy.atlas-quest.v2:1992"), "10");
+  assert.equal(element("1930").gatesCleared, 0);
+});
+
+test("LCARS separates the displayed station from its saved successor and keeps manual travel available", t => {
+  const data = storage(t);
+  globalThis.document = { visibilityState: "visible", createElement: () => new Control() };
+  t.after(() => delete globalThis.document);
+  const el = element("2364");
+  const { answers, hint, pass, up, explain, note, title, visit } = el.panel;
+  assert.match(el.panel.live.textContent, /LCARS. Ship systems/);
+  for (let i = 0; i < 10; i++) {
+    const q = question("2364", i);
+    assert.equal(el.game.route.station, i);
+    assert.equal(el.panel.columns, 2);
+    hint.click();
+    assert.equal(note.textContent, q.hint);
+    const miss = answers[(q.correct + 1) % 4];
+    miss.click();
+    assert.equal(miss.getAttribute("aria-disabled"), "true");
+    assert.equal(el.gatesCleared, i);
+    answers[q.correct].click();
+    assert.match(title.textContent, /Correct/);
+    assert.equal(explain.textContent, q.explanation);
+    if (i === 0) assert.match(pass.textContent, /Power up/);
+    if (i === 9) assert.match(pass.textContent, /Transmit log.*Celestial Library/);
+    up.click();
+    const vote = JSON.parse(data.get(key)).find(v => v.id === q.id);
+    assert.deepEqual([vote.seed, vote.index, vote.answer], ["2364", i, q.answers[q.correct]]);
+    assert.deepEqual(element("2364").game.challenge, question("2364", i + 1));
+    el.preference.matches = false;
+    el.speed = 0;
+    pass.click();
+    assert.equal(el.game.phase, "walking");
+    assert.equal(visit.hidden, false);
+    visit.click();
+    assert.equal(el.game.phase, "asking");
+  }
+  assert.match(title.textContent, /Gate 11/);
+  assert.equal(data.get("screenjoy.atlas-quest.v2:2364"), "10");
 });

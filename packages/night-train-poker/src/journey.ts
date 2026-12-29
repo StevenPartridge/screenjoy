@@ -97,6 +97,18 @@ export function leaving(p: Seat) {
   return p.id !== -1 && (p.stack === 0 || p.stay === 1);
 }
 
+function nextGuest(game: Journey) {
+  // Every fifth visit can go to the longest-waiting guest with a locked
+  // chapter. Counting visits keeps the rotation stable across reloads.
+  // If the front guest waits this time, they get the next opening.
+  const visits = game.regulars.reduce((sum, guest) => sum + guest.visits, 0);
+  if ((visits + 1) % 5 === 0) {
+    const index = game.queue.findIndex(id => unlocked(game, id) < milestones.length);
+    if (index > 0) return game.queue.splice(index, 1)[0];
+  }
+  return game.queue.shift()!;
+}
+
 export function nextHand(game: Journey, seed: string) {
   if (!game.hand.awards.length) return false;
   const { players, dealer } = game.hand;
@@ -104,9 +116,10 @@ export function nextHand(game: Journey, seed: string) {
   const random = createRandom(seedFrom(`${seed}/seating/${number}`));
   game.news = [];
   const seats: Seat[] = [];
+  const departures: number[] = [];
   for (const { id, stack, stay } of players) {
     if (leaving({ id, stack, stay })) {
-      game.queue.push(id);
+      departures.push(id);
       game.news.push(shortName(id) + (stack ? " cashed out" : " ran out of chips"));
     } else {
       if (!stack) game.stats.rebuys++;
@@ -116,12 +129,14 @@ export function nextHand(game: Journey, seed: string) {
   // Leave gaps between visits. No clock, random eviction, or mid-hand replacement.
   if (players.length === 4 && seats.length < 4) game.arrival = number + 7;
   if (seats.length === 1 || (seats.length < 4 && number >= game.arrival)) {
-    const id = game.queue.shift()!;
+    const id = nextGuest(game);
     seats.push(arrive(id, random));
     const returning = game.regulars[id].visits++;
     game.news.push(shortName(id) + (returning ? " is back" : " joined"));
     game.arrival = number + 7;
   }
+  // Even a priority seat requires a hand away from the table.
+  game.queue.push(...departures);
   const next = players.slice(dealer + 1).find(p => !leaving(p)) ?? players[0];
   const button = seats.findIndex(s => s.id === next.id);
   game.hand = deal(seats, button, shuffleFor(seed, number));

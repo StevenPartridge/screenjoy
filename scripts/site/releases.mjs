@@ -45,7 +45,7 @@ export async function buildReleases(root, output, scenes) {
       const textures={name:"offline-assets",setup(api){
         // The current Atlas Quest download is a single HTML file. Vite
         // handles these same URLs as separate assets in the web player.
-        api.onLoad({filter:/\/express\.js$/},async ({path})=>{
+        api.onLoad({filter:/\/(?:express|cloud-post|comic)\.js$/},async ({path})=>{
           let contents=await read(path);
           for(const m of contents.matchAll(/new URL\("(\.\.\/assets\/[\w-]+\.webp)", import.meta.url\)\.href/g)){
             const bytes=await readFile(resolve(dirname(path),m[1]));

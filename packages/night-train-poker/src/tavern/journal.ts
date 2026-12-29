@@ -3,6 +3,7 @@ import {gifts} from "./keepsakes.js";
 import {icon,coins,thresholds} from "./art.js";
 import { tendencies as readPlayer } from "../memory.js";
 import { categories, handName, score } from "../cards.js";
+import { buyIn } from "../holdem.js";
 import { type Journey, tavernText, logLines, signed, unlocked, type RecordBook } from "./journey.js";
 import { milestones, passengers } from "./passengers.js";
 import { card, escape, face } from "./table.js";
@@ -44,7 +45,7 @@ function people(game: Journey, tour: boolean, link?: string) {
   return `<h2 id="heading">${tour ? "Story tour" : "Tavern regulars"}</h2>
     <p class="intro">At midnight the drowned bell rings thirteen times. Nine people in this room know why, and at least one of them is lying.</p>
     <p>${read} / ${passengers.length * milestones.length * 4} replies · ${game.regulars.filter(r => r.visits).length} of ${passengers.length} met</p>
-    <p>${tour ? "Every conversation is open. This tour uses a separate save." : "Play together to unlock chapters. Every path stays open, even after a regular leaves."}
+    <p>${tour ? "Every conversation is open. This tour uses a separate save." : `Regulars who go broke come back with ${buyIn} GP of their own. Those with chapters left to unlock get a slight edge for a seat. You can still talk while they’re away.`}
       ${link ? `<a href="${link}">${tour ? "Return to your table" : "Tour all stories"}</a>` : ""}</p>
     ${chestButton(game)}<div class="roster">${passengers.map((person, id) => {
       const r = game.regulars[id];
@@ -95,7 +96,7 @@ function tableNotes(game:Journey,id:number){
   const seat=game.hand.players.find(player=>player.id===id);
   return `    ${theirRead(game, id)}
     <h3>Table notes</h3><p>${p.read}</p>
-    ${seat ? `<p>${!seat.stack && game.hand.awards.length ? "Out of gold" : seat.stay === 1 ? "Last hand this visit" :
+    ${seat ? `<p>${!seat.stack && game.hand.awards.length ? "Out of gold for now · Returns with " + buyIn + " GP" : seat.stay === 1 ? "Last hand this visit" :
       (seat.stay - 1) + " more hands planned after this one"}.</p>` : ""}
     ${tendencies(r)}<p>You beat ${p.name.split(" ")[0]} at ${r.beaten} of ${r.faced} shared showdowns.</p>`;
 }
