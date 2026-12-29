@@ -129,6 +129,112 @@ try {
     check(localStorage.getItem('screenjoy.night-train-poker.v1:1944'), 'default local play');
     local.remove();
   });
+  await page.evaluate(async () => {
+    for (const tag of ['night-train-poker', 'tavern-poker']) {
+      // A storage writer only persists bookmarks. Both editions still resolve
+      // opponents and restore a settled hand without a server turn handler.
+      const key = tag === 'tavern-poker' ? 'screenjoy.crooked-crown.v1:play:1944' : 'screenjoy.night-train-poker.v1:1944';
+      const mountLocal = storage => {
+        const game = document.createElement(tag);
+        if (storage) game.storage = storage;
+        document.body.append(game);
+        return game;
+      };
+      localStorage.removeItem(key);
+      const local = mountLocal();
+      local.shadowRoot.querySelector('[data-go="call"]').click();
+      local.remove();
+      const raw = localStorage.getItem(key);
+      check(raw, tag + ' default browser save');
+      const saved = {};
+      const store = createStorage({}, async (name, value) => { saved[name] = value; });
+      const standalone = mountLocal(store);
+      standalone.shadowRoot.querySelector('[data-go="call"]').click();
+      standalone.remove();
+      await store.flush();
+      check(saved[key] === raw, tag + ' identical local and host bookmarks');
+      const resumed = mountLocal(createStorage(saved));
+      check(resumed.shadowRoot.querySelectorAll('.board .card').length === 3, tag + ' resume with just storage');
+      resumed.remove();
+      const table = document.createElement(tag);
+      const reads = browserReads();
+      const turns = [];
+      const first = Promise.withResolvers();
+      const done = Promise.withResolvers();
+      table.onTurn = async turn => {
+        turns.push(turn);
+        if (turn === 'call') await first.promise;
+        if (turn === 'skip') done.resolve();
+        return advance(table.snapshot, turn);
+      };
+      table.addEventListener('poker-action', () => { throw Error('double dispatch'); });
+      document.body.append(table);
+      check(table.snapshot === null && browserReads() === reads, tag + ' fresh controlled play');
+      const call = table.shadowRoot.querySelector('[data-go="call"]');
+      call.click(); call.click();
+      check(!turns.length, 'no synchronous callbacks during rendering');
+      await Promise.resolve();
+      check(turns.join() === 'call' && table.snapshot === null, tag + ' duplicate click');
+      first.resolve();
+      await Promise.race([done.promise, new Promise((_, reject) =>
+        setTimeout(() => reject(Error('no automatic follow-up')), 3000))]);
+      await Promise.resolve();
+      check(turns.join() === 'call,skip', tag + ' one automatic follow-up');
+      check(table.snapshot === advance(advance(null, 'call'), 'skip'), tag + ' returned snapshot');
+      check(browserReads() === reads, tag + ' no local reads');
+      table.remove();
+    }
+  });
+  await page.evaluate(async () => {
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    const table = document.createElement('tavern-poker');
+    const flop = advance(advance(null, 'call'), 'skip');
+    table.snapshot = flop;
+    const failures = [];
+    table.addEventListener('poker-error', event => failures.push(event.detail));
+    const go = action => table.shadowRoot.querySelector('[data-go="' + action + '"]').click();
+    const ready = () => !table.shadowRoot.querySelector('.room').inert;
+    const offline = Error('offline');
+    table.onTurn = async () => { throw offline; };
+    document.body.append(table);
+    go('call');
+    await settle();
+    check(failures[0] === offline && ready() && table.snapshot === flop, 'failed turn unlocks the last table');
+    check(table.shadowRoot.textContent.includes('Turn not confirmed'), 'visible transport failure');
+    table.onTurn = () => 'damaged';
+    go('call');
+    await settle();
+    check(failures.length === 2 && ready() && table.snapshot === flop, 'malformed response');
+    for (const response of [null, flop]) {
+      table.onTurn = () => response;
+      go('call');
+      await settle();
+      check(ready() && table.snapshot === flop, 'rejected or unchanged turn never resets progress');
+    }
+    let attempts = 0;
+    const waiting = advance(null, 'call');
+    table.onTurn = () => ++attempts === 1 ? waiting : flop;
+    table.snapshot = waiting;
+    await settle();
+    check(attempts === 1 && ready() && table.snapshot === waiting, 'no retry loop on unchanged opponent');
+    go('skip');
+    await settle();
+    check(attempts === 2 && table.snapshot === flop, 'retry by hand');
+    for (const detach of [false, true]) {
+      const late = Promise.withResolvers();
+      table.onTurn = () => late.promise;
+      go('call');
+      await Promise.resolve();
+      if (detach) table.remove();
+      else table.snapshot = flop;
+      late.resolve(waiting);
+      await settle();
+      check(table.snapshot === flop, 'superseded response ignored');
+    }
+    document.body.append(table);
+    check(ready(), 'disconnect releases the waiting state');
+    table.remove();
+  });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => {
     const get = HTMLCanvasElement.prototype.getContext;

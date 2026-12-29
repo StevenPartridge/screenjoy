@@ -1,8 +1,8 @@
-import { type GameStorage, pickRandom, CanvasSaverElement, normalizeSpeed } from "@screenjoy/runtime";
+import { type GameStorage, pickRandom, CanvasSaverElement, normalizeSpeed, resolveCanvasSize } from "@screenjoy/runtime";
 import { bookmarkKey, legacyBookmarkKey, parseBookmark } from "./saves.js";
 import { Expedition } from "./expedition.js";
 import { Feedback } from "./feedback.js";
-import { districts } from "./journey.js";
+import { cars, districts } from "./journey.js";
 import { Panel, type Action } from "./panel.js";
 import { Renderer } from "./renderer.js";
 
@@ -30,6 +30,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
   private renderer?: Renderer;
   private preference?: MediaQueryList;
   private wide = false;
+  private trainSize?: { renderWidth: number; renderHeight: number };
   private panel = new Panel(this.shadowRoot!, action => this.act(action), () => this.storage.messages);
 
   protected get defaultSeed() { return "1996"; }
@@ -72,6 +73,10 @@ export class AtlasQuestElement extends CanvasSaverElement {
   protected canvasDidResize() {
     const { width, height } = this.getBoundingClientRect();
     this.wide = width >= 600 && width >= height * 1.2;
+    // Preserve film detail on high-density phones. The software archive
+    // renderer keeps its original, smaller pixel budget.
+    this.trainSize = resolveCanvasSize({ width, height, resolutionScale: this.pixelRatio,
+      maxWidth: 1536, maxHeight: 960, devicePixelRatio: 1 });
   }
 
   protected resetScene() {
@@ -95,13 +100,13 @@ export class AtlasQuestElement extends CanvasSaverElement {
     const game = this.game!;
     this.panel.pause(this.paused);
     if (this.paused) {
-      if (game.phase === "walking") this.panel.walking(false, "Paused");
+      if (game.phase === "walking") this.panel.walking(false, "Paused", game.route.kind);
       return;
     }
     if (this.reduced || !this.speed) game.opening = 1;
     if (game.phase !== "walking") return;
     if (this.reduced) this.arrive();
-    else this.panel.walking(!this.speed, districts[game.route.district].name);
+    else this.panel.walking(!this.speed, districts[game.route.district].name, game.route.kind);
   }
 
   private arrive() {
@@ -112,7 +117,7 @@ export class AtlasQuestElement extends CanvasSaverElement {
 
   private showQuestion(game: Expedition) {
     this.feedback ??= new Feedback(this.storage);
-    this.panel.show(game.challenge, game.index, this.feedback.load(game.challenge.id));
+    this.panel.show(game.challenge, game.index, this.feedback.load(game.challenge.id), game.route.kind);
   }
 
   protected attributeDidChange(name: string) {
@@ -141,11 +146,13 @@ export class AtlasQuestElement extends CanvasSaverElement {
         if (!game.answer(action)) return this.panel.miss(action);
         if (this.reduced || !this.speed) game.opening = 1;
         const saved = save(this.storage, game);
-        const destination = game.route.district !== game.previous ? districts[game.route.district].name : undefined;
+        const destination = game.route.district !== game.previous ? districts[game.route.district].name
+          : game.route.kind === "train" ? cars[game.route.car] : undefined;
         this.panel.solved(game.challenge, game.index - 1, saved, destination, this.feedback?.solved(game.challenge));
       }
     } else if (game.phase === "solved" && action === "pass") {
       game.proceed();
+      if (!this.speed && game.crossing?.kind === "train") game.crossing = undefined;
       this.focus({ preventScroll: true });
       this.syncMotion();
     }
@@ -189,9 +196,17 @@ export class AtlasQuestElement extends CanvasSaverElement {
 
   protected drawFrame() {
     if (!this.game) return;
-    this.renderer ??= new Renderer(this.canvas.width, this.canvas.height);
-    const { route, travel, previous, door, time } = this.game;
-    this.renderer.render(this.context, route, travel, previous, door, time, this.wide);
+    const train = this.game.route.kind === "train" || (this.game.crossing?.kind === "train" && this.game.travel < 0);
+    const size = train && this.trainSize ? this.trainSize : undefined;
+    const width = size?.renderWidth ?? this.layoutWidth, height = size?.renderHeight ?? this.layoutHeight;
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    this.renderer ??= new Renderer(this.layoutWidth, this.layoutHeight, () => {
+      if (this.isConnected) this.requestDraw();
+    });
+    this.renderer.render(this.context, this.game, this.wide);
   }
 }
 

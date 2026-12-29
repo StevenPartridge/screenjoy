@@ -3,8 +3,9 @@ import type { SceneDefinition, SceneField } from "./scene-config";
 
 import { currentRelease, previewSlugs } from "./release-players.mjs";
 export { currentRelease };
-export const hasAdvancedControls = (version?: string) => version === "preview" || version === "0.4.0" || version === currentRelease;
-export const supportsTour = (version?: string) => version === "0.3.0" || version === "0.4.0" || version === currentRelease;
+const covers = (version?: string) => version === "0.5.0" || version === currentRelease;
+export const hasAdvancedControls = (version?: string) => version === "preview" || version === "0.4.0" || covers(version);
+export const supportsTour = (version?: string) => version === "0.3.0" || version === "0.4.0" || covers(version);
 
 const releases = Object.entries(catalog).reverse();
 const speeds: Record<string,[number,number]> = {
@@ -69,7 +70,7 @@ export function releaseDefinitions(scene: SceneDefinition) {
     const fields = [field,...fieldsFor(scene,version)];
     const canonicalTag = scene.tag;
     const native = preview ? version==="preview" : version===currentRelease;
-    if (native) fields.push(...backgroundFields(scene));
+    if (native || covers(version)) fields.push(...backgroundFields(scene));
     const tag = native ? canonicalTag : canonicalTag+"-v"+version.replaceAll(".","-");
     // The URL comes only from the verified catalogue. Query values never
     // become import paths. Each older release registers in its own namespace.

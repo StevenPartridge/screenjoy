@@ -50,6 +50,8 @@ export interface GameStorage {
   messages?: { progress?: string; rating?: string; rounds?: string };
 }
 
+export { createStorage } from "./storage.js";
+
 // Delay even the property access so blocked storage and SSR imports are safe.
 export const browserStorage: GameStorage = {
   getItem: key => globalThis.localStorage.getItem(key),

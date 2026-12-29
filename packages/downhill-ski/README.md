@@ -8,7 +8,7 @@ The only dependency is `@screenjoy/runtime`.
 ## Install
 
 ```bash
-npm install @screenjoy/downhill-ski@0.5.0
+npm install @screenjoy/downhill-ski@0.5.1
 ```
 
 ```js
@@ -16,13 +16,27 @@ import "@screenjoy/downhill-ski";
 ```
 
 ```html
-<downhill-ski
-  seed="1991"
-  speed="1"
-  mode="free-ride"
-  style="width: 100%; height: 360px;"
-></downhill-ski>
+<downhill-ski style="height:360px"></downhill-ski>
 ```
+
+Play and save locally with the import above. A seed repeats the course. Each mode keeps its own best score.
+
+```html
+<downhill-ski seed="1991" mode="slalom" style="height:360px"></downhill-ski>
+```
+
+**Optional host saves.** Set `storage` before inserting the element.
+This example keeps the game in the current tab.
+
+```js
+const game = document.createElement("downhill-ski");
+game.style.height = "360px";
+game.storage = sessionStorage;
+document.body.append(game);
+```
+
+For a database, use [`createStorage`](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#host-saves)
+with preloaded records and a single write function.
 
 Give the element a sized container or explicit dimensions. The root ESM entry
 registers the element. To register it manually, import `registerDownhillSki`

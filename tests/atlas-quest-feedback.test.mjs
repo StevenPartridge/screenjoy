@@ -30,9 +30,9 @@ class Control extends EventTarget {
   click() { if (!this.disabled) this.dispatchEvent(new Event("click")); }
 }
 
-function element() {
+function element(seed = "1996") {
   const el = Object.create(AtlasQuestElement.prototype);
-  const attrs = new Map();
+  const attrs = new Map([["seed", seed]]);
   el.getAttribute = key => attrs.get(key) ?? null;
   el.hasAttribute = key => attrs.has(key);
   el.toggleAttribute = (key, on) => {
@@ -47,6 +47,71 @@ function element() {
   el.resetScene();
   return el;
 }
+
+test("reduced motion keeps the circuit controls through the last answer and restores archive controls on entry", t => {
+  const data = storage(t);
+  data.set("screenjoy.atlas-quest.v2:1982", "8");
+  globalThis.document = { visibilityState: "visible", createElement: () => new Control() };
+  t.after(() => delete globalThis.document);
+  const el = element("1982");
+  const { title, pass, hint, note, up, answers } = el.panel;
+  assert.match(title.textContent, /Signal 09/);
+  hint.click();
+  assert.equal(note.hidden, false);
+  up.click();
+  answers[el.game.challenge.correct].click();
+  assert.equal(JSON.parse(data.get(key))[0].index, 8);
+  assert.match(pass.textContent, /Ride the pulse/);
+  pass.click();
+  assert.match(title.textContent, /Signal 10/);
+  answers[el.game.challenge.correct].click();
+  assert.match(title.textContent, /Circuit closed/);
+  assert.match(pass.textContent, /Enter The Celestial Library/);
+  pass.click();
+  assert.match(title.textContent, /Gate 11/);
+  assert.equal(data.get("screenjoy.atlas-quest.v2:1982"), "10");
+  assert.deepEqual(element("1982").game.challenge, el.game.challenge);
+});
+
+test("tickets retain their question, hint and rating through the punch and restore the next car on reload", t => {
+  const data = storage(t);
+  globalThis.document = { visibilityState: "visible", createElement: () => new Control() };
+  t.after(() => delete globalThis.document);
+  const el = element("1930");
+  const { answers, title, hint, pass, note, up } = el.panel;
+  assert.match(title.textContent, /Car 01 · Sleeper/);
+  const q = el.game.challenge;
+  hint.click();
+  assert.equal(note.textContent, q.hint);
+  answers[(q.correct + 1) % 4].click();
+  assert.equal(data.size, 0);
+  el.pause();
+  answers[q.correct].click();
+  assert.equal(el.gatesCleared, 0);
+  el.play();
+  answers[q.correct].click();
+  assert.match(title.textContent, /Sleeper ✦ Ticket punched/);
+  assert.equal(el.panel.explain.textContent, q.explanation);
+  assert.match(pass.textContent, /Dining Car/);
+  up.click();
+  const [vote] = JSON.parse(data.get(key));
+  assert.equal(vote.seed, "1930");
+  assert.equal(vote.index, 0);
+  assert.equal(vote.answer, q.answers[q.correct]);
+  const resumed = element("1930");
+  assert.equal(resumed.game.route.car, 1);
+  assert.equal(element("1996").gatesCleared, 0);
+  pass.click();
+  assert.deepEqual(el.game.challenge, resumed.game.challenge);
+  assert.match(title.textContent, /Car 02 · Dining Car/);
+  for (let i = 1; i < 10; i++) {
+    answers[el.game.challenge.correct].click();
+    if (i === 9) assert.match(pass.textContent, /Enter The Celestial Library/);
+    pass.click();
+  }
+  assert.equal(data.get("screenjoy.atlas-quest.v2:1930"), "10");
+  assert.match(title.textContent, /Gate 11/);
+});
 
 test("rating before and after solving keeps the displayed gate, protects the answer and never advances play", t => {
   const data = storage(t);

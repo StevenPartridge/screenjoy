@@ -5,7 +5,7 @@ opponents. Play chips only. The train runs on hands played, with no clock,
 daily reset or penalty for putting a game down.
 
 ```sh
-npm install @screenjoy/night-train-poker@0.5.0
+npm install @screenjoy/night-train-poker@0.5.1
 ```
 
 ```js
@@ -13,8 +13,41 @@ import "@screenjoy/night-train-poker";
 ```
 
 ```html
-<night-train-poker seed="1944" speed="1" style="width:100%;height:600px"></night-train-poker>
+<night-train-poker style="height:600px"></night-train-poker>
 ```
+
+That's a complete game. Both editions deal, play and save in your browser.
+No server or database is required. A seed selects the deal sequence and a
+separate save slot. Return to the same seed to resume.
+
+```html
+<night-train-poker seed="1944" speed="1" style="height:600px"></night-train-poker>
+```
+
+**Optional host saves.** Set `storage` before inserting the element.
+This example keeps the game in the current tab.
+
+```js
+const game = document.createElement("night-train-poker");
+game.style.height = "600px";
+game.storage = sessionStorage;
+document.body.append(game);
+```
+
+For a database, keep play on the device and supply two functions from your
+app. Load a dictionary of saved strings once. Write each changed key as a
+string or delete it for `null`.
+
+```js
+import { createStorage } from '@screenjoy/runtime';
+
+const saves = createStorage(await loadRecords(), writeRecord);
+game.storage = saves; // Replace the sessionStorage line above, before append.
+```
+
+Use [`await saves.flush()`](https://github.com/StevenPartridge/screenjoy/blob/main/docs/integration.md#host-saves)
+to check persistence. Only use [host-controlled play](#host-controlled-play)
+if your server also decides which turns are legal.
 
 Use a bundler that handles asset URLs relative to ES modules. The element
 uses CSS container queries, Shadow DOM and the shared Screenjoy runtime.
@@ -24,7 +57,7 @@ illustrations travel with the package. For manual registration import
 
 ## The Crooked Crown
 
-Version 0.5.0 includes the Tavern edition. The default
+Version 0.5.0 introduced the Tavern edition. The default
 entry still registers Train. Both elements can appear on the same page.
 
 ```js
@@ -39,6 +72,22 @@ For manual registration import `registerTavernPoker` from
 `@screenjoy/night-train-poker/tavern/element`. Tavern includes nine
 regulars, 180 story replies, keepsakes, optional sound, two illustrations
 and three fonts. Font licenses are under `assets/tavern`.
+
+Select **Your pouch**, **How to play** or the bet panel to turn on
+**Weighted confirm**. Checks stay instant. Hold the call or confirm button
+until it fills, or let go early or slide off to cancel. You can also hold
+**C** to call or **Enter** or **Space** on a focused button. Only the
+extra gold going into the pot counts. A 2 GP call takes about 0.1 seconds,
+200 GP takes 0.7 seconds and even the largest bets take at most 1.4 seconds.
+The switch defaults to off. Local tables remember it separately from your
+game at `screenjoy.crooked-crown.v1:weighted-confirm`. Host-controlled
+tables keep the setting in memory.
+
+The gold stacks grow as you slide the bet amount. Check the guide in
+**Your pouch** to see when rubies and crowns appear. When a hand ends,
+coins fly from the pot to each winner’s pile. Larger pots send a bigger
+shower. You can deal again immediately. Reduced motion or zero speed
+skips the animation.
 
 ## Life on board
 
@@ -94,9 +143,10 @@ the game JSON. Read them with `parseBookmark` from `/engine`.
 
 ## Host-controlled play
 
-For a single-player game managed by a server, supply the server's JSON
-before mounting. Set `snapshot = null` for a fresh controlled table. Omit
-the property entirely for local play. Both editions use the same protocol.
+For server-authoritative games, set `onTurn` before mounting either edition.
+Supply the server's plain JSON as `snapshot` to resume. With a handler,
+omitting the initial snapshot starts a fresh controlled table. Omit both
+properties for ordinary local play.
 
 ```js
 import '@screenjoy/night-train-poker/tavern';
@@ -105,20 +155,27 @@ export function mountTable(parent, initialJSON, submit) {
   const table = document.createElement('tavern-poker');
   table.style.height = '600px';
   table.snapshot = initialJSON;
-  table.addEventListener('poker-action', async ({ detail: turn }) => {
-    table.snapshot = await submit(turn);
-  });
+  table.onTurn = submit;
   parent.append(table);
+  return table;
   return table;
 }
 ```
 
-`submit` is your host's transport. Resolve it with the accepted or refreshed
-snapshot, handling retries and conflicting revisions in the host. Until the
-host assigns a snapshot, the element holds the displayed game and blocks
-duplicate input. It never writes local storage in controlled mode. With Vue,
-bind `:snapshot.prop` and listen for `@poker-action`. To acknowledge an
-unchanged value, assign the DOM property directly.
+`submit(turn)` returns the accepted or refreshed JSON, directly or as a
+promise. Screenjoy waits for one reply at a time, acknowledges even unchanged
+values and schedules automatic turns after the callback returns. A `null`
+**reply** declines the action and keeps the last table. Throwing, rejecting
+or returning malformed JSON shows a warning and emits `poker-error` with
+the error in `event.detail`. A stalled opponent waits for **Skip ahead** or
+a fresh snapshot. Removing the table or assigning a newer snapshot discards
+late replies. The host handles retries and revision conflicts.
+
+Existing event integrations still work. Set `snapshot` before mounting
+(`null` for a new game), omit `onTurn`, and listen for `poker-action`.
+Assign the DOM property after every turn, even if the value is unchanged.
+In Vue use `:snapshot.prop` and `:onTurn.prop` for the callback, or listen
+for `@poker-action` for the event protocol. Controlled tables bypass storage.
 
 On the server, load the previous JSON and seed from the trusted record.
 Validate the expected revision and apply one turn before committing.

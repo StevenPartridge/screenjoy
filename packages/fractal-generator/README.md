@@ -14,7 +14,7 @@ direction and speed at which neighboring orbits separate.
 ## Install
 
 ```sh
-npm install @screenjoy/fractal-generator@0.5.0
+npm install @screenjoy/fractal-generator@0.5.1
 ```
 
 Import the package in a client entry point using a bundler such as Vite.
@@ -26,13 +26,19 @@ import "@screenjoy/fractal-generator";
 Give the element an explicit size.
 
 ```html
-<fractal-generator
-  seed="314159"
-  speed="0.65"
-  mode="mandelbrot"
-  style="width: 100%; height: 360px;"
-></fractal-generator>
+<fractal-generator style="height:360px"></fractal-generator>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<fractal-generator seed="314159" mode="mandelbrot" speed="0.65" style="height:360px"></fractal-generator>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
+The animated fallback needs a worker. If your content security policy
+restricts workers, include `blob:` in `worker-src`.
 
 The ESM package includes TypeScript declarations. For server rendering,
 register on the client after mount. The root entry registers the element.

@@ -68,7 +68,7 @@ export function Share({
             : name === "poker"
               ? "Share this version and starting deal. Cards in progress, stats and conversations stay in this browser."
               : name === "quest"
-                ? "Share this route and walking speed. Each player keeps their own progress."
+                ? "Share this route and travel speed. Each player keeps their own progress."
                 : "Open this scene from the start with the same seed and settings."}
         </p>
         <input aria-label="Scene link" readOnly value={text} onFocus={(event) => event.target.select()} />

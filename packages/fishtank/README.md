@@ -13,7 +13,7 @@ motion. The channel narrows on phones and
 widens in panoramic windows while the fish keep their proportions.
 
 ```sh
-npm install @screenjoy/fishtank@0.5.0
+npm install @screenjoy/fishtank@0.5.1
 ```
 
 ```js
@@ -22,9 +22,17 @@ import "@screenjoy/fishtank";
 ```
 
 ```html
-
-<fish-tank seed="728" speed="0.8" population="11" style="width: 100%; height: 360px;"></fish-tank>
+<fish-tank style="height:360px"></fish-tank>
 ```
+
+For a repeatable setup, pin a seed and any settings you care about.
+
+```html
+<fish-tank seed="728" population="11" speed="0.8" style="height:360px"></fish-tank>
+```
+
+**As a background.** Add `fit="cover"` to use the container size independently
+of `fullscreen`. Set `pixel-budget` to limit the number of rendered pixels.
 
 Give the element a width and height. It pauses when hidden or offscreen and
 honors reduced-motion preferences by default.

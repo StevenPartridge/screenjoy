@@ -309,6 +309,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .settings::backdrop { background: #18181618; }
 .settings h2 { display: flex; align-items: center; gap: .4em; }
 .settings .scene-mark { width: 1.12em; }
+.quest-districts { margin-bottom: 20px; }
+.quest-districts button { flex: 1 0 auto; }
+.quest-districts button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .settings .close { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: -.025em; }
 .settings .close:hover { text-decoration: underline; }
 .settings .close svg { transform: rotate(180deg); }

@@ -25,9 +25,9 @@ import { registerStarliner } from '@screenjoy/starliner/element';
 registerStarliner();
 ```
 
-Use **0.5.0** for `settings`, seeded randomization, host storage, background
-options and the Tavern package entry. Install matching versions of the
-scenes. Each package pins the same runtime automatically.
+Install matching versions of the scenes. Each pins the same runtime.
+Version **0.5.1** adds an optional [storage helper](#host-saves) and
+[poker turn handler](#poker). The 0.5.0 storage and event APIs still work.
 
 ## Canvas scenes without third-party dependencies
 
@@ -140,33 +140,93 @@ apply. A restored WebGL context takes over the current shot.
 
 ## Host saves
 
-Omit `storage` for normal local play. For an account-backed game, preload a
-synchronous cache and set the property **before insertion**. In Vue, use
-`:storage.prop="gameStorage"` on a registered element. Remount with a
-fresh element to switch accounts.
+Quest, Ski, Golf and both poker editions save locally by default. Assign
+`game.storage = sessionStorage` for tab-scoped saves or `createStorage()`
+for memory only. Always set the property **before insertion**. In Vue, use
+`:storage.prop="gameStorage"` on a registered element. Remount with a fresh
+element to switch accounts.
+
+For an asynchronous store, load the account's records as a plain object
+of string keys and string values. Give `createStorage` one function that
+writes a string or deletes a key for `null`. The same adapter works for
+every game. Install `@screenjoy/runtime@0.5.1` directly if your package
+manager requires explicit dependencies for imports.
 
 ```js
 import '@screenjoy/atlas-quest';
+import { createStorage } from '@screenjoy/runtime';
 
-const records = new Map();
+// loadRecords and writeRecord belong to your app.
+const saves = createStorage(await loadRecords(), writeRecord);
 const game = document.createElement('atlas-quest');
 game.style.height = '520px';
-game.storage = {
-  getItem: key => records.get(key) ?? null,
-  setItem(key, value) { records.set(key, value); },
-  removeItem(key) { records.delete(key); },
-  messages: { progress: 'Gate cleared', rating: 'Rating selected', rounds: 'Course records' },
-};
+game.storage = saves;
 document.body.append(game);
 ```
 
-This example keeps records in memory. Implement `GameStorage` from
-`@screenjoy/runtime` with synchronous methods and throw on failure. A
-failed provider never redirects to browser storage. Success messages use
-neutral text for a custom provider unless you supply `messages`. Golf's
-`saved` flags reflect acceptance by the synchronous store. Report network
-confirmation, retries, revision conflicts and cross-device updates in the
-host. Keep server-side limits and account-specific seed checks.
+For example, this writer uses a database client with `put` and `delete`.
+
+```js
+async function writeRecord(key, value) {
+  if (value === null) await db.delete(key);
+  else await db.put(key, value);
+}
+
+// At a save checkpoint, before showing a sync confirmation or signing out
+await saves.flush();
+```
+
+The game reads the cache immediately. A synchronous throw leaves the old
+value intact. While a write is in flight, only the latest pending value per
+key is queued. Writes run one at a time. On asynchronous failure the cache
+keeps the new value and the queue stops before any later deletes. `flush()`
+waits for the queue and rejects on failure. Catch that error in your UI,
+then call `flush()` again to retry when ready. Use idempotent writes.
+Keep account checks, revisions and cross-device updates in the host.
+If loading fails, handle that before mounting to avoid replacing a real save
+with a fresh game.
+
+Already have a synchronous store? Pass a `GameStorage` directly with
+`getItem`, `setItem` and `removeItem`. Throw on failure. A failed provider
+never redirects to browser storage. Custom messages are optional, for example
+`saves.messages = { progress: 'Gate cleared', rating: 'Rating selected' }`.
+Golf's `saved` flags reflect acceptance by the cache.
+
+## Poker
+
+Use just the import and element for local play. The same storage choices
+above apply to Train and Tavern. Only add a turn handler when a server
+controls play.
+
+```js
+import '@screenjoy/night-train-poker/tavern';
+
+const table = document.createElement('tavern-poker');
+table.style.height = '600px';
+table.snapshot = await loadTable(); // Plain JSON, or null for a new table.
+table.onTurn = submitTurn;          // Return updated JSON or a promise.
+document.body.append(table);
+```
+
+The handler receives one turn at a time. Return the server's authoritative
+JSON even if unchanged. Returning `null` declines a turn. A failed request
+emits `poker-error` and keeps the current hand. A controlled table bypasses
+local saves. Snapshots include hidden cards, so this is for trusted
+single-player clients. See [controlled poker](../packages/night-train-poker/README.md#host-controlled-play)
+for server validation and the event protocol.
+
+## Check an upgrade
+
+Run `npm run test:upgrade` after building the workspace. The suite compares
+500 turns with the pinned 0.5.0 engine, including complete hand histories,
+opponent memory and story state. The packaged consumer also checks synthetic
+Quest, Ski and Golf records and a mid-hand poker bookmark. To run these save
+checks in your own project, copy [upgrade.test.mjs](../scripts/release/fixtures/upgrade.test.mjs)
+and [saves.json](../scripts/release/fixtures/saves.json) together and run
+`node --test upgrade.test.mjs` with the four game packages and runtime installed.
+Use synthetic data for new fixtures.
+
+## Public save helpers
 
 | Public import | Server and test helpers |
 | --- | --- |

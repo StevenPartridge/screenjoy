@@ -1,5 +1,8 @@
 import { createRandom } from "@screenjoy/runtime";
-import { camera, ease, portal, type Face, type Flame, type Journey, type Picture } from "./journey.js";
+import { camera, ease, portal, pulse, stop, type Archive, type Face, type Flame, type Picture } from "./journey.js";
+import type { Expedition } from "./expedition.js";
+import { drawCircuit } from "./circuit.js";
+import { Express } from "./express.js";
 import { paintFace, pavement } from "./library.js";
 import { paintSky } from "./sky.js";
 import { tau } from "./paint.js";
@@ -7,7 +10,7 @@ import { tau } from "./paint.js";
 type View = ReturnType<typeof project>;
 type Canvas = CanvasRenderingContext2D;
 
-function project(route: Journey, travel: number, w: number, h: number, wide: boolean) {
+function project(route: Archive, travel: number, w: number, h: number, wide: boolean) {
   const cam = camera(route, travel);
   const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle);
   const lens = Math.max(h * 0.54, Math.min(h * 1.03, w * 0.61));
@@ -53,11 +56,14 @@ export class Renderer {
   private district = -1;
   private floors = new Map<number, ImageData[]>();
   private cacheKey = "";
-  private cachedRoute?: Journey;
+  private cachedRoute?: Archive;
   private lights: Flame[] = [];
   private tiles = new Int8Array(64 * 64);
 
-  constructor(private w: number, private h: number) {
+  private train?: Express;
+  private destination?: CanvasRenderingContext2D;
+
+  constructor(private w: number, private h: number, private redraw = () => {}) {
     this.image = new ImageData(w, h);
     this.depth = new Float32Array(w * h);
   }
@@ -138,7 +144,7 @@ export class Renderer {
     }
   }
 
-  private marble(view: View, route: Journey, previous: number) {
+  private marble(view: View, route: Archive, previous: number) {
     this.tiles.fill(-1);
     this.tiles[32] = 0;
     for (const t of route.tiles) {
@@ -199,7 +205,7 @@ export class Renderer {
     }
   }
 
-  private illuminate(c: Canvas, view: View, time: number, open: number, route: Journey) {
+  private illuminate(c: Canvas, view: View, time: number, open: number, route: Archive) {
     const { w, h, cos, sin, focal, ox, oy, eye } = view;
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -262,7 +268,53 @@ export class Renderer {
     c.restore();
   }
 
-  render(c: Canvas, route: Journey, travel: number, previous: number, open: number, time: number, wide: boolean) {
+  render(c: Canvas, game: Expedition, wide: boolean) {
+    const { route, travel, previous, crossing, door, time } = game;
+    // Fade through black only when the projection changes. Leaving the
+    // circuit, finish the bridge and follow the spark before switching.
+    const fade = crossing?.kind === "archive" ? door : crossing?.kind === "pulse" ? ease((travel + stop) / stop) : 1;
+    const car = crossing?.kind === "train" && travel < 0 ? crossing : route.kind === "train" ? route : undefined;
+    if (!car) this.train = this.destination = undefined;
+    if (crossing && fade < 0.5) {
+      if (crossing.kind === "archive") {
+        this.archive(c, crossing, crossing.length - stop, previous, 1, time, wide);
+      } else if (crossing.kind === "pulse") {
+        drawCircuit(c, game, crossing, wide);
+      }
+    } else if (car) {
+      this.train ??= new Express(this.redraw);
+      let exit;
+      if (route.kind !== "train") {
+        // putImageData ignores clipping. Render the actual destination
+        // separately so it fits inside the engine door while it opens.
+        const scale = Math.min(1, 864 / c.canvas.width, 576 / c.canvas.height);
+        const w = Math.round(c.canvas.width * scale), h = Math.round(c.canvas.height * scale);
+        if (!this.destination || this.destination.canvas.width !== w || this.destination.canvas.height !== h) {
+          this.destination = document.createElement("canvas").getContext("2d")!;
+          this.destination.canvas.width = w;
+          this.destination.canvas.height = h;
+        }
+        if (route.kind === "pulse") {
+          const signal = drawCircuit(this.destination, game, route, wide);
+          exit = { canvas: this.destination.canvas, x: signal.x / w, y: signal.y / h };
+        } else {
+          const view = this.archive(this.destination, route, travel, route.district, 1, time, wide);
+          exit = { canvas: this.destination.canvas, x: view.ox / w, y: view.oy / h };
+        }
+      }
+      this.train.draw(c, game, car, wide && c.canvas.width >= c.canvas.height * 1.5, exit);
+    } else if (route.kind === "pulse") {
+      drawCircuit(c, game, route, wide);
+    } else if (route.kind === "archive") {
+      this.archive(c, route, travel, previous >= pulse ? route.district : previous, door, time, wide);
+    }
+    if (fade > 0 && fade < 1) {
+      c.fillStyle = `rgba(0,0,0,${1 - Math.abs(2 * fade - 1)})`;
+      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    }
+  }
+
+  private archive(c: Canvas, route: Archive, travel: number, previous: number, open: number, time: number, wide: boolean) {
     const { width, height } = c.canvas;
     if (this.w !== width || this.h !== height) {
       this.w = width; this.h = height;
@@ -290,5 +342,6 @@ export class Renderer {
     }
     c.putImageData(this.image, 0, 0);
     this.illuminate(c, view, time, open, route);
+    return view;
   }
 }

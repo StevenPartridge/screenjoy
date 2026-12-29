@@ -2,6 +2,11 @@ import { normalizeSpeed, pickRandom, SaverElement } from "@screenjoy/runtime";
 import { options, type Hand } from "./holdem.js";
 import { applyTurn, resume, type Journey, type Turn } from "./engine.js";
 import { Bookmark } from "./save.js";
+import type { WeightedConfirm } from "./tavern/weighted-confirm.js";
+
+type TurnHandler = (turn: Turn) => string | null | PromiseLike<string | null>;
+type Pending = { turn: Turn; topic?: string };
+const tossDuration = 320;
 
 type Edition = {
   title: string;
@@ -11,6 +16,8 @@ type Edition = {
   journal: (game: Journey, page: string, tour: boolean, link?: string) => string;
   raisePanel: (hand: Hand) => string;
   coins?: (amount: number) => string;
+  payout?: (field: HTMLElement, hand: Hand, speed: number, delay: number) => void;
+  weighted?: WeightedConfirm;
   sounds?: {
     enabled: boolean;
     play(kind: "wood" | "gold" | "cards", size?: number): void;
@@ -24,7 +31,12 @@ export abstract class PokerElement extends SaverElement {
   private bookmark?: Bookmark;
   private supplied?: string | null;
   private remote?: Journey;
-  private pending?: { turn: Turn; topic?: string };
+  private pending?: Pending;
+  private turnWarning = "";
+  /** Set before mounting to handle turns instead of listening for poker-action.
+   * Return authoritative JSON, or null to decline without losing the last hand.
+   * A missing initial snapshot starts a fresh table. */
+  declare onTurn?: TurnHandler;
   private connected = false;
   protected storyTour = false;
   protected storyLink?: string;
@@ -54,6 +66,10 @@ export abstract class PokerElement extends SaverElement {
     this.shadowRoot!.append(style, this.room);
     this.room.addEventListener("click", this.handleClick);
     this.room.addEventListener("input", this.input);
+    const { weighted } = edition;
+    if (weighted) this.room.addEventListener("pointerdown", event => {
+      if (!this.room.inert) weighted.pointer(event, this.room, this.activate);
+    });
     this.playfield.addEventListener("contextmenu", event=>{
       const seat=(event.target as HTMLElement).closest<HTMLButtonElement>(".seat");
       if(!this.edition.coins||!seat||this.room.inert||this.page||!seat.dataset.go)return;
@@ -86,6 +102,11 @@ export abstract class PokerElement extends SaverElement {
     const game = resume(value, this.seed);
     const before = this.remote;
     const pending = this.pending;
+    // An unchanged opponent turn must wait for Skip ahead or a host refresh.
+    // Otherwise a reduced-motion table immediately submits the same turn again.
+    const stalled = (pending?.turn === "auto" || pending?.turn === "skip") &&
+      (value === this.supplied || JSON.stringify(before) === JSON.stringify(game));
+    this.turnWarning = stalled ? "Turn not confirmed · Use Skip ahead to retry" : "";
     this.supplied = value;
     this.remote = game;
     this.bookmark = undefined;
@@ -97,7 +118,7 @@ export abstract class PokerElement extends SaverElement {
       this.open(pending.topic);
     }
     this.render();
-    if (before && pending && !this.page && before.number === game.number) {
+    if (before && pending && !this.page && before.number === game.number && !before.hand.awards.length) {
       this.animateTurn(pending.turn, before.hand.actor, before.hand.players[before.hand.actor]?.total, before.hand.board.length);
     } else if (pending?.turn === "deal" && before && game.number === before.number + 1) {
       this.dealCards();
@@ -115,10 +136,12 @@ export abstract class PokerElement extends SaverElement {
   private get instant() { return !this.speed || (this.preference?.matches && this.getAttribute("motion") !== "allow"); }
   private get waiting() {
     const { hand } = this.game;
-    return this.paused || !!this.pending || !!this.page || hand.actor === 0 || hand.awards.length > 0;
+    return this.paused || !!this.pending || !!this.turnWarning || !!this.page || hand.actor === 0 || hand.awards.length > 0;
   }
 
   protected elementDidConnect() {
+    if (this.onTurn && this.supplied === undefined) this.snapshot = null;
+    if (this.supplied === undefined) this.edition.weighted?.load(this.storage);
     this.setAttribute("aria-hidden", "false");
     if (!this.hasAttribute("role")) this.setAttribute("role", "group");
     if (!this.hasAttribute("aria-label")) this.setAttribute("aria-label", this.edition.title);
@@ -131,7 +154,9 @@ export abstract class PokerElement extends SaverElement {
   }
 
   protected elementDidDisconnect() {
+    this.edition.weighted?.cancel();
     this.connected = false;
+    this.pending = undefined;
     this.edition.sounds?.stop();
     this.removeEventListener("keydown", this.key);
     this.preference?.removeEventListener("change", this.sync);
@@ -141,6 +166,8 @@ export abstract class PokerElement extends SaverElement {
 
   protected resetScene() {
     this.connected = true;
+    this.pending = undefined;
+    this.turnWarning = "";
     if (this.supplied !== undefined) {
       this.remote = resume(this.supplied, this.seed);
     } else if (this.bookmark?.seed !== this.seed) {
@@ -173,8 +200,9 @@ export abstract class PokerElement extends SaverElement {
     this.room.inert = this.paused || !!this.pending;
     this.playfield.inert = !!this.page;
     this.cover.hidden = !this.page;
-    this.playfield.innerHTML = this.edition.table(this.game, this.bookmark?.warning ?? "",
+    this.playfield.innerHTML = this.edition.table(this.game, this.bookmark?.warning ?? this.turnWarning,
       this.edition.sounds?.enabled ?? false, this.storyTour);
+    this.edition.weighted?.update(this.playfield);
     this.setAnimationSettled(this.waiting);
     if (this.instant && document.visibilityState !== "hidden" && !this.waiting) this.submit("skip");
   }
@@ -185,7 +213,8 @@ export abstract class PokerElement extends SaverElement {
       this.pending = { turn, topic };
       this.room.inert = true;
       this.setAnimationSettled(true);
-      this.dispatchEvent(new CustomEvent<Turn>("poker-action", { detail: turn, bubbles: true, composed: true }));
+      if (this.onTurn) void this.requestTurn(this.pending, this.onTurn);
+      else this.dispatchEvent(new CustomEvent<Turn>("poker-action", { detail: turn, bubbles: true, composed: true }));
       return;
     }
     const { hand } = this.game;
@@ -201,15 +230,46 @@ export abstract class PokerElement extends SaverElement {
     else this.animateTurn(turn, seat, before, count);
   }
 
+  private async requestTurn(request: Pending, handler: TurnHandler) {
+    // Even instant opponents must wait for the previous acknowledgement to finish.
+    await Promise.resolve();
+    if (this.pending !== request) return;
+    try {
+      const result = await handler(request.turn);
+      if (this.pending !== request) return;
+      if (result === null) return this.declineTurn();
+      if (typeof result !== "string") throw new TypeError("Expected poker snapshot JSON.");
+      this.snapshot = result;
+    } catch (error) {
+      if (this.pending !== request) return;
+      this.declineTurn();
+      this.dispatchEvent(new CustomEvent("poker-error", { detail: error, bubbles: true, composed: true }));
+    }
+  }
+
+  private declineTurn() {
+    this.pending = undefined;
+    this.page = "";
+    this.turnWarning = "Turn not confirmed · Try again";
+    this.render();
+  }
+
   private dealCards() {
     this.edition.sounds?.play("cards");
     if (!this.instant && !this.paused) this.animateCards(".hand .card");
   }
 
   private animateTurn(turn: Turn, seat: number, before: number, count: number) {
-    if (this.paused || turn === "skip" || typeof turn === "object") return;
+    if (this.paused || typeof turn === "object") return;
     const { hand } = this.game;
-    if (seat >= 0 && hand.players[seat]) this.toss(seat, hand.players[seat].total - before);
+    const wager = turn !== "skip" && hand.players[seat] ? hand.players[seat].total - before : 0;
+    if (hand.awards.length && !this.instant && document.visibilityState !== "hidden") {
+      // Let a final call reach the pot, or the river land, before paying out.
+      const delay = wager > 0 ? tossDuration : turn !== "skip" && hand.board.length > count ? 240 : 0;
+      this.edition.payout?.(this.playfield, hand, this.speed, delay);
+    }
+    if (turn === "skip") return;
+    if (wager > 0) this.toss(seat, wager);
     if (hand.board.length > count) {
       this.edition.sounds?.play("cards");
       if (!this.instant) this.animateCards(".board .card:nth-child(n+" + (count + 1) + ")");
@@ -235,6 +295,7 @@ export abstract class PokerElement extends SaverElement {
     this.cover.hidden = false;
     this.paper.innerHTML = '<button class="close" data-go="close" aria-label="Close">×</button>' +
       (page === "raise" ? this.edition.raisePanel(game.hand) : this.edition.journal(game, page, this.storyTour, this.storyLink));
+    this.edition.weighted?.update(this.paper);
     this.paper.scrollTop = 0;
     this.paper.focus({ preventScroll: true });
     if (page === "raise") this.amount(options(game.hand).min);
@@ -253,7 +314,13 @@ export abstract class PokerElement extends SaverElement {
     confirm.disabled = !valid;
     confirm.textContent = !valid ? `Enter ${min}–${max}` : (value === max ? "All in · " : h.target ? "Raise to " : "Bet ") + value + (this.edition.coins ? " GP" : "");
     if (!this.edition.coins) return this.syncAmount(value, valid, source);
-    this.paper.querySelector(".bet-stack")!.innerHTML=valid?this.edition.coins(value):"";
+    this.edition.weighted?.price(confirm, valid ? value - h.players[0].bet : 0);
+    const pile = this.paper.querySelector(".bet-stack")!;
+    const previous = pile.firstElementChild?.getAttribute("data-tier");
+    pile.innerHTML = valid ? this.edition.coins(value) : "";
+    if (!this.instant && previous && Number(pile.firstElementChild?.getAttribute("data-tier")) > Number(previous)) {
+      pile.animate([{ filter: "brightness(1.4)" }, { filter: "brightness(1)" }], { duration: 180 });
+    }
     this.paper.querySelector("output")!.textContent=valid?value+" GP":"—";
     this.syncAmount(value, valid, source);
   }
@@ -266,6 +333,8 @@ export abstract class PokerElement extends SaverElement {
 
   private key = (event: KeyboardEvent) => {
     if (this.room.inert || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (this.edition.weighted?.key(event, this.playfield, this.activate)) return;
+    if (!event.repeat) this.edition.weighted?.cancel();
     if (this.page) {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -282,11 +351,17 @@ export abstract class PokerElement extends SaverElement {
   };
 
   private handleClick = (event: MouseEvent) => {
+    const target = event.target as Element;
+    const button = target.closest<HTMLButtonElement>("button");
+    if (button?.dataset.hold) return;
+    if (button || target === this.cover) this.activate(button);
+  };
+
+  private activate = (button: HTMLButtonElement | null) => {
     if (this.room.inert || !this.isConnected || document.visibilityState === "hidden") return;
     if (this.bookmark?.refresh()) return this.resetScene();
-    const target = event.target as Element;
-    const action = target.closest<HTMLButtonElement>("button")?.dataset.go;
-    if (target === this.cover || action === "close") return this.close();
+    const action = button?.dataset.go;
+    if (!button || action === "close") return this.close();
     if (!action) return;
     if (action==="sound") {
       this.edition.sounds?.toggle(); this.render();
@@ -294,6 +369,7 @@ export abstract class PokerElement extends SaverElement {
       return;
     }
     if(action!=="call"&&action!=="confirm"&&action!=="deal")this.edition.sounds?.play("wood");
+    if (action === "weighted") return this.edition.weighted?.toggle(this.room, this.bookmark && this.storage);
     if (action.startsWith("set-")) return this.amount(Number(action.slice(4)));
     let turn: Turn;
     if (action === "confirm") turn = this.paper.querySelector<HTMLInputElement>("input[type=number]")!.valueAsNumber;
@@ -318,7 +394,7 @@ export abstract class PokerElement extends SaverElement {
     pile.className="toss";
     pile.innerHTML = this.edition.coins(gp);
     pile.style.left=x+"px";pile.style.top=y+"px";this.playfield.append(pile);
-    const duration=320/Math.max(this.speed,.6);
+    const duration=tossDuration/Math.max(this.speed,.6);
     const animation=pile.animate([{transform:"translate(0,0)"},{transform:`translate(${dx*.48}px,${dy*.5-root.height*.085}px) rotate(10deg)`},{transform:`translate(${dx}px,${dy}px)`}],{duration,easing:"ease-in"});
     animation.onfinish=()=>pile.remove();
     to.animate([{filter:"brightness(1.9)"},{filter:"brightness(1)"}],{duration:165,delay:duration});
@@ -345,5 +421,6 @@ export abstract class PokerElement extends SaverElement {
 declare global {
   interface HTMLElementEventMap {
     "poker-action": CustomEvent<Turn>;
+    "poker-error": CustomEvent<unknown>;
   }
 }

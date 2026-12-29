@@ -2,29 +2,78 @@
 const sprite=(body:string,w=24,h=24)=>`<svg aria-hidden="true" shape-rendering="crispEdges" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 const px=(d:string,color:string)=>`<path fill="#${color}" d="${d}"/>`;
 const gold='ffc437',light='fff397',red='bd3031',dark='2c170e',shade='ac520a',silver='d6ddd7';
-const coin=px("M2 0h7v1h2v5H9v1H2V6H0V1h2z",dark)+px("M2 1h7v1h1v3H9v1H2V5H1V2h1z",shade)+px("M2 1h7v1h1v2H9v1H2V4H1V2h1z",gold)+px("M2 1h6v1H3v1H1V2h1zM8 4h1v1H8zM3 5h1v1H3z",light)+px("M4 2h4v1H7v1H4z","e58b08");
-const pile=(x:number,y:number,n:number)=>{
-  let out="";
-  for(let i=0;i<n;i++) out+=`<g transform="translate(${x+Number(i%4===2)} ${y-i*3})">${coin}</g>`;
-  return out;
-};
-const heaps=[
-  [1,pile(10,12,1)],
-  [2,pile(5,10,1)+pile(14,14,1)],
-  [3,pile(9,7,1)+pile(15,13,1)+pile(4,14,1)],
-  [4,pile(10,9,2)+pile(17,13,1)+pile(4,14,1)],
-  [5,pile(13,9,2)+pile(4,13,2)+pile(17,15,1)],
-  [10,pile(11,10,3)+pile(18,14,2)+pile(3,14,2)+pile(10,17,1)],
-  [25,pile(10,11,4)+pile(19,14,2)+pile(2,14,3)+pile(11,17,2)],
-  [50,pile(8,13,4)+pile(17,13,5)+pile(1,16,3)+pile(11,18,2)+pile(21,17,1)],
-  [100,pile(10,15,6)+pile(19,13,4)+pile(1,16,4)+pile(11,18,3)+pile(21,17,2)],
-  [200,pile(10,15,6)+pile(19,14,5)+pile(1,16,4)+pile(11,18,4)+pile(21,17,3)+pile(4,19,1)],
-  [400,pile(9,15,6)+pile(19,15,6)+pile(1,16,5)+pile(11,18,4)+pile(21,17,3)+pile(4,19,2)+pile(18,19,1)],
-] as const;
-export function coins(gp:number) {
-  if(gp<1)return "";
-  const [tier,body]=[...heaps].reverse().find(([amount])=>gp>=amount)!;
-  return `<span class="coins" data-tier="${tier}" aria-hidden="true">${sprite(body,32,26)}</span>`;
+// One stamped face per column. The alternating highlights on the milled edges
+// stay visible even on the small stacks beside each player's name.
+const face = px("M3 0h8v1h2v1h1v5h-2v1h-2v1H4V8H2V7H0V2h1V1h2z",dark)
+  + px("M1 3h12v3h-2v1H9v1H4V7H3V6H1z","b95407")
+  + px("M2 4h2v2H2zM5 5h3v2H5zM10 4h1v2h-1z","ffab12")
+  + px("M3 1h8v1h2v2h-2v1H3V4H1V2h2z","ffcf32")
+  + px("M4 2h6v1H8v1H4z","e78208")
+  + px("M3 1h7v1H4v1H2V2h1zM9 4h2v1H9zM5 6h1v1H5z","fff8a9");
+
+export const goldPiece = sprite(face, 14, 9);
+
+function stack(x: number, y: number, height: number) {
+  if (height < 0.5) return "";
+  // Anchor the bottom when only part of the next rim is showing.
+  const rise = Math.max(0, Math.round((height - 1) * 3));
+  let edges = "";
+  for (let offset = rise; offset > 0; offset -= 3) {
+    edges += `<g transform="translate(0 ${offset})">` +
+      px("M0 3h14v4h-2v1h-2v1H4V8H2V7H0z","5a2506") +
+      px("M1 4h12v2h-2v1H9v1H4V7H3V6H1z","d97406") +
+      px("M2 4h2v2H2zM4 6h5v1H4zM10 5h2v1h-2z",gold) +
+      px(`M${(rise - offset) % 2 ? 5 : 6} 6h2v1h-2z`,light) + "</g>";
+  }
+  return `<g transform="translate(${x} ${y - rise})">${edges}${face}</g>`;
+}
+
+// The guide shows landmarks. In between, build up each column a coin at
+// a time. Back, left, right, then the two short stacks along the front.
+const piles = [
+  [5,     2, 1, 2, 0, 0],
+  [10,    4, 2, 3, 1, 0],
+  [20,    4, 3, 3, 1, 1],
+  [50,    5, 3, 4, 2, 1],
+  [100,   5, 4, 5, 2, 2],
+  [200,   6, 5, 5, 3, 2],
+  [400,   6, 5, 6, 3, 4],
+  [1000,  7, 6, 6, 5, 4],
+  [2000,  7, 7, 7, 5, 5],
+  [5000,  7, 7, 7, 6, 7],
+];
+export const thresholds = [1, 2, ...piles.map(([gp]) => gp)];
+
+const glint = (x: number, y: number) => px(`M${x} ${y}h1v2h1v1h2v1h-2v1h-1v2h-1v-2h-1v-1h-2v-1h2v-1h1z`, "fffce0");
+const ruby = px("M35 25h2v-2h7v2h2v4h-2v2h-7v-2h-2z",dark)
+  + px("M36 25h9v4h-9zM38 24h5v6h-5z","fa4142")
+  + px("M36 27h9v2h-2v1h-5v-1h-2z","ab1333")
+  + px("M38 25h3v1h-1v1h-2z","fff2c9");
+
+export function coins(gp: number) {
+  if (gp < 1) return "";
+  const tier = thresholds.filter(n => n <= gp).at(-1)!;
+  let body: string;
+  if (gp < 5) {
+    body = gp === 1 ? stack(17, 13, 1) : gp === 2 ? stack(11, 11, 1) + stack(23, 15, 1)
+      : stack(17, 11, gp - 2) + stack(7, 16, 1) + stack(24, 17, 1);
+  } else {
+    const index = piles.findIndex(([amount]) => amount === tier);
+    const base = piles[index], next = piles[index + 1];
+    const fraction = next ? (gp - tier) / (next[0] - tier) : 0;
+    const heights = base.slice(1).map((n, i) => next ? n + (next[i + 1] - n) * fraction : n);
+    const [back, left, right, front, near] = heights;
+    body = stack(17, 18, back) + stack(5, 21, left) + stack(29, 20, right)
+      + stack(12, 23, front) + stack(24, 23, near);
+    if (gp >= 50) body += stack(0, 22, 1);
+    if (gp >= 100) body += stack(34, 22, 1);
+    if (gp >= 200) body += glint(9, 22 - Math.round(3 * left));
+    if (gp >= 400) body += glint(37, 21 - Math.round(3 * right));
+    if (gp >= 1000) body += ruby;
+    if (gp >= 2000) body += `<g transform="translate(2 16) scale(.75)">${crown}</g>`;
+    if (gp >= 5000) body += glint(23, 10) + glint(44, 18);
+  }
+  return `<span class="coins" data-tier="${tier}" aria-hidden="true">${sprite(body, 48, 32)}</span>`;
 }
 const crown=px('M1 4h3v2h2v2h2V6h2V2h4v4h2v2h2V6h2V4h3v7h-1v7h-1v3H3v-3H2v-7H1z',dark)+px("M2 5h1v2h2v2h2v1h2V7h2V3h2v4h2v3h2V9h2V7h2V5h1v6h-1v5H3v-5H2zM4 17h16v3H4z",shade)+px('M2 5h1v2h2v2h2v1h3V7h1V4h2v3h1v3h3V9h2V7h2V5h1v5h-2v4H4v-4H2zM4 17h16v2H4z',gold)+px('M2 5h1v2H2zM11 4h2v3h-2zM4 10h3v2H4zM4 17h13v1H4zM20 8h1v2h-1z',light)+px('M11 10h2v1h1v3h-1v1h-2v-1h-1v-3h1z',red)+px('M11 11h1v1h-1z','ffaca0');
 const icons={
@@ -46,4 +95,3 @@ const pips=[
  'M6 0h4v1h2v5h-2v1h3v1h2v1h1v3h-1v1h-2v1h-3v-1H9v1h2v2H5v-2h2v-1H6v1H3v-1H1v-1H0V9h1V8h2V7h3V6H4V1h2z'
 ];
 export const pip=(suit:number)=>sprite(`<path fill="currentColor" d="${pips[suit===0?3:suit===3?0:suit]}"/>`,16,16);
-export const thresholds=heaps.map(([n])=>n);

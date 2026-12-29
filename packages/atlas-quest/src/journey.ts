@@ -1,6 +1,6 @@
 import { clamp, createRandom, seedFrom } from "@screenjoy/runtime";
 
-export const districts = [
+const archive = [
   { name: "The Celestial Library", bays: ["shelves", "rail", "folios", "window"], exhibit: "orrery", light: "gold" },
   { name: "The Hanging Gardens", bays: ["bower", "rail", "bower", "oriel"], exhibit: "tree", light: "aqua" },
   { name: "The Violet Observatory", bays: ["chart", "window", "rail", "oriel"], exhibit: "orrery", light: "violet" },
@@ -9,9 +9,22 @@ export const districts = [
   { name: "The Aurora Cloister", bays: ["pine", "rail", "pine", "window"], exhibit: "crystal", light: "aqua" },
 ] as const;
 
+export const pulse = archive.length;
+export const express = pulse + 1;
+export const districts = [...archive, { name: "Pulse Circuit" }, { name: "Midnight Express" }];
+const pulseRoute = [pulse, ...archive.keys(), express];
+export const cars = [
+  "Sleeper", "Dining Car", "Greenhouse", "Aquarium", "Mail Van",
+  "Cinema", "Ballroom", "Clockmaker’s Workshop", "Observation Dome", "Engine",
+] as const;
+
 export function districtAt(seed: string, index: number) {
-  const start = seed === "1996" ? 0 : seedFrom(seed);
-  return (start + Math.floor(index / 10)) % districts.length;
+  const leg = Math.floor(index / 10) % districts.length;
+  // The Pulse preset still returns to the Library after its tenth signal.
+  // Its train runs between the Cloister and the next lap of the circuit.
+  if (seed === "1982") return pulseRoute[leg];
+  const start = seed === "1996" ? 0 : seed === "1930" ? express : seedFrom(seed) % archive.length;
+  return (start + leg) % districts.length;
 }
 
 export type Picture = "shelves" | "folios" | "window" | "rail" | "arch" | "pillar" |
@@ -23,9 +36,13 @@ export type Point = { x: number; z: number };
 export type Face = Point & { dx: number; dz: number; art: Picture; base: number; height: number };
 export type Flame = Point & { y: number; color: "gold" | "aqua" | "violet"; size: number };
 type Tile = Point & { heading: number; turn: number };
-export type Journey = {
+export type Archive = {
+  kind: "archive";
   district: number; tiles: Tile[]; faces: Face[]; lights: Flame[]; length: number;
 };
+export type Circuit = { kind: "pulse"; district: number; length: number };
+export type Train = { kind: "train"; district: number; length: number; car: number };
+export type Journey = Archive | Circuit | Train;
 
 const direction = (heading: number) => ({
   x: Math.round(Math.sin(heading * Math.PI / 2)), z: Math.round(Math.cos(heading * Math.PI / 2)),
@@ -42,14 +59,16 @@ export function panel(p: Point, heading: number, art: Picture, width = 1, height
   return { ...a, art, dx: b.x - a.x, dz: b.z - a.z, height, base };
 }
 
-// Every passage has an identical vestibule on the near side of its entrance.
+// Every archive passage has an identical vestibule on the near side of its entrance.
 // We can exchange worlds while the doors are still shut, without a camera cut.
 export const stop = 0.93;
 export const pace = 0.59;
 export function journey(seed: string, index: number): Journey {
-  const random = createRandom(seedFrom(`route:${seed}:${index}`));
   const district = districtAt(seed, index);
-  const { bays, exhibit, light } = districts[district];
+  if (district === pulse) return { kind: "pulse", district, length: 4.5 };
+  if (district === express) return { kind: "train", district, length: 3.45, car: index % cars.length };
+  const random = createRandom(seedFrom(`route:${seed}:${index}`));
+  const { bays, exhibit, light } = archive[district];
   const faces: Face[] = [], lights: Flame[] = [], tiles: Tile[] = [];
   let p: Point = { x: 0, z: 0.5 }, heading = 0;
   const runs = index === 0 ? [4, 3] :
@@ -124,10 +143,10 @@ export function journey(seed: string, index: number): Journey {
       p = offset(p, heading, 0, 1);
     }
   }
-  return { district, tiles, faces, lights, length: tiles.length };
+  return { kind: "archive", district, tiles, faces, lights, length: tiles.length };
 }
 
-export function portal(route: Journey, entrance: boolean, open: number) {
+export function portal(route: Archive, entrance: boolean, open: number) {
   const end = route.tiles[route.tiles.length - 1];
   const heading = entrance ? 0 : end.heading;
   const origin = entrance ? { x: 0, z: 0 } : offset(end, heading, 0, 0.5);
@@ -150,7 +169,7 @@ export function portal(route: Journey, entrance: boolean, open: number) {
 
 export const ease = (t: number) => clamp(t, 0, 1) ** 2 * (3 - 2 * clamp(t, 0, 1));
 
-export function camera(route: Journey, travel: number) {
+export function camera(route: Archive, travel: number) {
   const tile = route.tiles[Math.max(0, Math.floor(travel))];
   const u = travel < 0 ? travel - 0.5 : travel % 1 - 0.5;
   const { heading, turn } = tile;

@@ -31,7 +31,7 @@ special characters (the form does this automatically).
 | `seed` | Scene-specific | Reproduce the scene's starting configuration. |
 | `speed` | Scene-specific | 0–8 for adjustable scenes; 0 stops motion. Brick Maze also accepts −8–0 to look backward along its route. Golf has no speed setting. |
 
-In **0.5.0**, the seven backgrounds accept
+Since **0.5.0**, the seven backgrounds accept
 `fit=cover` to lay out at source size. `pixel-budget` limits backing pixels
 to 1–8,294,400. `pixel-ratio` accepts `auto`, `1`, `1.25`, `1.5` or `2`.
 Fishtank, Pipes and Fractals accept `power-preference=low-power`, `default`
@@ -46,20 +46,20 @@ A new URL starts a fresh scene; it does not synchronize playback time.
 
 | Scene path | Additional settings |
 | --- | --- |
-| `night-train-poker` | Use `version=0.3.0` for Train (default) or `version=0.5.0` for Tavern. Old `version=0.4.0` links still select Tavern. Seed defaults to `1944`. Speed controls opponents. Zero resolves their turns immediately. |
+| `night-train-poker` | Use `version=0.3.0` for Train (default) or `version=0.5.1` for Tavern. Old `version=0.4.0` and `version=0.5.0` links still select Tavern. Seed defaults to `1944`. Speed controls opponents. Zero resolves their turns immediately. |
 | `atlas-quest` | — |
 | `brick-maze` | At `speed=1` the camera travels one tile every two seconds. Use `speed=2` for the previous 1× pace. |
 | `code-rain` | `mode=classic`, `dive`, `anime` or `ambient`. See [Code Rain settings](../packages/code-rain/README.md#choose-a-look) for palette, glyphs, flow, density, size, trail, mutation, glow, brightness, signals, contrast, interval and message. |
 | `downhill-ski` | `mode=free-ride`, `slalom`, `freestyle`, or `tree-slalom` |
 | `fishtank` | `population=4…18` (integer) |
 | `fractal-generator` | `mode=mandelbrot`, `julia`, or `burning-ship` |
-| `game-of-life` | `density=0.12…0.48`. Versions 0.4.0 and 0.5.0 also accept `rule`, `lens`, `palette`, `pattern`, `scale`, `trails` and `stats`. See [Life settings](../packages/game-of-life/README.md#pick-a-look). |
+| `game-of-life` | `density=0.12…0.48`. Versions 0.4.0 through 0.5.1 also accept `rule`, `lens`, `palette`, `pattern`, `scale`, `trails` and `stats`. See [Life settings](../packages/game-of-life/README.md#pick-a-look). |
 | `pipes` | `density=0.5…1.5`; `mode=classic` or `single` |
 | `starliner` | `mode=ftl` for Warp or `mode=cruise` for Orbit |
 | `pocket-golf` | `hole-index=0…999999`, `review`, `show-route`; course options below |
 
 For a full-bleed Life background, try
-`/scene/game-of-life?release=0.5.0&fit=cover&rule=waves&lens=silk&palette=lagoon&stats=off&speed=0.6`.
+`/scene/game-of-life?release=0.5.1&fit=cover&rule=waves&lens=silk&palette=lagoon&stats=off&speed=0.6`.
 Switch to a numbered release for the controls from that version.
 
 For a quiet Code Rain background, try
@@ -82,7 +82,10 @@ in the browser source’s storage. Sharing a URL shares the starting setup.
 For Atlas Quest, copy the source URL from **Use scene** in the gallery.
 Local previews point to the same local server. In OBS, choose **Interact**
 to answer the question at each gate.
-Changing walking speed never adds a time limit. Each seed has its own
+Use seed `1982` to start in Pulse Circuit or `1930` for Midnight Express.
+On the train, answer one question in each car and choose when to cross.
+Changing travel speed never
+adds a time limit. Each seed has its own
 bookmark on the current browser and origin. A shared URL gives another
 player the same route with their own progress.
 
